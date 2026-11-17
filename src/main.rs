@@ -188,8 +188,10 @@ impl MainView {
         };
         let shown = if value < 0 {
             "Resultado".to_string()
+        } else if to_bitbyte {
+            format!("PTNO {} -> BitByte {value}", bitbyte::parse_input(&text))
         } else {
-            value.to_string()
+            format!("BitByte {} -> PTNO {value}", bitbyte::parse_input(&text))
         };
         self.point_result = (shown, title, message);
         cx.notify();
@@ -204,18 +206,28 @@ impl MainView {
                 .justify_center()
                 .on_click(cx.listener(move |this, _, _, cx| this.convert_point(to_bitbyte, cx)))
         };
+        const WIDTHS: [f32; 4] = [180., 130., 140., 330.];
+        let muted = |text: &'static str| div().text_color(rgb(MUTED)).child(text);
+        let cells = |row: &[&str; 4]| row.map(String::from);
         div()
             .flex()
             .flex_col()
-            .gap_3()
-            .w(px(520.))
-            .child(section("Conversao de Pontos SCADA"))
-            .child(div().text_color(rgb(MUTED)).child("Digite PTNO ou BitByte"))
-            .child(self.point_input.clone())
+            .gap_2()
+            .w(px(800.))
+            .child(section("Conversao de Pontos SCADA (digitais, SOSTAT)"))
+            .child(
+                div()
+                    .flex()
+                    .gap_6()
+                    .child(muted(bitbyte::PTNO_LABEL))
+                    .child(muted(bitbyte::BITBYTE_LABEL)),
+            )
             .child(
                 div()
                     .flex()
                     .gap_3()
+                    .items_center()
+                    .child(div().w(px(300.)).child(self.point_input.clone()))
                     .child(button("to-ptno", "PTNO", false))
                     .child(button("to-bitbyte", "BitByte", true)),
             )
@@ -224,9 +236,21 @@ impl MainView {
                 let color = if *title == "Erro" { ERROR } else { MUTED };
                 d.child(div().text_color(rgb(color)).child(format!("{title}: {message}")))
             })
-            .child(div().text_color(rgb(MUTED)).child(
-                "Botao BitByte: PTNO -> BitByte. Botao PTNO: BitByte -> PTNO. Mesmas regras das versoes Java, C++ e Python.",
+            .child(muted(
+                "Botao BitByte: PTNO -> BitByte. Botao PTNO: BitByte -> PTNO. Mesma regra das versoes Web, Java, C++ e Python.",
             ))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .border_1()
+                    .border_color(rgb(BORDER))
+                    .bg(rgb(0xffffff))
+                    .child(table_row(&cells(&bitbyte::RANGE_HEADERS), &WIDTHS, true))
+                    .children(bitbyte::RANGES.iter().map(|row| table_row(&cells(row), &WIDTHS, false))),
+            )
+            .child(muted(bitbyte::TIMESTAMP_NOTE))
+            .child(muted(bitbyte::SCOPE_NOTE))
     }
 
     /// Show the computed texts; the field being typed already holds its own text.
@@ -573,7 +597,7 @@ fn plain_table(id: &'static str, headers: &[&str], rows: &data::Rows, note: &'st
 fn main() {
     Application::new().run(|cx: &mut App| {
         input::bind_keys(cx);
-        let bounds = Bounds::centered(None, size(px(1060.), px(720.)), cx);
+        let bounds = Bounds::centered(None, size(px(1060.), px(760.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
@@ -589,7 +613,16 @@ fn main() {
             .expect("open the main window");
         // "--chart" / "--about" open Exibir > Grafico / Ajuda > Sobre at start (capture scripts, no clicking).
         let args: Vec<String> = std::env::args().collect();
+        // "--ptno N" / "--bitbyte N" fill the BitByte tab field and convert from it (capture scripts, no typing).
+        let point = args
+            .iter()
+            .position(|a| a == "--ptno" || a == "--bitbyte")
+            .and_then(|i| Some((args[i] == "--ptno", args.get(i + 1)?.clone())));
         main.update(cx, |view, _, cx| {
+            if let Some((from_ptno, text)) = point {
+                view.point_input.update(cx, |input, cx| input.set_text(&text, cx));
+                view.convert_point(from_ptno, cx);
+            }
             if args.iter().any(|a| a == "--chart") {
                 view.open_chart(cx);
             }
