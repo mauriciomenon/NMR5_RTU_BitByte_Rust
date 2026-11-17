@@ -4,24 +4,30 @@
 mod input;
 
 use gpui::{
-    App, Application, Bounds, Context, Entity, FontWeight, SharedString, Stateful, TitlebarOptions, Window,
-    WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    App, Application, Bounds, Context, Entity, FontWeight, PromptLevel, SharedString, Stateful, TitlebarOptions,
+    Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
 };
 use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
 use nmr5_rtu_bitbyte_rust::{bitbyte, data};
 use std::collections::HashSet;
 
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-
 const TEXT: u32 = 0x1f2a32;
 const MUTED: u32 = 0x5b6773;
 const BORDER: u32 = 0xc5ccd5;
 const ACCENT: u32 = 0x2563eb;
 const ERROR: u32 = 0xb91c1c;
+const BACKGROUND: u32 = 0xf2f3f7;
 
-fn window_title() -> String {
-    format!("NMR5 RTU BitByte {VERSION} - Rust + GPUI")
+fn show_about(window: &mut Window, cx: &mut App) {
+    // GPUI runs the native dialog in a detached task; the answer is not needed.
+    let _ = window.prompt(
+        PromptLevel::Info,
+        "Sobre",
+        Some(&nmr5_rtu_bitbyte_rust::about_text()),
+        &["OK"],
+        cx,
+    );
 }
 
 fn field_label(f: Field) -> &'static str {
@@ -66,6 +72,7 @@ struct MainView {
     cables: data::Rows,
     /// Indexes of the Laranja/Violeta cable rows shown open (9 conductors).
     open_groups: HashSet<usize>,
+    help_menu_open: bool,
 }
 
 impl MainView {
@@ -103,6 +110,7 @@ impl MainView {
             channels: data::channel_rows(),
             cables: data::cable_rows(),
             open_groups: HashSet::new(),
+            help_menu_open: false,
         }
     }
 
@@ -358,16 +366,58 @@ fn render_table(c: &Calc) -> impl IntoElement {
 
 impl Render for MainView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
+        // GPUI on Windows draws no native menu bar, so the menu is drawn here.
+        let menu_bar = div()
+            .flex()
+            .px_2()
+            .bg(rgb(0xffffff))
+            .border_b_1()
+            .border_color(rgb(BORDER))
+            .child(
+                div()
+                    .id("menu-help")
+                    .px_3()
+                    .py_1()
+                    .cursor_pointer()
+                    .when(self.help_menu_open, |d| d.bg(rgb(0xdbe4f0)))
+                    .hover(|s| s.bg(rgb(0xe8edf3)))
+                    .child("Ajuda")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.help_menu_open = !this.help_menu_open;
+                        cx.notify();
+                    })),
+            );
+        let help_menu = div()
+            .absolute()
+            .top(px(29.))
+            .left(px(8.))
+            .w(px(160.))
+            .py_1()
+            .bg(rgb(0xffffff))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .shadow_md()
+            .child(
+                div()
+                    .id("menu-about")
+                    .px_3()
+                    .py_1()
+                    .cursor_pointer()
+                    .hover(|s| s.bg(rgb(0xe8edf3)))
+                    .child("Sobre")
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.help_menu_open = false;
+                        cx.notify();
+                        show_about(window, cx);
+                    })),
+            );
+        let content = div()
             .flex()
             .flex_col()
+            .flex_1()
+            .min_h_0()
             .gap_3()
             .p_4()
-            .bg(rgb(0xf2f3f7))
-            .text_color(rgb(TEXT))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
             .child(
                 div()
                     .flex()
@@ -402,7 +452,20 @@ impl Render for MainView {
                     data::CHANNEL_NOTE,
                 )),
                 Tab::Cables => d.child(self.render_cables(cx).into_any_element()),
-            })
+            });
+        div()
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(rgb(BACKGROUND))
+            .text_color(rgb(TEXT))
+            .font_family("Segoe UI")
+            .text_size(px(14.))
+            .child(menu_bar)
+            .child(content)
+            // Last child, so it paints over the content.
+            .when(self.help_menu_open, |d| d.child(help_menu))
     }
 }
 
@@ -481,13 +544,20 @@ fn main() {
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {
-                title: Some(window_title().into()),
+                title: Some(nmr5_rtu_bitbyte_rust::window_title().into()),
                 ..Default::default()
             }),
             ..Default::default()
         };
-        cx.open_window(options, |_, cx| cx.new(MainView::new))
-            .expect("open the main window");
+        // "--about" opens Ajuda > Sobre at start (capture scripts read it without clicking).
+        let about = std::env::args().any(|a| a == "--about");
+        cx.open_window(options, |window, cx| {
+            if about {
+                show_about(window, cx);
+            }
+            cx.new(MainView::new)
+        })
+        .expect("open the main window");
         cx.on_window_closed(|cx| {
             if cx.windows().is_empty() {
                 cx.quit();

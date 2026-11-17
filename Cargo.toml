@@ -2,8 +2,12 @@
 name = "nmr5-rtu-bitbyte-rust"
 version = "0.1.0"
 edition = "2024"
+license = "BSD-2-Clause"
 
 [dependencies]
-# Latest gpui on crates.io (2025-10-22); the About text names it too.
+# Latest gpui on crates.io (0.2.2, 2025-10-22); lib.rs GPUI_VERSION must match (tested).
 gpui = "=0.2.2"
 unicode-segmentation = "1"
+
+[build-dependencies]
+embed-resource = "3"
