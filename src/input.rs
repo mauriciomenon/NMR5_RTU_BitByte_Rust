@@ -25,7 +25,8 @@ actions!(
         End,
         Paste,
         Cut,
-        Copy
+        Copy,
+        Enter
     ]
 );
 
@@ -44,11 +45,15 @@ pub fn bind_keys(cx: &mut App) {
         KeyBinding::new("ctrl-x", Cut, ctx),
         KeyBinding::new("home", Home, ctx),
         KeyBinding::new("end", End, ctx),
+        KeyBinding::new("enter", Enter, ctx),
     ]);
 }
 
 /// Emitted when the user changes the text (not by set_text).
 pub struct Changed;
+
+/// Emitted on Enter.
+pub struct Submitted;
 
 pub struct TextInput {
     focus_handle: FocusHandle,
@@ -62,6 +67,7 @@ pub struct TextInput {
 }
 
 impl EventEmitter<Changed> for TextInput {}
+impl EventEmitter<Submitted> for TextInput {}
 
 impl TextInput {
     pub fn new(text: &str, cx: &mut Context<Self>) -> Self {
@@ -160,6 +166,10 @@ impl TextInput {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
             self.replace_text_in_range(None, &text.replace('\n', " "), window, cx);
         }
+    }
+
+    fn enter(&mut self, _: &Enter, _: &mut Window, cx: &mut Context<Self>) {
+        cx.emit(Submitted);
     }
 
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
@@ -549,6 +559,7 @@ impl Render for TextInput {
             .on_action(cx.listener(Self::paste))
             .on_action(cx.listener(Self::cut))
             .on_action(cx.listener(Self::copy))
+            .on_action(cx.listener(Self::enter))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))

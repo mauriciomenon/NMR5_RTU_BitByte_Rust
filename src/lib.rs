@@ -6,7 +6,7 @@ pub mod data;
 
 pub const APP_TITLE: &str = "NMR5 RTU BitByte (Rust)";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const APP_FUNCTION: &str = "Conversao BitByte/PTNO, calculadora analogica, UTRs e cabos do SCADA NMR5.";
+pub const APP_FUNCTION: &str = "Conversao BITBYT/PNTNO, calculadora analogica, UTRs e cabos do SCADA NMR5.";
 pub const APP_AUTHOR: &str = "Mauricio Menon";
 pub const GPUI_VERSION: &str = "0.2.2";
 // Planned repositories (same names as the other NMR5 RTU BitByte versions); not created yet.

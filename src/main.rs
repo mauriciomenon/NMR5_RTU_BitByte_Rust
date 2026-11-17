@@ -19,6 +19,7 @@ const MUTED: u32 = 0x5b6773;
 const BORDER: u32 = 0xc5ccd5;
 const ACCENT: u32 = 0x2563eb;
 const ERROR: u32 = 0xb91c1c;
+const WARN: u32 = 0x92400e;
 const BACKGROUND: u32 = 0xf2f3f7;
 
 #[derive(Clone, Copy)]
@@ -58,7 +59,7 @@ enum Tab {
 
 const TABS: [(Tab, &str); 5] = [
     (Tab::Analog, "Calculadora analogica"),
-    (Tab::BitByte, "BitByte <-> PTNO"),
+    (Tab::BitByte, bitbyte::TAB),
     (Tab::Rtu, "Localizacao das UTRs"),
     (Tab::Channels, "Canais e protocolos"),
     (Tab::Cables, "Cabos"),
@@ -69,8 +70,8 @@ struct MainView {
     calc: Calc,
     fields: Vec<(Field, Entity<TextInput>)>,
     point_input: Entity<TextInput>,
-    /// (result, title, message) of the last BitByte/PTNO conversion.
-    point_result: (String, &'static str, &'static str),
+    /// (label, number, title, message) of the last BITBYT/PNTNO conversion.
+    point_result: (String, String, &'static str, &'static str),
     rtu: data::Rows,
     channels: data::Rows,
     cables: data::Rows,
@@ -84,6 +85,10 @@ struct MainView {
 impl MainView {
     fn new(cx: &mut Context<Self>) -> Self {
         let point_input = cx.new(|cx| TextInput::new("", cx));
+        cx.subscribe(&point_input, |this: &mut MainView, _, _: &input::Submitted, cx| {
+            this.convert_point(true, cx)
+        })
+        .detach();
         let calc = Calc::default();
         let fields = FIELDS
             .iter()
@@ -111,7 +116,7 @@ impl MainView {
             calc,
             fields,
             point_input,
-            point_result: ("Resultado".into(), "", ""),
+            point_result: empty_point_result(),
             rtu: data::rtu_rows(),
             channels: data::channel_rows(),
             cables: data::cable_rows(),
@@ -179,66 +184,102 @@ impl MainView {
             .child(div().text_color(rgb(MUTED)).child(data::CABLE_HELP))
     }
 
-    fn convert_point(&mut self, to_bitbyte: bool, cx: &mut Context<Self>) {
+    /// Button 1 (and Enter): typed number is a BITBYT, shows its PNTNO. Button 2: the inverse.
+    fn convert_point(&mut self, to_pntno: bool, cx: &mut Context<Self>) {
         let text = self.point_input.read(cx).content.to_string();
-        let (value, message, title) = if to_bitbyte {
+        let (value, message, title) = if to_pntno {
             bitbyte::bitbyte_from_ptno_result(&text)
         } else {
             bitbyte::ptno_from_bitbyte_result(&text)
         };
-        let shown = if value < 0 {
-            "Resultado".to_string()
-        } else if to_bitbyte {
-            format!("PTNO {} -> BitByte {value}", bitbyte::parse_input(&text))
+        let number = if value < 0 {
+            bitbyte::NO_NUMBER.into()
         } else {
-            format!("BitByte {} -> PTNO {value}", bitbyte::parse_input(&text))
+            value.to_string()
         };
-        self.point_result = (shown, title, message);
+        self.point_result = (bitbyte::result_label(&text, to_pntno, value), number, title, message);
+        cx.notify();
+    }
+
+    fn clear_point(&mut self, cx: &mut Context<Self>) {
+        self.point_input.update(cx, |input, cx| input.set_text("", cx));
+        self.point_result = empty_point_result();
         cx.notify();
     }
 
     fn render_bitbyte(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let (value, title, message) = &self.point_result;
-        let button = |id: &'static str, label: &'static str, to_bitbyte: bool| {
-            segment(id.into(), label, false)
-                .w(px(110.))
-                .flex()
-                .justify_center()
-                .on_click(cx.listener(move |this, _, _, cx| this.convert_point(to_bitbyte, cx)))
+        let (label, number, title, message) = &self.point_result;
+        let convert = |id: &'static str, label: &'static str, tooltip: &'static str, to_pntno: bool| {
+            segment(id.into(), label, true)
+                .tooltip(tip(tooltip))
+                .on_click(cx.listener(move |this, _, _, cx| this.convert_point(to_pntno, cx)))
         };
-        const WIDTHS: [f32; 4] = [180., 130., 140., 330.];
         let muted = |text: &'static str| div().text_color(rgb(MUTED)).child(text);
-        let cells = |row: &[&str; 4]| row.map(String::from);
+        let rows: Vec<Vec<String>> = bitbyte::RANGES.iter().map(|r| r.map(String::from).to_vec()).collect();
+        let widths = column_widths(&bitbyte::RANGE_HEADERS, rows.iter());
+        let header = bitbyte::RANGE_HEADERS.map(String::from);
+        let help = div()
+            .id("scope-help")
+            .size(px(18.))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .border_1()
+            .border_color(rgb(MUTED))
+            .text_size(px(12.))
+            .font_weight(FontWeight::BOLD)
+            .child("?")
+            .tooltip(tip(bitbyte::SCOPE_TIP));
+        let message_color = match *title {
+            "Erro" => ERROR,
+            "Aviso" => WARN,
+            _ => MUTED,
+        };
         div()
             .flex()
             .flex_col()
             .gap_2()
-            .w(px(800.))
-            .child(section("Conversao de Pontos SCADA (digitais, SOSTAT)"))
+            .w(px(widths.iter().sum::<f32>() + 2.))
+            .child(section(bitbyte::TITLE))
             .child(
                 div()
                     .flex()
-                    .gap_6()
-                    .child(muted(bitbyte::PTNO_LABEL))
-                    .child(muted(bitbyte::BITBYTE_LABEL)),
+                    .gap_2()
+                    .items_center()
+                    .text_color(rgb(MUTED))
+                    .child(bitbyte::SCOPE_LINE)
+                    .child(help),
             )
+            .child(muted(bitbyte::FIELD_LABEL).mt_1())
             .child(
                 div()
                     .flex()
                     .gap_3()
                     .items_center()
                     .child(div().w(px(300.)).child(self.point_input.clone()))
-                    .child(button("to-ptno", "PTNO", false))
-                    .child(button("to-bitbyte", "BitByte", true)),
+                    .child(convert("to-pntno", bitbyte::TO_PNTNO, bitbyte::TO_PNTNO_TIP, true))
+                    .child(convert("to-bitbyt", bitbyte::TO_BITBYT, bitbyte::TO_BITBYT_TIP, false))
+                    .child(
+                        segment("clear-point".into(), bitbyte::CLEAR, false)
+                            .on_click(cx.listener(|this, _, _, cx| this.clear_point(cx))),
+                    ),
             )
-            .child(div().text_size(px(22.)).font_weight(FontWeight::BOLD).child(value.clone()))
+            .child(div().mt_1().text_color(rgb(MUTED)).child(label.clone()))
+            .child(
+                div()
+                    .text_size(px(22.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(number.clone()),
+            )
             .when(!message.is_empty(), |d| {
-                let color = if *title == "Erro" { ERROR } else { MUTED };
-                d.child(div().text_color(rgb(color)).child(format!("{title}: {message}")))
+                d.child(
+                    div()
+                        .text_color(rgb(message_color))
+                        .child(format!("{title}: {message}")),
+                )
             })
-            .child(muted(
-                "Botao BitByte: PTNO -> BitByte. Botao PTNO: BitByte -> PTNO. Mesma regra das versoes Web, Java, C++ e Python.",
-            ))
+            .child(section(bitbyte::RANGE_TITLE))
             .child(
                 div()
                     .flex()
@@ -246,11 +287,10 @@ impl MainView {
                     .border_1()
                     .border_color(rgb(BORDER))
                     .bg(rgb(0xffffff))
-                    .child(table_row(&cells(&bitbyte::RANGE_HEADERS), &WIDTHS, true))
-                    .children(bitbyte::RANGES.iter().map(|row| table_row(&cells(row), &WIDTHS, false))),
+                    .child(table_row(&header, &widths, true))
+                    .children(rows.iter().map(|row| table_row(row, &widths, false))),
             )
             .child(muted(bitbyte::TIMESTAMP_NOTE))
-            .child(muted(bitbyte::SCOPE_NOTE))
     }
 
     /// Show the computed texts; the field being typed already holds its own text.
@@ -345,6 +385,35 @@ impl MainView {
                 "4-20 mA: BIAS = (5*min - max)/4.  0-20 mA: BIAS = min.  Bipolar (0-20, -20..+20 mA): BIAS = centro.  SCALE = max.",
             ))
     }
+}
+
+fn empty_point_result() -> (String, String, &'static str, &'static str) {
+    (bitbyte::RESULT.into(), bitbyte::NO_NUMBER.into(), "", "")
+}
+
+/// Hover text of a button or of the "?" (GPUI shows it after a short delay).
+struct Tip(&'static str);
+
+impl Render for Tip {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .max_w(px(460.))
+            .px_2()
+            .py_1()
+            .bg(rgb(0xffffff))
+            .border_1()
+            .border_color(rgb(BORDER))
+            .rounded_sm()
+            .shadow_md()
+            .text_color(rgb(TEXT))
+            .font_family("Segoe UI")
+            .text_size(px(14.))
+            .child(self.0)
+    }
+}
+
+fn tip(text: &'static str) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView {
+    move |_, cx| cx.new(|_| Tip(text)).into()
 }
 
 fn section(title: &'static str) -> impl IntoElement {
@@ -613,15 +682,15 @@ fn main() {
             .expect("open the main window");
         // "--chart" / "--about" open Exibir > Grafico / Ajuda > Sobre at start (capture scripts, no clicking).
         let args: Vec<String> = std::env::args().collect();
-        // "--ptno N" / "--bitbyte N" fill the BitByte tab field and convert from it (capture scripts, no typing).
+        // "--bitbyt N" / "--pntno N" fill the converter field and press button 1 / 2 (capture scripts, no typing).
         let point = args
             .iter()
-            .position(|a| a == "--ptno" || a == "--bitbyte")
-            .and_then(|i| Some((args[i] == "--ptno", args.get(i + 1)?.clone())));
+            .position(|a| a == "--bitbyt" || a == "--pntno")
+            .and_then(|i| Some((args[i] == "--bitbyt", args.get(i + 1)?.clone())));
         main.update(cx, |view, _, cx| {
-            if let Some((from_ptno, text)) = point {
+            if let Some((to_pntno, text)) = point {
                 view.point_input.update(cx, |input, cx| input.set_text(&text, cx));
-                view.convert_point(from_ptno, cx);
+                view.convert_point(to_pntno, cx);
             }
             if args.iter().any(|a| a == "--chart") {
                 view.open_chart(cx);

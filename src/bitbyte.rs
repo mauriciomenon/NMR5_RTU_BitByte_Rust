@@ -1,68 +1,88 @@
-//! BitByte <-> PTNO for digital points (SOSTAT): SDRM Section 21 (IEC-870-5 unbalanced), rule 6.1 of
-//! AUDITORIA_SOSTAT.md. Same rule, texts and vectors as the Web (canonical), Python, Java and C++ versions.
+//! Digital point converter (SOSTAT): SDRM Section 21 (IEC-870-5 unbalanced), rule 6.1 of AUDITORIA_SOSTAT.md.
+//! Same rule, texts and vectors as the Web (canonical, TEXTOS_sostat.md), Python, Java and C++ versions.
 //!
-//! The app field "PTNO" is the IEC address (database column BITBYT); "BitByte" is the NM point (column PNTNO).
-//! Not a strict inverse: PTNO 0-2047 (analog identity) and the 2WAY block share part of the BitByte space.
+//! Internal names are the old ones: `ptno` = BITBYT (IEC address), `bitbyte` = PNTNO (NM point). Only the screen
+//! uses BITBYT/PNTNO. Not a strict inverse: BITBYT 0-2047 (analog identity) and the 2WAY block share PNTNO values.
 
 use crate::analog::trim_py;
 
-pub const INVALID_INPUT: &str = "Entrada invalida";
-pub const OUT_OF_RANGE: &str = "Entrada fora dos intervalos validos";
-pub const SOSTAT: &str = "Calculadora para SOSTAT, verifique a SOANLG para pontos analogicos";
-pub const TWO_WAY: &str = "2WAY sem timestamp (Secao 21)";
-pub const PSEUDO: &str = "Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC (BITBYT = 0). SEMD1, \
-                          SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco.";
-/// Fixed note shown under the converter: which RTUs the rule is valid for.
-pub const SCOPE_NOTE: &str = "Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale \
-                              para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem \
-                              para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, \
-                              STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos \
-                              4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).";
-pub const PTNO_LABEL: &str = "PTNO (endereco IEC = BITBYT no banco)";
-pub const BITBYTE_LABEL: &str = "BitByte (ponto NM = PNTNO no banco)";
-pub const TIMESTAMP_NOTE: &str =
-    "Com/sem timestamp (pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP).";
-/// Ranges shown on screen: type, PTNO (IEC address), BitByte (NM point), rule.
-pub const RANGE_HEADERS: [&str; 4] = ["Tipo", "PTNO (BITBYT)", "BitByte (PNTNO)", "Regra"];
-pub const RANGES: [[&str; 4]; 7] = [
+pub const INVALID_INPUT: &str = "Entrada invalida ou fora das faixas do SDRM.";
+pub const ANALOG: &str = "Faixa 0-2047: mesmo numero (analogico, SOANLG).";
+pub const TWO_WAY: &str = "Bloco 2WAY sem timestamp (Secao 21).";
+pub const PSEUDO: &str = "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui.";
+
+// Visible texts of the converter tab (TEXTOS_sostat.md sections 1, 2 and 4).
+pub const TAB: &str = "Conversor BITBYT/PNTNO";
+pub const TITLE: &str = "Conversao de Pontos SCADA";
+pub const SCOPE_LINE: &str = "Regra do SDRM Secao 21, valida para as UTRs padrao.";
+pub const SCOPE_TIP: &str = "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, \
+                             UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY \
+                             com PNTNO = 4096 + 2 x (BITBYT - 25000).";
+pub const FIELD_LABEL: &str = "BITBYT (endereco IEC) ou PNTNO (ponto NM)";
+pub const TO_PNTNO: &str = "BITBYT \u{2192} PNTNO";
+pub const TO_PNTNO_TIP: &str = "Numero digitado = BITBYT (endereco IEC). Atalho: Enter";
+pub const TO_BITBYT: &str = "PNTNO \u{2192} BITBYT";
+pub const TO_BITBYT_TIP: &str = "Numero digitado = PNTNO (ponto NM)";
+pub const CLEAR: &str = "Limpar";
+pub const RESULT: &str = "Resultado";
+pub const NO_NUMBER: &str = "--";
+pub const RANGE_TITLE: &str = "Faixas aceitas pelo conversor";
+pub const TIMESTAMP_NOTE: &str = "Com/sem timestamp: nome do bloco no SDRM (o SOETYP do ponto esta no banco).";
+pub const RANGE_HEADERS: [&str; 4] = ["Tipo", "BITBYT (endereco IEC)", "PNTNO (ponto NM)", "Regra"];
+pub const RANGES: [[&str; 4]; 8] = [
+    [
+        "Analogico",
+        "0-2047",
+        "0-2047",
+        "PNTNO = BITBYT (so BITBYT \u{2192} PNTNO)",
+    ],
     [
         "2WAY sem timestamp",
         "10000-11023",
         "0-2046",
-        "(PTNO - 10000) x 2; so BitByte par",
+        "PNTNO = (BITBYT - 10000) x 2",
     ],
     [
         "2WAY com timestamp",
         "15000-16023",
         "2048-4094",
-        "(PTNO - 15000) x 2 + 2048; so BitByte par",
+        "PNTNO = (BITBYT - 15000) x 2 + 2048",
     ],
     [
         "4WAY sem timestamp",
         "20000-20255",
         "4096-4599",
-        "8 pontos a cada 16 BitBytes (restos 0 a 7)",
+        "d = BITBYT - 20000; PNTNO = int(d/8) x 16 + d mod 8 + 4096",
     ],
     [
         "4WAY com timestamp",
         "25000-25255",
         "4608-5111",
-        "8 pontos a cada 16 BitBytes (restos 0 a 7)",
+        "d = BITBYT - 25000; PNTNO = int(d/8) x 16 + d mod 8 + 4608",
     ],
     [
-        "LATCH sem timestamp",
+        "LACH sem timestamp",
         "33000-33255",
         "5120-5623",
-        "8 pontos a cada 16 BitBytes (restos 0 a 7)",
+        "d = BITBYT - 33000; PNTNO = int(d/8) x 16 + d mod 8 + 5120",
     ],
     [
-        "LATCH com timestamp",
+        "LACH com timestamp",
         "36000-36255",
         "5632-6135",
-        "8 pontos a cada 16 BitBytes (restos 0 a 7)",
+        "d = BITBYT - 36000; PNTNO = int(d/8) x 16 + d mod 8 + 5632",
     ],
-    ["Pseudo ponto", "-", "7000-8192", "BitByte -> PTNO retorna 0"],
+    ["Pseudo ponto", "-", "7000-8192", "PNTNO \u{2192} BITBYT da 0"],
 ];
+
+/// Label over the result: "Resultado" when there is no number, else e.g. "PNTNO do BITBYT 36086".
+pub fn result_label(text: &str, to_pntno: bool, value: i64) -> String {
+    match (value < 0, to_pntno) {
+        (true, _) => RESULT.into(),
+        (false, true) => format!("PNTNO do BITBYT {}", trim_py(text)),
+        (false, false) => format!("BITBYT do PNTNO {}", trim_py(text)),
+    }
+}
 
 /// Optional sign and ASCII digits after trimming; -1 for anything else (and for negatives' callers).
 pub fn parse_input(text: &str) -> i64 {
@@ -108,11 +128,11 @@ pub fn bitbyte_from_ptno_result(text: &str) -> (i64, &'static str, &'static str)
     let ptno = parse_input(text);
     let result = bitbyte_from_ptno(text);
     if result < 0 {
-        (-1, error_message(ptno), "Erro")
+        (-1, INVALID_INPUT, "Erro")
     } else if (0..=2047).contains(&ptno) {
-        (result, SOSTAT, "SOSTAT")
+        (result, ANALOG, RESULT)
     } else {
-        (result, "", "Resultado")
+        (result, "", RESULT)
     }
 }
 
@@ -120,13 +140,13 @@ pub fn ptno_from_bitbyte_result(text: &str) -> (i64, &'static str, &'static str)
     let bitbyte = parse_input(text);
     let result = ptno_from_bitbyte(text);
     if result < 0 {
-        (-1, error_message(bitbyte), "Erro")
+        (-1, INVALID_INPUT, "Erro")
     } else if (0..=2047).contains(&bitbyte) {
-        (result, TWO_WAY, "Resultado")
+        (result, TWO_WAY, RESULT)
     } else if (7000..=8192).contains(&bitbyte) {
-        (result, PSEUDO, "Atencao")
+        (result, PSEUDO, "Aviso")
     } else {
-        (result, "", "Resultado")
+        (result, "", RESULT)
     }
 }
 
@@ -138,11 +158,6 @@ fn from_ptno_block(value: i64, start: i64, offset: i64) -> i64 {
 fn to_ptno_block(value: i64, base: i64, start: i64) -> i64 {
     let d = value - base;
     if d % 16 > 7 { -1 } else { start + d / 16 * 8 + d % 16 }
-}
-
-// A negative number is an invalid input, like text.
-fn error_message(parsed: i64) -> &'static str {
-    if parsed < 0 { INVALID_INPUT } else { OUT_OF_RANGE }
 }
 
 #[cfg(test)]
@@ -207,20 +222,26 @@ mod tests {
 
     #[test]
     fn bitbyte_from_ptno_result_messages() {
-        assert_eq!(bitbyte_from_ptno_result("0"), (0, SOSTAT, "SOSTAT"));
-        assert_eq!(bitbyte_from_ptno_result("2047"), (2047, SOSTAT, "SOSTAT"));
+        assert_eq!(bitbyte_from_ptno_result("0"), (0, ANALOG, "Resultado"));
+        assert_eq!(bitbyte_from_ptno_result("2047"), (2047, ANALOG, "Resultado"));
         assert_eq!(bitbyte_from_ptno_result("10000"), (0, "", "Resultado"));
         assert_eq!(bitbyte_from_ptno_result(" 15100 "), (2248, "", "Resultado"));
         assert_eq!(bitbyte_from_ptno_result("36095"), (5815, "", "Resultado"));
-        for value in ["-1", "abc", "1.5", ""] {
+        for value in [
+            "-1",
+            "abc",
+            "1.5",
+            "",
+            "2048",
+            "36256",
+            " 99999 ",
+            "99999999999999999999999",
+        ] {
             assert_eq!(
                 bitbyte_from_ptno_result(value),
                 (-1, INVALID_INPUT, "Erro"),
                 "{value:?}"
             );
-        }
-        for value in ["2048", "36256", " 99999 ", "99999999999999999999999"] {
-            assert_eq!(bitbyte_from_ptno_result(value), (-1, OUT_OF_RANGE, "Erro"), "{value:?}");
         }
     }
 
@@ -230,23 +251,27 @@ mod tests {
         assert_eq!(ptno_from_bitbyte_result("2046"), (11023, TWO_WAY, "Resultado"));
         assert_eq!(ptno_from_bitbyte_result("2048"), (15000, "", "Resultado"));
         assert_eq!(ptno_from_bitbyte_result("4727"), (25063, "", "Resultado"));
-        for value in ["-5", "abc", ""] {
+        for value in ["-5", "abc", "", "1", "4095", "6999", "8193"] {
             assert_eq!(
                 ptno_from_bitbyte_result(value),
                 (-1, INVALID_INPUT, "Erro"),
                 "{value:?}"
             );
         }
-        for value in ["1", "4095", "6999", "8193"] {
-            assert_eq!(ptno_from_bitbyte_result(value), (-1, OUT_OF_RANGE, "Erro"), "{value:?}");
-        }
     }
 
     #[test]
     fn pseudo_point_result_zero_is_not_an_error() {
         for value in ["7000", "7001", "8192"] {
-            assert_eq!(ptno_from_bitbyte_result(value), (0, PSEUDO, "Atencao"));
+            assert_eq!(ptno_from_bitbyte_result(value), (0, PSEUDO, "Aviso"));
         }
+    }
+
+    #[test]
+    fn result_label_names_the_direction() {
+        assert_eq!(result_label(" 36086 ", true, 5798), "PNTNO do BITBYT 36086");
+        assert_eq!(result_label("5798", false, 36086), "BITBYT do PNTNO 5798");
+        assert_eq!(result_label("abc", true, -1), "Resultado");
     }
 
     #[test]
@@ -396,14 +421,12 @@ mod tests {
             ("", -1),
         ] {
             assert_eq!(bitbyte_from_ptno(ptno), expected, "{ptno:?}");
-            let (value, message, title) = bitbyte_from_ptno_result(ptno);
-            assert_eq!(value, expected, "{ptno:?}");
-            assert_eq!(title == "Erro", expected < 0, "{ptno:?}");
-            assert_eq!(
-                message.is_empty(),
-                expected >= 0 && parse_input(ptno) > 2047,
-                "{ptno:?}"
-            );
+            let want = match (expected, parse_input(ptno)) {
+                (..=-1, _) => (-1, INVALID_INPUT, "Erro"),
+                (_, 0..=2047) => (expected, ANALOG, "Resultado"),
+                _ => (expected, "", "Resultado"),
+            };
+            assert_eq!(bitbyte_from_ptno_result(ptno), want, "{ptno:?}");
         }
     }
 
@@ -462,34 +485,98 @@ mod tests {
             ("8193", -1),
         ] {
             assert_eq!(ptno_from_bitbyte(bitbyte), expected, "{bitbyte:?}");
-            assert_eq!(
-                ptno_from_bitbyte_result(bitbyte).2 == "Erro",
-                expected < 0,
-                "{bitbyte:?}"
-            );
+            let want = match (expected, parse_input(bitbyte)) {
+                (..=-1, _) => (-1, INVALID_INPUT, "Erro"),
+                (_, 0..=2047) => (expected, TWO_WAY, "Resultado"),
+                _ => (expected, "", "Resultado"),
+            };
+            assert_eq!(ptno_from_bitbyte_result(bitbyte), want, "{bitbyte:?}");
         }
         for bitbyte in ["7000", "7934", "8192"] {
-            assert_eq!(ptno_from_bitbyte_result(bitbyte), (0, PSEUDO, "Atencao"), "{bitbyte}");
+            assert_eq!(ptno_from_bitbyte_result(bitbyte), (0, PSEUDO, "Aviso"), "{bitbyte}");
         }
-        assert_eq!(ptno_from_bitbyte_result("1180"), (10590, TWO_WAY, "Resultado"));
     }
 
+    // TEXTOS_sostat.md, copied character by character.
     #[test]
     fn spec_texts() {
-        assert_eq!(TWO_WAY, "2WAY sem timestamp (Secao 21)");
+        assert_eq!(INVALID_INPUT, "Entrada invalida ou fora das faixas do SDRM.");
+        assert_eq!(ANALOG, "Faixa 0-2047: mesmo numero (analogico, SOANLG).");
+        assert_eq!(TWO_WAY, "Bloco 2WAY sem timestamp (Secao 21).");
         assert_eq!(
             PSEUDO,
-            "Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC (BITBYT = 0). SEMD1, SEMD3 e \
-             SEMD4 tem pontos reais nesta faixa: consultar o banco."
+            "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
         );
-        let scope = [
-            "Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado).",
-            "Vale para as UTRs padrao.",
-            "Nao vale para SEMD1, SEMD3, SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco),",
-            "nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0).",
-            "Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).",
+        assert_eq!(
+            SCOPE_TIP,
+            "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, \
+             UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = 4096 + 2 x \
+             (BITBYT - 25000)."
+        );
+        assert_eq!(TO_PNTNO, "BITBYT → PNTNO");
+        assert_eq!(TO_BITBYT, "PNTNO → BITBYT");
+    }
+
+    // Sweeping -5..9000 in both directions shows only the 5 title + text pairs of TEXTOS_sostat.md section 3.
+    #[test]
+    fn only_the_five_messages() {
+        let mut seen = std::collections::BTreeSet::new();
+        for x in -5..=9000_i64 {
+            let text = x.to_string();
+            for (_, message, title) in [bitbyte_from_ptno_result(&text), ptno_from_bitbyte_result(&text)] {
+                seen.insert((title, message));
+            }
+        }
+        let want = [
+            ("Aviso", PSEUDO),
+            ("Erro", INVALID_INPUT),
+            ("Resultado", ""),
+            ("Resultado", ANALOG),
+            ("Resultado", TWO_WAY),
         ];
-        assert_eq!(SCOPE_NOTE, scope.join(" "));
+        assert_eq!(seen, want.into_iter().collect());
+    }
+
+    // No visible text says "PTNO" or "BitByte" (the app name "NMR5 RTU BitByte" is the only exception), and each
+    // converter button has its own label.
+    #[test]
+    fn visible_texts_use_the_database_names() {
+        let mut texts = vec![
+            INVALID_INPUT,
+            ANALOG,
+            TWO_WAY,
+            PSEUDO,
+            TAB,
+            TITLE,
+            SCOPE_LINE,
+            SCOPE_TIP,
+            FIELD_LABEL,
+            TO_PNTNO,
+            TO_PNTNO_TIP,
+            TO_BITBYT,
+            TO_BITBYT_TIP,
+            CLEAR,
+            RESULT,
+            RANGE_TITLE,
+            TIMESTAMP_NOTE,
+            crate::APP_FUNCTION,
+        ];
+        texts.extend(RANGE_HEADERS);
+        texts.extend(RANGES.iter().flatten());
+        let labels = [result_label("1", true, 1), result_label("1", false, 1)];
+        for text in texts.iter().copied().chain(labels.iter().map(String::as_str)) {
+            let text = text.replace("NMR5 RTU BitByte", "");
+            assert!(!text.contains("PTNO") && !text.contains("BitByte"), "{text}");
+        }
+        let buttons = [TO_PNTNO, TO_BITBYT, CLEAR];
+        assert_eq!(buttons.iter().collect::<std::collections::HashSet<_>>().len(), 3);
+        // String literals of the screen code: none with the old names (the tab and buttons come from here).
+        for source in [include_str!("main.rs"), include_str!("about.rs")] {
+            for literal in source.split('"').skip(1).step_by(2) {
+                let literal = literal.replace("NMR5 RTU BitByte", "");
+                assert!(!literal.contains("PTNO") && !literal.contains("BitByte"), "{literal}");
+            }
+        }
     }
 
     // The rule of 0.2.0, kept only to prove that no answer that was a number changed.

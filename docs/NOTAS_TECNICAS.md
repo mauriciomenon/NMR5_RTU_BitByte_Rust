@@ -35,13 +35,14 @@ Caminhos inversos so onde a resposta e unica e exata:
   max = SCALE; 0-20: min = BIAS, max = SCALE; Bipolar: min = 2*BIAS - SCALE, max = SCALE).
 - INT16/HEX16 -> eng (via mA; no unipolar e exatamente a formula do SCADA). eng -> INT16 trunca, entao a volta
   pode diferir em 1 contagem.
-- BitByte -> PTNO: pseudo ponto 7000-8192 da PTNO 0 com aviso; BitByte impar em 0-4095 e a metade vazia de cada
+- PNTNO -> BITBYT: pseudo ponto 7000-8192 da BITBYT 0 com aviso; PNTNO impar em 0-4095 e a metade vazia de cada
   grupo de 16 dos blocos de 2 bits dao erro; nada e inventado.
 
-## BitByte <-> PTNO (SOSTAT, desde a 0.3.0)
+## Conversor BITBYT/PNTNO (SOSTAT, desde a 0.3.0)
 
-Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado), igual nas 5 versoes (canonica: Web 0.3.0). "PTNO" do app e
-o endereco IEC (coluna BITBYT do banco); "BitByte" do app e o ponto NM (coluna PNTNO).
+Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado), igual nas 5 versoes (canonica: Web 0.3.0, textos de
+TEXTOS_sostat.md). x = BITBYT (endereco IEC), n = PNTNO (ponto NM); ate a 0.2.0 a tela os chamava de "PTNO" e
+"BitByte" (no codigo as funcoes guardam os nomes antigos: bitbyte_from_ptno = BITBYT -> PNTNO).
 
     1 bit:  10000-11023 -> (x - 10000) * 2          15000-16023 -> (x - 15000) * 2 + 2048
     2 bits: d = x - inicio -> int(d / 8) * 16 + d mod 8 + base

@@ -96,7 +96,7 @@ Debian - dist/debian/amd64/
   <p>-debian-amd64.deb   PACOTE nmr5-rtu-bitbyte-rust: sudo apt install ./<arquivo>.deb
                       instala o comando /usr/bin/nmr5-rtu-bitbyte-rust, o atalho de menu
                       /usr/share/applications/nmr5-rtu-bitbyte-rust.desktop, o icone
-                      /usr/share/pixmaps/nmr5-rtu-bitbyte-rust.png e README.md + copyright em
+                      /usr/share/pixmaps/nmr5-rtu-bitbyte-rust.png e README.md, LICENSE e copyright em
                       /usr/share/doc/nmr5-rtu-bitbyte-rust/. Dependencias calculadas pelo dpkg-shlibdeps
                       (libc6, libgcc-s1, libxcb1, libxkbcommon0, libxkbcommon-x11-0) mais libvulkan1.
   <p>-debian-amd64.run   EXECUTAVEL unico: chmod +x e rodar. Extrai para
@@ -118,8 +118,8 @@ Intermediarios: target\<os>-<arch>\ (cargo) e dist\.stage\ (montagem, apagada no
 ------------------
   cargo test --release --lib     testes da logica (sem GPUI na logica; nao abre janela)
   cargo run --release            abre o app ("build dev" no Sobre)
-  cargo run --release -- --tab 3 abre na aba 3 (0 calculadora, 1 BitByte, 2 UTRs, 3 canais, 4 cabos)
-  cargo run --release -- --tab 1 --ptno 36086   aba BitByte ja com PTNO 36086 convertido (--bitbyte N: o inverso)
+  cargo run --release -- --tab 3 abre na aba 3 (0 calculadora, 1 conversor, 2 UTRs, 3 canais, 4 cabos)
+  cargo run --release -- --tab 1 --bitbyt 36086   conversor ja com BITBYT 36086 -> PNTNO (--pntno N: o inverso)
   cargo run --release -- --about abre ja com Ajuda > Sobre (usado nas capturas automaticas)
   cargo run --release -- --chart abre ja com Exibir > Grafico da escala
 
