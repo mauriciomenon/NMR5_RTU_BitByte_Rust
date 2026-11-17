@@ -17,7 +17,7 @@ pub fn open(existing: Option<WindowHandle<AboutView>>, cx: &mut App) -> WindowHa
     {
         return handle;
     }
-    let bounds = Bounds::centered(None, size(px(560.), px(390.)), cx);
+    let bounds = Bounds::centered(None, size(px(560.), px(412.)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
@@ -78,6 +78,7 @@ impl Render for AboutView {
                     .child(format!("Rust {}, GPUI {}", app::rust_version(), app::GPUI_VERSION)),
             )
             .child(format!("Autor: {}", app::APP_AUTHOR))
+            .child(app::LICENSE_LINE)
             .child(
                 div()
                     .mt_2()

@@ -2,7 +2,7 @@
 name = "nmr5-rtu-bitbyte-rust"
 version = "0.3.0"
 edition = "2024"
-license = "BSD-2-Clause"
+license = "GPL-2.0-or-later"
 
 [dependencies]
 # Latest gpui on crates.io (0.2.2, 2025-10-22); lib.rs GPUI_VERSION must match (tested).

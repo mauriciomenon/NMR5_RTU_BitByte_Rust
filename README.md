@@ -1,11 +1,11 @@
 # NMR5 RTU BitByte (Rust)
 
 Ferramenta do SCADA NMR5 em Rust com GPUI (a biblioteca de interface do editor Zed). Mesmas regras das versoes
-Web, Java, C++ e Python: calculadora analogica, conversao BitByte <-> PTNO e as tabelas de UTRs, canais/protocolos e
+Web, Java, C++ e Python: calculadora analogica, conversor BITBYT/PNTNO e as tabelas de UTRs, canais/protocolos e
 cabos.
 
 Versao 0.3.0. Titulo da janela: "NMR5 RTU BitByte 0.3.0 - Rust". Ajuda > Sobre mostra versao, numero e
-data do build, versoes de Rust e GPUI e os links (clicaveis) dos repositorios GitHub e GitLab
+data do build, versoes de Rust e GPUI, a licenca e os links (clicaveis) dos repositorios GitHub e GitLab
 (github.com/mauriciomenon/NMR5_RTU_BitByte_Rust e gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust).
 Historico de versoes: CHANGELOG.md.
 
@@ -68,33 +68,32 @@ Exibir > Grafico da escala (ou o botao Grafico ao lado da tabela) abre uma janel
 valor de engenharia do SCADA x INT16 (com a corrente em mA), a reta da regra, os 5 pontos da tabela e, em
 vermelho, o valor atual da calculadora. Acompanha a calculadora ao vivo.
 
-## BitByte <-> PTNO
+## Conversor BITBYT/PNTNO
 
-Conversor de pontos digitais (SOSTAT). Um campo e dois botoes: BitByte (PTNO -> BitByte) e PTNO (BitByte -> PTNO).
+Conversor de pontos digitais (SOSTAT). Um campo, "BITBYT (endereco IEC) ou PNTNO (ponto NM)", e os botoes
+"BITBYT → PNTNO" (tambem Enter), "PNTNO → BITBYT" e "Limpar". BITBYT e PNTNO sao as colunas do banco e os nomes do
+SDRM. Ate a 0.2.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros sao os mesmos.
 
-- PTNO (endereco IEC = BITBYT no banco). BitByte (ponto NM = PNTNO no banco).
-- Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3,
-  SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*,
-  UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e
-  765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).
+Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4,
+CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP,
+UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY
+usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudo ponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com
+BITBYT preenchido: so o banco responde.
 
-| Tipo | PTNO (BITBYT) | BitByte (PNTNO) | Regra (d = PTNO - inicio) |
+| Tipo | BITBYT (endereco IEC) | PNTNO (ponto NM) | Regra |
 |---|---|---|---|
-| 2WAY sem timestamp | 10000-11023 | 0-2046, so par | d x 2 |
-| 2WAY com timestamp | 15000-16023 | 2048-4094, so par | d x 2 + 2048 |
-| 4WAY sem timestamp | 20000-20255 | 4096-4599 | int(d / 8) x 16 + d mod 8 + 4096 |
-| 4WAY com timestamp | 25000-25255 | 4608-5111 | int(d / 8) x 16 + d mod 8 + 4608 |
-| LATCH sem timestamp | 33000-33255 | 5120-5623 | int(d / 8) x 16 + d mod 8 + 5120 |
-| LATCH com timestamp | 36000-36255 | 5632-6135 | int(d / 8) x 16 + d mod 8 + 5632 |
-| Pseudo ponto | - | 7000-8192 | BitByte -> PTNO retorna 0 |
+| Analogico | 0-2047 | 0-2047 | PNTNO = BITBYT (so BITBYT → PNTNO) |
+| 2WAY sem timestamp | 10000-11023 | 0-2046 | PNTNO = (BITBYT - 10000) x 2 |
+| 2WAY com timestamp | 15000-16023 | 2048-4094 | PNTNO = (BITBYT - 15000) x 2 + 2048 |
+| 4WAY sem timestamp | 20000-20255 | 4096-4599 | d = BITBYT - 20000; PNTNO = int(d/8) x 16 + d mod 8 + 4096 |
+| 4WAY com timestamp | 25000-25255 | 4608-5111 | d = BITBYT - 25000; PNTNO = int(d/8) x 16 + d mod 8 + 4608 |
+| LACH sem timestamp | 33000-33255 | 5120-5623 | d = BITBYT - 33000; PNTNO = int(d/8) x 16 + d mod 8 + 5120 |
+| LACH com timestamp | 36000-36255 | 5632-6135 | d = BITBYT - 36000; PNTNO = int(d/8) x 16 + d mod 8 + 5632 |
+| Pseudo ponto | - | 7000-8192 | PNTNO → BITBYT da 0 |
 
-- Nos blocos de 2 bits (4WAY e LATCH) so existem os 8 primeiros BitBytes de cada grupo de 16 (restos 0 a 7); os
-  outros dao erro. Exemplos: 36086 <-> 5798, 36087 <-> 5799, 25133 <-> 4869, 25143 <-> 4887.
-- PTNO 0-2047 devolve o mesmo numero (ramo analogico: "verifique a SOANLG"). BitByte 0-2047 e lido como "2WAY sem
-  timestamp (Secao 21)".
-- Com/sem timestamp (pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP).
-- BitByte 7000-8192 da 0 com o aviso: "Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC
-  (BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco."
+- PNTNO -> BITBYT: PNTNO impar em 0-4095 e os restos 8 a 15 de cada grupo de 16 dos blocos de 2 bits dao erro.
+  Exemplos: 36086 <-> 5798, 36087 <-> 5799, 25133 <-> 4869, 25143 <-> 4887.
+- Com/sem timestamp e o nome do bloco no SDRM; o SOETYP do ponto esta no banco.
 - Mesma regra, textos e vetores de teste nas 5 versoes (Web, Python, Java, C++ e Rust).
 
 ## Tabelas
@@ -111,11 +110,15 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release --lib`: 33 testes (vetores da planilha e do banco, bipolar, caminho inverso, campos que
-nao se apagam, gramatica de numeros, tabelas e cabos; no BitByte: todos os vetores da auditoria do SOSTAT nos dois
-sentidos, ida e volta dos 3072 enderecos e a varredura de -5 a 70000 contra a regra da 0.2.0, que prova que
-nenhuma resposta que ja era numero mudou).
+`cargo test --release --lib`: 37 testes (vetores da planilha e do banco, bipolar, caminho inverso, campos que
+nao se apagam, gramatica de numeros, tabelas e cabos; no conversor: todos os vetores da auditoria do SOSTAT nos
+dois sentidos com titulo e mensagem, ida e volta dos 3072 enderecos, a varredura de -5 a 70000 contra a regra da
+0.2.0, que prova que nenhuma resposta que ja era numero mudou, so as 5 mensagens de -5 a 9000, nenhum texto da tela
+com os nomes antigos e a licenca).
 
 ## Licenca
 
-BSD 2-Clause (`LICENSE`). `src/input.rs` deriva do exemplo `input.rs` do GPUI (Apache-2.0, Zed Industries).
+Licenca: GPL v2 ou posterior (`LICENSE`, SPDX `GPL-2.0-or-later`). Copyright (C) 2026 Mauricio Menon.
+
+Componentes de terceiros mantem as licencas deles: o GPUI e `src/input.rs` (derivado do exemplo `input.rs` do
+GPUI, Zed Industries) sao Apache-2.0, compativel com a GPL v2 ou posterior.

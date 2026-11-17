@@ -97,7 +97,12 @@ if [ "$os" = debian ]; then
     install -D -m 644 "assets/linux/$slug.desktop" "$pkg/usr/share/applications/$slug.desktop"
     install -D -m 644 "assets/linux/$slug.png" "$pkg/usr/share/pixmaps/$slug.png"
     install -D -m 644 README.md "$pkg/usr/share/doc/$slug/README.md"
-    install -D -m 644 LICENSE "$pkg/usr/share/doc/$slug/copyright"
+    install -D -m 644 LICENSE "$pkg/usr/share/doc/$slug/LICENSE"
+    printf '%s\n' "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/" \
+        "Upstream-Name: $slug" "Source: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust" "" \
+        "Files: *" "Copyright: 2026 Mauricio Menon" "License: GPL-2.0-or-later" \
+        " Full text: /usr/share/doc/$slug/LICENSE (GPL v2; or any later version)." \
+        >"$pkg/usr/share/doc/$slug/copyright"
     mkdir -p "$stage/shlibs/debian" "$pkg/DEBIAN"
     printf 'Source: %s\n\nPackage: %s\nArchitecture: any\n' "$slug" "$slug" >"$stage/shlibs/debian/control"
     depends=$(cd "$stage/shlibs" && dpkg-shlibdeps -O "$pkg/usr/bin/$slug" | sed -n 's/^shlibs:Depends=//p')
@@ -112,7 +117,7 @@ if [ "$os" = debian ]; then
         echo "Installed-Size: $(du -sk --exclude=DEBIAN "$pkg" | cut -f1)"
         echo "Depends: $depends, libvulkan1"
         echo "Homepage: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust"
-        echo "Description: NMR5 RTU BitByte (Rust): BitByte/PTNO conversion, analog calculator and RTU/cable tables of the NMR5 SCADA"
+        echo "Description: NMR5 RTU BitByte (Rust): BITBYT/PNTNO conversion, analog calculator and RTU/cable tables of the NMR5 SCADA"
     } >"$pkg/DEBIAN/control"
     dpkg-deb --root-owner-group --build "$pkg" "$stage/$name.deb" >/dev/null
     rm -rf "${stage:?}/deb" "${stage:?}/shlibs"
