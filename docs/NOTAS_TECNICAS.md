@@ -37,3 +37,6 @@ Vetores conferidos nos testes (`cargo test --release --lib`):
 - Banco DB4: 4-20 0..100 -> -25/100; 4-20 -10..10 -> -15/10; 0-20 -36..36 -> -36/36.
 - Inverso: BIAS -25, SCALE 100, 4-20 -> 0..100.
 - Bipolar 0-20 0..100: -100/-50/0/50/100 -> -20/-10/0/10/20 mA -> -32768/-16384/0/16383/32767.
+
+Capturas do exe release (build 8) em `docs/capturas/`: calculadora 4-20 mA 0..100 (BIAS -25, SCALE 100),
+grafico da escala, Sobre e canais/protocolos.
