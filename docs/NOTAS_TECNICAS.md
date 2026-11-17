@@ -49,5 +49,5 @@ Vetores conferidos nos testes (`cargo test --release --lib`):
 - INT16 0..32767 -> eng igual ao SCADA (4-20 e 0-20); eng -> INT16 -> eng ate 1 contagem abaixo (4001 valores).
 - Formulario: os casos da versao Web e 5000 edicoes aleatorias (campo digitado nunca reescrito, nada apagado).
 
-Capturas do exe release (build 8) em `docs/capturas/`: calculadora 4-20 mA 0..100 (BIAS -25, SCALE 100),
+Capturas do exe release (build 12) em `docs/capturas/`: calculadora 4-20 mA 0..100 (BIAS -25, SCALE 100),
 grafico da escala, Sobre e canais/protocolos.
