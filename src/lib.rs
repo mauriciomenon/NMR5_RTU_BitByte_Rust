@@ -2,3 +2,4 @@
 
 pub mod analog;
 pub mod bitbyte;
+pub mod data;

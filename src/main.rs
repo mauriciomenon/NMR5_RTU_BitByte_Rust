@@ -9,7 +9,8 @@ use gpui::{
 };
 use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
-use nmr5_rtu_bitbyte_rust::bitbyte;
+use nmr5_rtu_bitbyte_rust::{bitbyte, data};
+use std::collections::HashSet;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -40,11 +41,17 @@ fn field_label(f: Field) -> &'static str {
 enum Tab {
     Analog,
     BitByte,
+    Rtu,
+    Channels,
+    Cables,
 }
 
-const TABS: [(Tab, &str); 2] = [
+const TABS: [(Tab, &str); 5] = [
     (Tab::Analog, "Calculadora analogica"),
     (Tab::BitByte, "BitByte <-> PTNO"),
+    (Tab::Rtu, "Localizacao das UTRs"),
+    (Tab::Channels, "Canais e protocolos"),
+    (Tab::Cables, "Cabos"),
 ];
 
 struct MainView {
@@ -54,6 +61,11 @@ struct MainView {
     point_input: Entity<TextInput>,
     /// (result, title, message) of the last BitByte/PTNO conversion.
     point_result: (String, &'static str, &'static str),
+    rtu: data::Rows,
+    channels: data::Rows,
+    cables: data::Rows,
+    /// Indexes of the Laranja/Violeta cable rows shown open (9 conductors).
+    open_groups: HashSet<usize>,
 }
 
 impl MainView {
@@ -73,13 +85,68 @@ impl MainView {
                 (f, entity)
             })
             .collect();
+        // "--tab N" opens tab N (0-4): lets a capture script show a tab without clicking.
+        let args: Vec<String> = std::env::args().collect();
+        let tab = args
+            .iter()
+            .position(|a| a == "--tab")
+            .and_then(|i| args.get(i + 1)?.parse::<usize>().ok())
+            .and_then(|i| TABS.get(i))
+            .map_or(Tab::Analog, |t| t.0);
         MainView {
-            tab: Tab::Analog,
+            tab,
             calc,
             fields,
             point_input,
             point_result: ("Resultado".into(), "", ""),
+            rtu: data::rtu_rows(),
+            channels: data::channel_rows(),
+            cables: data::cable_rows(),
+            open_groups: HashSet::new(),
         }
+    }
+
+    fn render_cables(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let mut shown: Vec<(Option<usize>, Vec<String>)> = Vec::new();
+        for (i, row) in self.cables.iter().enumerate() {
+            if data::is_cable_group(row) {
+                shown.push((Some(i), row.clone()));
+                if self.open_groups.contains(&i) {
+                    shown.extend(data::cable_group_rows(&self.cables, row).into_iter().map(|r| (None, r)));
+                }
+            } else {
+                shown.push((None, row.clone()));
+            }
+        }
+        let widths = column_widths(&data::CABLE_HEADERS, shown.iter().map(|(_, r)| r));
+        let rows = shown.into_iter().enumerate().map(|(n, (group, cells))| match group {
+            Some(i) => {
+                let mark = if self.open_groups.contains(&i) { "- " } else { "+ " };
+                let mut cells = cells;
+                cells[0] = format!("{mark}{}", cells[0]);
+                table_row(&cells, &widths, false)
+                    .id(("cable", n))
+                    .font_weight(FontWeight::BOLD)
+                    .bg(rgb(0xeef2f8))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.open_groups.remove(&i) {
+                            this.open_groups.insert(i);
+                        }
+                        cx.notify();
+                    }))
+            }
+            None => table_row(&cells, &widths, false).id(("cable", n)),
+        });
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .gap_2()
+            .child(section(data::CABLE_TITLE))
+            .child(scroll_table("cables", &data::CABLE_HEADERS, &widths, rows))
+            .child(div().text_color(rgb(MUTED)).child(data::CABLE_HELP))
     }
 
     fn convert_point(&mut self, to_bitbyte: bool, cx: &mut Context<Self>) {
@@ -327,14 +394,90 @@ impl Render for MainView {
             .map(|d| match self.tab {
                 Tab::Analog => d.child(self.render_analog(cx).into_any_element()),
                 Tab::BitByte => d.child(self.render_bitbyte(cx).into_any_element()),
+                Tab::Rtu => d.child(plain_table("rtu", &data::RTU_HEADERS, &self.rtu, data::RTU_NOTE)),
+                Tab::Channels => d.child(plain_table(
+                    "channels",
+                    &data::CHANNEL_HEADERS,
+                    &self.channels,
+                    data::CHANNEL_NOTE,
+                )),
+                Tab::Cables => d.child(self.render_cables(cx).into_any_element()),
             })
     }
+}
+
+/// Column widths that fit the longest text (no cut field, e.g. IP).
+fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String>>) -> Vec<f32> {
+    let mut chars: Vec<usize> = headers.iter().map(|h| h.len()).collect();
+    for row in rows {
+        for (c, cell) in chars.iter_mut().zip(row) {
+            *c = (*c).max(cell.chars().count());
+        }
+    }
+    chars.into_iter().map(|c| c as f32 * 7.6 + 20.).collect()
+}
+
+fn table_row(cells: &[String], widths: &[f32], header: bool) -> gpui::Div {
+    div()
+        .flex()
+        .flex_none()
+        .border_b_1()
+        .border_color(rgb(BORDER))
+        .when(header, |d| d.font_weight(FontWeight::BOLD).bg(rgb(0xe8edf3)))
+        .children(
+            cells
+                .iter()
+                .zip(widths)
+                .map(|(text, w)| div().w(px(*w)).flex_none().px_2().py_1().child(text.clone())),
+        )
+}
+
+fn scroll_table(
+    id: &'static str,
+    headers: &[&str],
+    widths: &[f32],
+    rows: impl Iterator<Item = impl IntoElement>,
+) -> impl IntoElement {
+    let header: Vec<String> = headers.iter().map(|h| h.to_string()).collect();
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .border_1()
+        .border_color(rgb(BORDER))
+        .bg(rgb(0xffffff))
+        .child(table_row(&header, widths, true))
+        .child(
+            div()
+                .id(id)
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .children(rows),
+        )
+}
+
+fn plain_table(id: &'static str, headers: &[&str], rows: &data::Rows, note: &'static str) -> gpui::AnyElement {
+    let widths = column_widths(headers, rows.iter());
+    let body = rows.iter().map(|r| table_row(r, &widths, false));
+    div()
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .gap_2()
+        .child(scroll_table(id, headers, &widths, body))
+        .child(div().text_color(rgb(MUTED)).child(note))
+        .into_any_element()
 }
 
 fn main() {
     Application::new().run(|cx: &mut App| {
         input::bind_keys(cx);
-        let bounds = Bounds::centered(None, size(px(940.), px(700.)), cx);
+        let bounds = Bounds::centered(None, size(px(1060.), px(720.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             titlebar: Some(TitlebarOptions {

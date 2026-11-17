@@ -1,0 +1,228 @@
+//! UTR, channel/protocol and cable tables: the same data/*.csv files the Python app ships, built into the exe.
+
+pub const RTU_HEADERS: [&str; 8] = [
+    "UTR",
+    "SOM",
+    "Logic",
+    "Link",
+    "Localizacao",
+    "Unidade",
+    "Cota [m]",
+    "Eixo",
+];
+pub const RTU_NOTE: &str = "Obs.: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (TCP); os valores de Link \
+     mantidos sao os do enlace anterior. As demais UTRs usam IEC 60870-5-101.";
+
+pub const CHANNEL_HEADERS: [&str; 10] = [
+    "UTR",
+    "Logic",
+    "Canal",
+    "Canal alternativo",
+    "Endereco no canal",
+    "Protocolo",
+    "Tipo do canal",
+    "Baud",
+    "IP",
+    "Porta",
+];
+pub const CHANNEL_NOTE: &str = "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP). Tipo do canal como na \
+     base: PCI = canal serial, TCP = canal de rede. Baud so em canal serial; IP e porta so em canal TCP.";
+
+pub const CABLE_HEADERS: [&str; 6] = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor an."];
+pub const CABLE_TITLE: &str = "Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)";
+pub const CABLE_HELP: &str = "Grupos Laranja e Violeta: clique na linha abre e fecha os 9 condutores.";
+/// Ring colors whose rows stand for a group of 9 conductors (4 pairs + Ciano).
+pub const CABLE_GROUP_RINGS: [&str; 2] = ["Laranja", "Violeta"];
+
+const RTU_CSV: &str = include_str!("../data/rtu_rows.csv");
+const CHANNEL_CSV: &str = include_str!("../data/rtu_channel_rows.csv");
+const CABLE_CSV: &str = include_str!("../data/cable_rows.csv");
+
+pub type Rows = Vec<Vec<String>>;
+
+/// Data rows of a table CSV (header line dropped). Quoted fields may hold commas ("127,6"); fields are
+/// trimmed and blank lines skipped, like the Python reader.
+pub fn parse_csv(text: &str) -> Rows {
+    let mut rows = Vec::new();
+    for line in text.trim_start_matches('\u{feff}').lines().skip(1) {
+        let mut fields = vec![String::new()];
+        let mut quoted = false;
+        let mut chars = line.chars().peekable();
+        while let Some(c) = chars.next() {
+            match c {
+                '"' if quoted && chars.peek() == Some(&'"') => {
+                    chars.next();
+                    fields.last_mut().unwrap().push('"');
+                }
+                '"' => quoted = !quoted,
+                ',' if !quoted => fields.push(String::new()),
+                _ => fields.last_mut().unwrap().push(c),
+            }
+        }
+        let fields: Vec<String> = fields.iter().map(|f| f.trim().to_string()).collect();
+        if fields.iter().any(|f| !f.is_empty()) {
+            rows.push(fields);
+        }
+    }
+    rows
+}
+
+pub fn rtu_rows() -> Rows {
+    parse_csv(RTU_CSV)
+}
+
+pub fn channel_rows() -> Rows {
+    parse_csv(CHANNEL_CSV)
+}
+
+pub fn cable_rows() -> Rows {
+    parse_csv(CABLE_CSV)
+}
+
+pub fn is_cable_group(row: &[String]) -> bool {
+    CABLE_GROUP_RINGS.contains(&row[5].as_str())
+}
+
+/// The 9 conductor rows of a Laranja/Violeta group, as in document 6006-DC-7199-E: colors repeat the first
+/// 9 (Rosa) rows; pairs and wires count from the first of the group ranges ("17-20", "51-59").
+pub fn cable_group_rows(cables: &Rows, group: &[String]) -> Rows {
+    let first = |s: &str| s.split('-').next().and_then(|p| p.parse::<u32>().ok()).unwrap_or(0);
+    let (first_pair, first_wire) = (first(&group[2]), first(&group[3]));
+    cables[..9]
+        .iter()
+        .enumerate()
+        .map(|(i, row)| {
+            let pair = if i == 8 {
+                "-".to_string()
+            } else {
+                (first_pair + i as u32 / 2).to_string()
+            };
+            vec![
+                row[0].clone(),
+                row[1].clone(),
+                pair,
+                format!("{:02}", first_wire + i as u32),
+                group[4].clone(),
+                group[5].clone(),
+            ]
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn row(cells: &[&str]) -> Vec<String> {
+        cells.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn csv_headers_are_the_python_and_cpp_ones() {
+        assert_eq!(
+            RTU_CSV.lines().next(),
+            Some("utr,som,logic,link,localizacao,unidade,cota,eixo")
+        );
+        assert_eq!(CABLE_CSV.lines().next(), Some("cor,pb,par,fio,anilha,corAnilha"));
+        assert_eq!(
+            CHANNEL_CSV.lines().next(),
+            Some("utr,logic,canal,canal_alternativo,endereco,protocolo,tipo_canal,baud,ip,porta")
+        );
+    }
+
+    #[test]
+    fn rtu_table_has_66_rows_ending_with_semd() {
+        let rtu = rtu_rows();
+        assert_eq!(rtu.len(), 66);
+        assert!(rtu.iter().all(|r| r.len() == 8));
+        assert_eq!(rtu[64], row(&["SEMD1", "-", "102", "68", "-", "-", "-", "-"]));
+        assert_eq!(rtu[65], row(&["SEMD3", "-", "105", "72", "-", "-", "-", "-"]));
+        let names: std::collections::HashSet<_> = rtu.iter().map(|r| &r[0]).collect();
+        assert_eq!(names.len(), 66);
+        // Quoted decimal comma stays one field.
+        assert_eq!(rtu.iter().find(|r| r[0] == "UTR532").unwrap()[6], "127,6");
+    }
+
+    #[test]
+    fn channel_table_rows() {
+        let ch = channel_rows();
+        assert_eq!(ch.len(), 66);
+        assert!(ch.iter().all(|r| r.len() == CHANNEL_HEADERS.len()));
+        assert_eq!(
+            ch.iter().map(|r| &r[0]).collect::<Vec<_>>(),
+            rtu_rows().iter().map(|r| &r[0]).collect::<Vec<_>>()
+        );
+        let by = |u: &str| ch.iter().find(|r| r[0] == u).unwrap().clone();
+        assert_eq!(
+            by("UTR501"),
+            row(&[
+                "UTR501",
+                "1",
+                "1",
+                "129",
+                "1",
+                "IEC 60870-5-101",
+                "PCI",
+                "19200",
+                "",
+                ""
+            ])
+        );
+        let u506 = by("UTR506");
+        assert_eq!(
+            (&*u506[2], &*u506[4], &*u506[5], &*u506[6]),
+            ("73", "1", "IEC 60870-5-104", "TCP")
+        );
+        assert_eq!(u506[7..], row(&["", "172.31.93.14", "2404"])[..]);
+        assert_eq!(by("UTR506-1")[8], "172.31.93.56");
+        assert_eq!(by("SEMD3")[1..3], row(&["105", "71"])[..]);
+    }
+
+    #[test]
+    fn cable_groups_expand_to_the_document_rows() {
+        let cables = cable_rows();
+        assert_eq!(cables.len(), 42);
+        let groups: Vec<_> = cables.iter().filter(|r| is_cable_group(r)).collect();
+        let doc = [
+            ["17-20", "51-59", "I", "Laranja"],
+            ["21-24", "61-69", "II", "Laranja"],
+            ["25-28", "71-79", "III", "Laranja"],
+            ["29-32", "81-89", "IV", "Laranja"],
+            ["33-36", "91-99", "I", "Violeta"],
+            ["37-40", "01-09", "II", "Violeta"],
+        ];
+        assert_eq!(
+            groups.iter().map(|g| g[2..6].to_vec()).collect::<Vec<_>>(),
+            doc.map(|d| row(&d))
+        );
+        let rosa: Vec<_> = cables.iter().filter(|r| r[5] == "Rosa").collect();
+        let numbers: Vec<u32> = rosa.iter().map(|r| r[3].parse().unwrap()).collect();
+        assert_eq!(numbers, (11..50).filter(|n| n % 10 != 0).collect::<Vec<_>>());
+
+        let mut wires = std::collections::HashMap::new();
+        for g in &groups {
+            let rows = cable_group_rows(&cables, g);
+            assert_eq!(rows.len(), 9);
+            assert_eq!(format!("{}-{}", rows[0][3], rows[8][3]), g[3]);
+            for r in rows {
+                wires.insert(r[3].clone(), r);
+            }
+        }
+        assert_eq!(wires.len(), 54);
+        assert_eq!(wires["95"], row(&["Verde", "Preto", "35", "95", "I", "Violeta"]));
+        assert_eq!(wires["09"], row(&["Ciano", "-", "-", "09", "II", "Violeta"]));
+        assert_eq!(wires["51"], row(&["Azul", "Preto", "17", "51", "I", "Laranja"]));
+        // Same rule gives the Rosa rows the document prints one by one.
+        let rosa_group = row(&["-", "-", "1-4", "11-19", "I", "Rosa"]);
+        assert_eq!(cable_group_rows(&cables, &rosa_group), cables[..9].to_vec());
+    }
+
+    #[test]
+    fn csv_parser_handles_bom_quotes_spaces_and_blank_lines() {
+        let text = "\u{feff}a,b,c\nUTR9, X1 ,\"127,6\"\n\n\"say \"\"hi\"\"\",2,3\n";
+        assert_eq!(
+            parse_csv(text),
+            vec![row(&["UTR9", "X1", "127,6"]), row(&["say \"hi\"", "2", "3"])]
+        );
+    }
+}
