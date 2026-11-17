@@ -15,9 +15,8 @@ pub const PSEUDO: &str = "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1
 pub const TAB: &str = "Conversor BITBYT/PNTNO";
 pub const TITLE: &str = "Conversao de Pontos SCADA";
 pub const SCOPE_LINE: &str = "Regra do SDRM Secao 21, valida para as UTRs padrao.";
-pub const SCOPE_TIP: &str = "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, \
-                             UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY \
-                             com PNTNO = 4096 + 2 x (BITBYT - 25000).";
+pub const SCOPE_TIP: &str =
+    "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria.";
 pub const FIELD_LABEL: &str = "BITBYT (endereco IEC) ou PNTNO (ponto NM)";
 pub const TO_PNTNO: &str = "BITBYT \u{2192} PNTNO";
 pub const TO_PNTNO_TIP: &str = "Numero digitado = BITBYT (endereco IEC). Atalho: Enter";
@@ -508,9 +507,7 @@ mod tests {
         );
         assert_eq!(
             SCOPE_TIP,
-            "Nao vale para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, \
-             UTRIDB, UTRIBCAL, AGC*, STAUTR). CD01, ECCANDE, 765kV-P e 765kV-A: 4WAY com PNTNO = 4096 + 2 x \
-             (BITBYT - 25000)."
+            "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria."
         );
         assert_eq!(TO_PNTNO, "BITBYT → PNTNO");
         assert_eq!(TO_BITBYT, "PNTNO → BITBYT");
