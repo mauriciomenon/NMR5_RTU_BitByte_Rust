@@ -1,0 +1,62 @@
+# NMR5 RTU BitByte (Rust)
+
+Ferramenta do SCADA NMR5 em Rust com GPUI (a biblioteca de interface do editor Zed). Mesmas regras das versoes
+Java, C++ e Python: calculadora analogica, conversao BitByte <-> PTNO e as tabelas de UTRs, canais/protocolos e
+cabos.
+
+Versao 0.1.0. Titulo da janela: "NMR5 RTU BitByte 0.1.0 - Rust + GPUI". Ajuda > Sobre mostra versao, numero e
+data do build, versoes de Rust e GPUI.
+
+## Download e uso (Windows 11 amd64)
+
+Em `dist\w11\amd64\` (gerado por `.\build_w11_amd64.ps1`):
+
+| Arquivo | O que e |
+|---|---|
+| `nmr5-rtu-bitbyte-rust-0.1.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
+| `nmr5-rtu-bitbyte-rust-0.1.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
+
+Nao precisa de runtime: o exe e estatico em relacao ao Rust e usa so DLLs do proprio Windows (DirectX 11,
+DirectWrite). Placa de video ou driver sem DirectX 11 nao abre a janela.
+
+## Calculadora analogica
+
+Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banco RANGER_SOANLG):
+
+    eng = BIAS + (SCALE - BIAS) * INT16 / 32767        SCALE = valor de engenharia no INT16 32767
+    4-20 mA: BIAS = (5*min - max)/4, SCALE = max       0-20 mA: BIAS = min, SCALE = max
+
+- Exemplo do banco DB4: 4-20 mA, 0..100 -> BIAS -25, SCALE 100 (abre assim). 4-20 mA -10..10 -> BIAS -15,
+  SCALE 10. 0-20 mA -36..36 -> BIAS -36, SCALE 36.
+- Caminho inverso: digitar BIAS e SCALE (do banco) da minimo e maximo para o transdutor escolhido.
+- Qualquer campo de valor (engenharia, mA, INT16, HEX16) recalcula os outros. Mudar um valor nunca apaga os
+  outros campos; valor invalido mostra o erro e mantem o resto.
+- Faixa Unipolar (pontos min, 25%, 50%, 75%, max) ou Bipolar (-20..+20 mA, INT16 -32768..32767; pontos -max,
+  -50%, BIAS, +50%, max, como a planilha).
+- INT16 como a planilha: positivo INT(mA/20*32767), negativo ROUNDDOWN(mA/20*32768). Por isso eng -> INT16 ->
+  eng pode diferir em 1 contagem.
+- Aceita virgula ou ponto decimal; HEX16 com ou sem 0x.
+
+## BitByte <-> PTNO
+
+Um campo e dois botoes: BitByte (PTNO -> BitByte) e PTNO (BitByte -> PTNO). Avisos iguais aos das outras
+versoes (SOSTAT, 2WAY sem timestamp, PseudoPoint 7000-8192 retorna PTNO 0).
+
+## Tabelas
+
+Localizacao das UTRs (66 linhas), Canais e protocolos (base de 2026-07-14) e Cabos (documento 6006-DC-7199-E R1;
+clique numa linha Laranja/Violeta abre os 9 condutores). Os dados sao os mesmos arquivos `data/*.csv` da versao
+Python, embutidos no exe.
+
+## Build
+
+Ver `README-BUILD.txt`. Resumo: Rust (rustup, MSVC) + Windows SDK (fxc.exe), depois `.\build_w11_amd64.ps1`.
+
+## Testes
+
+`cargo test --release --lib`: 28 testes (vetores da planilha e do banco, bipolar, caminho inverso, campos que
+nao se apagam, gramatica de numeros, todos os casos do BitByte da versao Python, tabelas e cabos).
+
+## Licenca
+
+BSD 2-Clause (`LICENSE`). `src/input.rs` deriva do exemplo `input.rs` do GPUI (Apache-2.0, Zed Industries).
