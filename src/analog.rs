@@ -3,11 +3,11 @@
 //! SCADA NMR5 rule (spreadsheet "Escala de conversao entre a UTR e o SCADA", Plan1):
 //!   eng = BIAS + (SCALE - BIAS) * INT16 / 32767, SCALE = engineering value at INT16 32767.
 //!   4-20 mA: BIAS = (5*min - max) / 4, SCALE = max.   0-20 mA: BIAS = min, SCALE = max.
-//! For both transducers the current follows from the same line: mA = 20 * (eng - BIAS) / (SCALE - BIAS).
+//!   Bipolar (always 0-20 type, -20..+20 mA): min = value at -20 mA, BIAS = value at 0 mA, SCALE = max.
+//! Same formulas, term by term, as the Web version 0.2.0 (logic.js), so the 5 apps give the same numbers.
 
 pub const RAW_MIN: i64 = -32768;
 pub const RAW_MAX: i64 = 32767;
-const FULL_SCALE_MA: f64 = 20.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Transducer {
@@ -20,12 +20,6 @@ impl Transducer {
         match self {
             Transducer::Ma0To20 => "0-20 mA",
             Transducer::Ma4To20 => "4-20 mA",
-        }
-    }
-    fn low_ma(self) -> f64 {
-        match self {
-            Transducer::Ma0To20 => 0.0,
-            Transducer::Ma4To20 => 4.0,
         }
     }
 }
@@ -45,57 +39,104 @@ impl Polarity {
     }
 }
 
-/// (BIAS, SCALE) of an engineering range.
-pub fn bias_scale(t: Transducer, min: f64, max: f64) -> (f64, f64) {
-    match t {
-        Transducer::Ma4To20 => ((5.0 * min - max) / 4.0, max),
-        Transducer::Ma0To20 => (min, max),
+/// Engineering range [min, max] over the transducer current range [lo, hi] mA.
+#[derive(Clone, Copy, Debug)]
+pub struct Scaling {
+    pub lo: f64,
+    pub hi: f64,
+    pub min: f64,
+    pub max: f64,
+    pub bipolar: bool,
+}
+
+impl Scaling {
+    /// Bipolar is always -20..+20 mA (the 4-20 choice is not used with it).
+    pub fn new(t: Transducer, p: Polarity, min: f64, max: f64) -> Scaling {
+        let lo = match (p, t) {
+            (Polarity::Bipolar, _) => -20.0,
+            (_, Transducer::Ma4To20) => 4.0,
+            (_, Transducer::Ma0To20) => 0.0,
+        };
+        Scaling {
+            lo,
+            hi: 20.0,
+            min,
+            max,
+            bipolar: p == Polarity::Bipolar,
+        }
+    }
+
+    /// (BIAS, SCALE): BIAS is the value at INT16 0 (0 mA), SCALE the value at INT16 32767 (20 mA).
+    pub fn bias_scale(&self) -> (f64, f64) {
+        let slope = self.hi * (self.max - self.min) / (self.hi - self.lo);
+        let bias = self.max - slope;
+        (bias, bias + slope)
+    }
+
+    pub fn ma_from_eng(&self, eng: f64) -> f64 {
+        (eng - self.min) * (self.hi - self.lo) / (self.max - self.min) + self.lo
+    }
+
+    pub fn eng_from_ma(&self, ma: f64) -> f64 {
+        (ma - self.lo) * (self.max - self.min) / (self.hi - self.lo) + self.min
+    }
+
+    /// Spreadsheet: mA > 0 -> INT(mA/20*32767); bipolar mA < 0 -> ROUNDDOWN(mA/20*32768). Unipolar keeps one
+    /// factor (32767) on both sides, like the desktop apps. Not limited to 16 bits (see `fits16`).
+    pub fn int16_from_ma(&self, ma: f64) -> i64 {
+        let x = ma / self.hi * self.factor(ma < 0.0);
+        x.trunc() as i64
+    }
+
+    pub fn ma_from_int16(&self, raw: i64) -> f64 {
+        raw as f64 * self.hi / self.factor(raw < 0)
+    }
+
+    fn factor(&self, negative: bool) -> f64 {
+        if self.bipolar && negative {
+            32768.0
+        } else {
+            RAW_MAX as f64
+        }
+    }
+
+    /// Outside the transducer current range or outside the INT16 the RTU sends.
+    pub fn out_of_scale(&self, ma: f64, raw: i64) -> bool {
+        let tol = (self.hi - self.lo).abs() * 1e-9;
+        let raw_low = if self.bipolar { RAW_MIN } else { 0 };
+        ma < self.lo - tol || ma > self.hi + tol || raw < raw_low || raw > RAW_MAX
     }
 }
 
-/// (min, max) of the engineering range from BIAS and SCALE read from the database.
-pub fn range_from_bias_scale(t: Transducer, bias: f64, scale: f64) -> (f64, f64) {
-    match t {
-        Transducer::Ma4To20 => ((4.0 * bias + scale) / 5.0, scale),
-        Transducer::Ma0To20 => (bias, scale),
+pub fn bias_scale(t: Transducer, p: Polarity, min: f64, max: f64) -> (f64, f64) {
+    Scaling::new(t, p, min, max).bias_scale()
+}
+
+/// (min, max) from BIAS and SCALE read from the database; unique only with the transducer chosen.
+pub fn range_from_bias_scale(t: Transducer, p: Polarity, bias: f64, scale: f64) -> (f64, f64) {
+    match (p, t) {
+        (Polarity::Bipolar, _) => (2.0 * bias - scale, scale),
+        (_, Transducer::Ma4To20) => ((4.0 * bias + scale) / 5.0, scale),
+        (_, Transducer::Ma0To20) => (bias, scale),
     }
 }
 
-/// INT16 of a current, as the spreadsheet: positive INT(mA/20*32767), negative ROUNDDOWN(mA/20*32768).
-/// None when it does not fit in 16 bits.
-pub fn int16_from_ma(ma: f64) -> Option<i64> {
-    let x = if ma > 0.0 {
-        ma / FULL_SCALE_MA * RAW_MAX as f64
-    } else {
-        ma / FULL_SCALE_MA * 32768.0
-    };
-    // Float error must not turn an exact 19660 into 19659.
-    let raw = (x + x.signum() * 1e-7).trunc();
-    (RAW_MIN as f64..=RAW_MAX as f64).contains(&raw).then_some(raw as i64)
-}
-
-pub fn ma_from_int16(raw: i64) -> f64 {
-    if raw > 0 {
-        raw as f64 * FULL_SCALE_MA / RAW_MAX as f64
-    } else {
-        raw as f64 * FULL_SCALE_MA / 32768.0
-    }
-}
-
+/// What the SCADA shows for a raw count (spreadsheet column I).
 pub fn eng_from_int16(bias: f64, scale: f64, raw: i64) -> f64 {
     bias + (scale - bias) * raw as f64 / RAW_MAX as f64
 }
 
-pub fn ma_from_eng(bias: f64, scale: f64, eng: f64) -> f64 {
-    FULL_SCALE_MA * (eng - bias) / (scale - bias)
+pub fn fits16(raw: i64) -> bool {
+    (RAW_MIN..=RAW_MAX).contains(&raw)
 }
 
-pub fn eng_from_ma(bias: f64, scale: f64, ma: f64) -> f64 {
-    bias + (scale - bias) * ma / FULL_SCALE_MA
-}
-
+/// "0x%04x" of a 16-bit count; "--" outside 16 bits (a masked hex would look like a valid reading).
 pub fn hex16(raw: i64) -> String {
-    format!("0x{:04X}", raw & 0xFFFF)
+    if fits16(raw) {
+        format!("0x{:04x}", raw & 0xFFFF)
+    } else {
+        "--".into()
+    }
 }
 
 /// One row of the 5-point table: UTR side (eng, mA, INT16, HEX16) and the SCADA engineering value.
@@ -107,20 +148,21 @@ pub struct TableRow {
     pub scada_eng: Option<f64>,
 }
 
-/// The 5 points of Plan1 rows 12-16. Unipolar: min, 25%, 50%, 75%, max of the range.
-/// Bipolar (spreadsheet formulas): -max, -50% of the span, BIAS, +50% of the span, max.
+/// The 5 points of Plan1 rows 12-16: min, 25%, 50%, 75%, max. For a symmetric bipolar range that is
+/// -max, -50%, BIAS, +50%, max.
 pub fn table(t: Transducer, p: Polarity, min: f64, max: f64) -> Vec<TableRow> {
-    let (bias, scale) = bias_scale(t, min, max);
-    let span = max - min;
-    let points = match p {
-        Polarity::Unipolar => [0.0, 0.25, 0.5, 0.75, 1.0].map(|f| min + span * f),
-        Polarity::Bipolar => [-max, -span * 0.5, bias, span * 0.5, max],
-    };
-    points
-        .into_iter()
-        .map(|eng| {
-            let ma = ma_from_eng(bias, scale, eng);
-            let int16 = int16_from_ma(ma);
+    let s = Scaling::new(t, p, min, max);
+    let (bias, scale) = s.bias_scale();
+    (0..5)
+        .map(|k| {
+            let eng = if k == 4 {
+                max
+            } else {
+                min + (max - min) * k as f64 / 4.0
+            };
+            let ma = s.ma_from_eng(eng);
+            let raw = s.int16_from_ma(ma);
+            let int16 = fits16(raw).then_some(raw);
             TableRow {
                 eng,
                 ma,
@@ -131,11 +173,30 @@ pub fn table(t: Transducer, p: Polarity, min: f64, max: f64) -> Vec<TableRow> {
         .collect()
 }
 
-/// Number text as shown in the fields: up to 6 decimals, no trailing zeros, never "-0".
+/// Python "%.{precision}g" (the other versions show numbers this way). Rust formatting is exact, ties to even.
+pub fn fmt_g(x: f64, precision: usize) -> String {
+    if x == 0.0 {
+        return "0".into();
+    }
+    let sci = format!("{:.*e}", precision - 1, x);
+    let (mantissa, exp) = sci.split_once('e').expect("{:e} has an exponent");
+    let exp: i32 = exp.parse().expect("integer exponent");
+    if exp < -4 || exp >= precision as i32 {
+        let m = mantissa.trim_end_matches('0').trim_end_matches('.');
+        return format!("{m}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
+    }
+    let fixed = format!("{:.*}", (precision as i32 - 1 - exp).max(0) as usize, x);
+    let fixed = if fixed.contains('.') {
+        fixed.trim_end_matches('0').trim_end_matches('.')
+    } else {
+        &fixed
+    };
+    if fixed == "-0" { "0".into() } else { fixed.into() }
+}
+
+/// Field and table text: Python "%.6g", as the Python and Web versions.
 pub fn fmt_num(x: f64) -> String {
-    let s = format!("{x:.6}");
-    let s = s.trim_end_matches('0').trim_end_matches('.');
-    if s == "-0" { "0".into() } else { s.into() }
+    fmt_g(x, 6)
 }
 
 // ---- input grammar (same table as the Python, Java and C++ versions) ----
@@ -200,7 +261,7 @@ pub fn parse_hex16(text: &str) -> Result<i64, String> {
     Ok(if n > 0x7FFF { n - 0x10000 } else { n })
 }
 
-// ---- calculator state: any field recalculates the others, nothing is cleared ----
+// ---- calculator state: any field recalculates the others, nothing typed is erased ----
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Field {
@@ -263,13 +324,21 @@ impl Calc {
         self.text[f as usize] = s;
     }
 
+    /// 4-20 mA has no bipolar form: choosing it while Bipolar switches to Unipolar.
     pub fn set_transducer(&mut self, t: Transducer) {
         self.transducer = t;
+        if t == Transducer::Ma4To20 {
+            self.polarity = Polarity::Unipolar;
+        }
         self.edit(Field::Min, &self.text(Field::Min).to_string());
     }
 
+    /// Bipolar is -20..+20 mA: choosing it forces the 0-20 mA transducer.
     pub fn set_polarity(&mut self, p: Polarity) {
         self.polarity = p;
+        if p == Polarity::Bipolar {
+            self.transducer = Transducer::Ma0To20;
+        }
         self.edit(Field::Min, &self.text(Field::Min).to_string());
     }
 
@@ -290,15 +359,20 @@ impl Calc {
         }
     }
 
-    /// (min, max, BIAS, SCALE) from the range fields.
-    pub fn range(&self) -> Result<(f64, f64, f64, f64), String> {
+    pub fn scaling(&self) -> Result<Scaling, String> {
         let min = parse_finite_float(self.text(Field::Min), "Minimo")?;
         let max = parse_finite_float(self.text(Field::Max), "Maximo")?;
         if (max - min).abs() <= 1e-12 {
             return Err("Maximo deve ser diferente do minimo".into());
         }
-        let (bias, scale) = bias_scale(self.transducer, min, max);
-        Ok((min, max, bias, scale))
+        Ok(Scaling::new(self.transducer, self.polarity, min, max))
+    }
+
+    /// (min, max, BIAS, SCALE) from the range fields.
+    pub fn range(&self) -> Result<(f64, f64, f64, f64), String> {
+        let s = self.scaling()?;
+        let (bias, scale) = s.bias_scale();
+        Ok((s.min, s.max, bias, scale))
     }
 
     fn range_changed(&mut self) -> Result<(), String> {
@@ -314,24 +388,24 @@ impl Calc {
         if (scale - bias).abs() <= 1e-12 {
             return Err("SCALE deve ser diferente de BIAS".into());
         }
-        let (min, max) = range_from_bias_scale(self.transducer, bias, scale);
-        self.put(Field::Min, fmt_num(min));
-        self.put(Field::Max, fmt_num(max));
+        let (min, max) = range_from_bias_scale(self.transducer, self.polarity, bias, scale);
+        self.put(Field::Min, fmt_g(min, 10));
+        self.put(Field::Max, fmt_g(max, 10));
         Ok(())
     }
 
     fn recompute_values(&mut self) -> Result<(), String> {
-        let (_, _, bias, scale) = self.range()?;
+        let s = self.scaling()?;
         let src = self.text(self.source).to_string();
         let (eng, ma, raw) = match self.source {
             Field::Eng => {
                 let eng = parse_finite_float(&src, "Valor de engenharia")?;
-                let ma = ma_from_eng(bias, scale, eng);
-                (eng, ma, int16_from_ma(ma))
+                let ma = s.ma_from_eng(eng);
+                (eng, ma, s.int16_from_ma(ma))
             }
             Field::Ma => {
                 let ma = parse_finite_float(&src, "Corrente (mA)")?;
-                (eng_from_ma(bias, scale, ma), ma, int16_from_ma(ma))
+                (s.eng_from_ma(ma), ma, s.int16_from_ma(ma))
             }
             _ => {
                 let raw = if self.source == Field::Int16 {
@@ -339,26 +413,22 @@ impl Calc {
                 } else {
                     parse_hex16(&src)?
                 };
-                (eng_from_int16(bias, scale, raw), ma_from_int16(raw), Some(raw))
+                let ma = s.ma_from_int16(raw);
+                (s.eng_from_ma(ma), ma, raw)
             }
         };
         if !eng.is_finite() || !ma.is_finite() {
             return Err("Resultado fora da faixa numerica.".into());
         }
-        let low = match self.polarity {
-            Polarity::Unipolar => self.transducer.low_ma(),
-            Polarity::Bipolar => -FULL_SCALE_MA,
-        };
-        let tol = 1e-9;
-        self.out_of_scale = raw.is_none() || ma < low - tol || ma > FULL_SCALE_MA + tol;
-        for (f, s) in [
+        self.out_of_scale = s.out_of_scale(ma, raw);
+        for (f, text) in [
             (Field::Eng, fmt_num(eng)),
             (Field::Ma, fmt_num(ma)),
-            (Field::Int16, raw.map_or("--".into(), |r| r.to_string())),
-            (Field::Hex16, raw.map_or("--".into(), hex16)),
+            (Field::Int16, raw.to_string()),
+            (Field::Hex16, hex16(raw)),
         ] {
             if f != self.source {
-                self.put(f, s);
+                self.put(f, text);
             }
         }
         self.status = if self.out_of_scale {
@@ -379,166 +449,310 @@ impl Calc {
     }
 }
 
+// Vectors from the spreadsheet, the DB4 database and the Web version 0.2.0 (tests/calculadora_v2.mjs).
 #[cfg(test)]
 mod tests {
     use super::*;
     use Polarity::*;
     use Transducer::*;
 
-    fn close(a: f64, b: f64) -> bool {
-        (a - b).abs() < 1e-9
+    fn near(a: f64, b: f64, tol: f64) -> bool {
+        (a - b).abs() <= tol
     }
 
-    #[test]
-    fn spreadsheet_vector_4_20_unipolar_0_80() {
-        assert_eq!(bias_scale(Ma4To20, 0.0, 80.0), (-20.0, 80.0));
-        let rows = table(Ma4To20, Unipolar, 0.0, 80.0);
-        let eng: Vec<f64> = rows.iter().map(|r| r.eng).collect();
-        let ma: Vec<f64> = rows.iter().map(|r| r.ma).collect();
-        let raw: Vec<Option<i64>> = rows.iter().map(|r| r.int16).collect();
-        assert_eq!(eng, [0.0, 20.0, 40.0, 60.0, 80.0]);
-        assert!(
-            ma.iter().zip([4.0, 8.0, 12.0, 16.0, 20.0]).all(|(a, b)| close(*a, b)),
-            "{ma:?}"
-        );
-        assert_eq!(raw, [6553, 13106, 19660, 26213, 32767].map(Some));
-        assert!(close(rows[4].scada_eng.unwrap(), 80.0));
+    fn rows(t: Transducer, p: Polarity, min: f64, max: f64) -> Vec<(f64, f64, i64, String)> {
+        table(t, p, min, max)
+            .into_iter()
+            .map(|r| (r.eng, r.ma, r.int16.unwrap(), hex16(r.int16.unwrap())))
+            .collect()
     }
 
-    #[test]
-    fn db4_points() {
-        assert_eq!(bias_scale(Ma4To20, 0.0, 100.0), (-25.0, 100.0));
-        assert_eq!(bias_scale(Ma4To20, -10.0, 10.0), (-15.0, 10.0));
-        assert_eq!(bias_scale(Ma0To20, -36.0, 36.0), (-36.0, 36.0));
-    }
-
-    #[test]
-    fn reverse_path() {
-        assert_eq!(range_from_bias_scale(Ma4To20, -25.0, 100.0), (0.0, 100.0));
-        assert_eq!(range_from_bias_scale(Ma4To20, -20.0, 80.0), (0.0, 80.0));
-        assert_eq!(range_from_bias_scale(Ma4To20, -15.0, 10.0), (-10.0, 10.0));
-        assert_eq!(range_from_bias_scale(Ma0To20, -36.0, 36.0), (-36.0, 36.0));
-    }
-
-    #[test]
-    fn scale_is_eng_at_full_scale_int16() {
-        assert_eq!(eng_from_int16(-25.0, 100.0, 32767), 100.0);
-        assert_eq!(eng_from_int16(-25.0, 100.0, 0), -25.0);
-    }
-
-    #[test]
-    fn bipolar_0_20_table() {
-        let rows = table(Ma0To20, Bipolar, 0.0, 100.0);
-        assert_eq!(
-            rows.iter().map(|r| r.eng).collect::<Vec<_>>(),
-            [-100.0, -50.0, 0.0, 50.0, 100.0]
-        );
-        assert_eq!(
-            rows.iter().map(|r| r.ma).collect::<Vec<_>>(),
-            [-20.0, -10.0, 0.0, 10.0, 20.0]
-        );
-        assert_eq!(
-            rows.iter().map(|r| r.int16).collect::<Vec<_>>(),
-            [-32768, -16384, 0, 16383, 32767].map(Some)
-        );
-    }
-
-    #[test]
-    fn bipolar_4_20_table_follows_spreadsheet_formulas() {
-        // Spreadsheet 4-20 bipolar 0..100: B = A/max*16 + 4.
-        let rows = table(Ma4To20, Bipolar, 0.0, 100.0);
-        assert_eq!(
-            rows.iter().map(|r| r.eng).collect::<Vec<_>>(),
-            [-100.0, -50.0, -25.0, 50.0, 100.0]
-        );
-        let ma: Vec<f64> = rows.iter().map(|r| r.ma).collect();
-        assert!(
-            ma.iter().zip([-12.0, -4.0, 0.0, 12.0, 20.0]).all(|(a, b)| close(*a, b)),
-            "{ma:?}"
-        );
-        assert_eq!(rows[0].int16, Some(-19660)); // ROUNDDOWN(-12/20*32768) = -19660.8 -> -19660
-    }
-
-    #[test]
-    fn int16_rule_and_hex() {
-        assert_eq!(int16_from_ma(-20.0), Some(-32768));
-        assert_eq!(int16_from_ma(20.0), Some(32767));
-        assert_eq!(int16_from_ma(20.1), None);
-        assert_eq!(int16_from_ma(-20.1), None);
-        assert_eq!(hex16(-32768), "0x8000");
-        assert_eq!(hex16(32767), "0x7FFF");
-        assert_eq!(hex16(-1), "0xFFFF");
-    }
-
-    #[test]
-    fn calc_default_shows_db4_case() {
-        let c = Calc::default();
-        assert_eq!((c.text(Field::Bias), c.text(Field::Scale)), ("-25", "100"));
-        assert_eq!(
-            (c.text(Field::Ma), c.text(Field::Int16), c.text(Field::Hex16)),
-            ("4", "6553", "0x1999")
-        );
-    }
-
-    #[test]
-    fn calc_every_value_field_recomputes_the_others() {
+    fn calc(t: Transducer, p: Polarity, min: &str, max: &str) -> Calc {
         let mut c = Calc::default();
-        c.edit(Field::Int16, "32767");
-        assert_eq!(
-            (c.text(Field::Eng), c.text(Field::Ma), c.text(Field::Hex16)),
-            ("100", "20", "0x7FFF")
-        );
-        c.edit(Field::Hex16, "0x4CCC");
-        assert_eq!(c.text(Field::Int16), "19660");
-        assert_eq!(c.text(Field::Ma), "11.999878");
-        c.edit(Field::Ma, "12");
-        assert_eq!((c.text(Field::Eng), c.text(Field::Int16)), ("50", "19660"));
-        c.edit(Field::Eng, "75");
-        assert_eq!((c.text(Field::Ma), c.text(Field::Int16)), ("16", "26213"));
-        assert!(!c.out_of_scale);
+        c.set_polarity(p);
+        if p == Unipolar {
+            c.set_transducer(t);
+        }
+        c.edit(Field::Min, min);
+        c.edit(Field::Max, max);
+        c
     }
 
     #[test]
-    fn calc_bias_scale_give_range_and_nothing_is_cleared() {
-        let mut c = Calc::default();
-        c.edit(Field::Eng, "40");
-        c.edit(Field::Bias, "-20");
-        c.edit(Field::Scale, "80");
-        assert_eq!((c.text(Field::Min), c.text(Field::Max)), ("0", "80"));
-        assert_eq!(
-            (c.text(Field::Eng), c.text(Field::Ma), c.text(Field::Int16)),
-            ("40", "12", "19660")
+    fn spreadsheet_table_4_20_unipolar_0_80() {
+        let expected = [
+            (0., 4., 6553, "0x1999"),
+            (20., 8., 13106, "0x3332"),
+            (40., 12., 19660, "0x4ccc"),
+        ]
+        .into_iter()
+        .chain([(60., 16., 26213, "0x6665"), (80., 20., 32767, "0x7fff")])
+        .map(|(e, m, r, h)| (e, m, r, h.to_string()))
+        .collect::<Vec<_>>();
+        assert_eq!(rows(Ma4To20, Unipolar, 0., 80.), expected);
+        assert_eq!(bias_scale(Ma4To20, Unipolar, 0., 80.), (-20., 80.));
+        for r in table(Ma4To20, Unipolar, 0., 80.) {
+            let scada = r.scada_eng.unwrap();
+            assert!(
+                near(scada, r.eng, 80. / 32767. + 1e-12) && scada <= r.eng + 1e-12,
+                "{scada}"
+            );
+        }
+    }
+
+    #[test]
+    fn db4_bias_scale() {
+        assert_eq!(bias_scale(Ma4To20, Unipolar, 0., 100.), (-25., 100.));
+        assert_eq!(bias_scale(Ma4To20, Unipolar, -10., 10.), (-15., 10.));
+        assert_eq!(bias_scale(Ma0To20, Unipolar, -36., 36.), (-36., 36.));
+        assert_eq!(eng_from_int16(-25., 100., 32767), 100.);
+    }
+
+    #[test]
+    fn bipolar_table_minus_80_80() {
+        let expected = [
+            (-80., -20., -32768, "0x8000"),
+            (-40., -10., -16384, "0xc000"),
+            (0., 0., 0, "0x0000"),
+        ]
+        .into_iter()
+        .chain([(40., 10., 16383, "0x3fff"), (80., 20., 32767, "0x7fff")])
+        .map(|(e, m, r, h)| (e, m, r, h.to_string()))
+        .collect::<Vec<_>>();
+        assert_eq!(rows(Ma0To20, Bipolar, -80., 80.), expected);
+        // BIAS is the value at 0 mA (the center), SCALE the value at 20 mA.
+        assert_eq!(bias_scale(Ma0To20, Bipolar, -80., 80.), (0., 80.));
+        let first = &table(Ma0To20, Bipolar, -80., 80.)[0];
+        assert!(near(first.scada_eng.unwrap(), 80. / 32767. * -32768., 1e-9));
+        let s = Scaling::new(Ma0To20, Bipolar, -80., 80.);
+        assert!(
+            table(Ma0To20, Bipolar, -80., 80.)
+                .iter()
+                .all(|r| !s.out_of_scale(r.ma, r.int16.unwrap()))
         );
-        // An invalid value keeps every other field as it was.
-        c.edit(Field::Ma, "abc");
-        assert_eq!(c.text(Field::Ma), "abc");
-        assert_eq!(
-            (c.text(Field::Eng), c.text(Field::Int16), c.text(Field::Min)),
-            ("40", "19660", "0")
-        );
-        assert!(c.status.starts_with("Corrente (mA): valor numerico invalido"));
-        // Changing the range keeps the typed value and recomputes from it.
+    }
+
+    #[test]
+    fn bipolar_int16_follows_the_spreadsheet_formula() {
+        let s = Scaling::new(Ma0To20, Bipolar, -80., 80.);
+        for tenths in -200..=200 {
+            let ma = tenths as f64 / 10.;
+            let expected = if ma > 0. {
+                (ma / 20. * 32767.).floor()
+            } else {
+                (ma / 20. * 32768.).trunc()
+            } as i64;
+            assert_eq!(s.int16_from_ma(ma), expected, "{ma} mA");
+        }
+        for (field, text) in [(Field::Int16, "-32768"), (Field::Hex16, "8000")] {
+            let mut c = calc(Ma0To20, Bipolar, "-80", "80");
+            c.edit(field, text);
+            assert_eq!((c.text(Field::Ma), c.text(Field::Eng)), ("-20", "-80"), "{text}");
+            assert!(!c.out_of_scale);
+        }
+    }
+
+    #[test]
+    fn unipolar_negative_current_uses_32767_and_is_out_of_scale() {
+        let mut c = calc(Ma0To20, Unipolar, "0", "100");
+        c.edit(Field::Ma, "-10");
+        assert_eq!(c.text(Field::Int16), "-16383");
+        assert!(c.out_of_scale);
+    }
+
+    #[test]
+    fn inverse_path_and_round_trip() {
+        for (t, p, bias, scale, range) in [
+            (Ma4To20, Unipolar, -25., 100., (0., 100.)),
+            (Ma4To20, Unipolar, -20., 80., (0., 80.)),
+            (Ma4To20, Unipolar, -15., 10., (-10., 10.)),
+            (Ma0To20, Unipolar, -36., 36., (-36., 36.)),
+            (Ma0To20, Unipolar, 0., 100., (0., 100.)),
+            (Ma0To20, Bipolar, 0., 100., (-100., 100.)),
+        ] {
+            let got = range_from_bias_scale(t, p, bias, scale);
+            assert_eq!(got, range, "{t:?} {p:?} {bias} {scale}");
+            assert_eq!(bias_scale(t, p, got.0, got.1), (bias, scale), "round trip {t:?} {p:?}");
+        }
+    }
+
+    #[test]
+    fn int16_to_eng_is_the_scada_value() {
+        for t in [Ma4To20, Ma0To20] {
+            let s = Scaling::new(t, Unipolar, -10., 70.);
+            let (bias, scale) = s.bias_scale();
+            for raw in 0..=RAW_MAX {
+                let eng = s.eng_from_ma(s.ma_from_int16(raw));
+                assert!(near(eng, eng_from_int16(bias, scale, raw), 1e-9), "{t:?} {raw}");
+            }
+        }
+    }
+
+    #[test]
+    fn eng_to_int16_reads_back_at_most_one_count_below() {
+        let s = Scaling::new(Ma4To20, Unipolar, -10., 70.);
+        let (bias, scale) = s.bias_scale();
+        let count = (scale - bias) / 32767.;
+        for i in 0..=4000 {
+            let eng = -10. + 80. * i as f64 / 4000.;
+            let back = eng_from_int16(bias, scale, s.int16_from_ma(s.ma_from_eng(eng)));
+            assert!(back <= eng + 1e-9 && eng - back <= count + 1e-9, "{eng} -> {back}");
+        }
+    }
+
+    #[test]
+    fn form_like_the_web_version() {
+        let mut c = calc(Ma4To20, Unipolar, "0", "80");
         c.edit(Field::Eng, "40");
+        let t = |c: &Calc, f| c.text(f).to_string();
+        assert_eq!(
+            [t(&c, Field::Ma), t(&c, Field::Int16), t(&c, Field::Hex16)],
+            ["12", "19660", "0x4ccc"]
+        );
+        assert_eq!([t(&c, Field::Bias), t(&c, Field::Scale)], ["-20", "80"]);
+        c.edit(Field::Int16, "6553");
+        assert_eq!(
+            [t(&c, Field::Ma), t(&c, Field::Hex16), t(&c, Field::Int16)],
+            ["3.99976", "0x1999", "6553"]
+        );
         c.edit(Field::Max, "100");
         assert_eq!(
-            (c.text(Field::Eng), c.text(Field::Bias), c.text(Field::Scale)),
-            ("40", "-25", "100")
+            [t(&c, Field::Int16), t(&c, Field::Bias), t(&c, Field::Scale)],
+            ["6553", "-25", "100"]
         );
-        assert_eq!(c.text(Field::Ma), "10.4");
+        assert_eq!(c.source, Field::Int16);
+
+        let mut c = calc(Ma4To20, Unipolar, "0", "80");
+        c.edit(Field::Hex16, "7fff");
+        assert_eq!(
+            [
+                t(&c, Field::Ma),
+                t(&c, Field::Int16),
+                t(&c, Field::Eng),
+                t(&c, Field::Hex16)
+            ],
+            ["20", "32767", "80", "7fff"]
+        );
+
+        let mut c = calc(Ma4To20, Unipolar, "0", "80");
+        c.edit(Field::Bias, "-25");
+        c.edit(Field::Scale, "100");
+        assert_eq!(
+            [
+                t(&c, Field::Min),
+                t(&c, Field::Max),
+                t(&c, Field::Bias),
+                t(&c, Field::Scale)
+            ],
+            ["0", "100", "-25", "100"]
+        );
+
+        let mut c = calc(Ma0To20, Unipolar, "0", "80");
+        c.edit(Field::Bias, "-36");
+        assert_eq!([t(&c, Field::Min), t(&c, Field::Max)], ["-36", "80"]);
+
+        let mut c = calc(Ma4To20, Unipolar, "0", "80");
+        c.set_transducer(Ma0To20);
+        assert_eq!(
+            [
+                t(&c, Field::Min),
+                t(&c, Field::Max),
+                t(&c, Field::Bias),
+                t(&c, Field::Scale)
+            ],
+            ["0", "80", "0", "80"]
+        );
+        c.edit(Field::Min, "-80");
+        c.set_transducer(Ma4To20);
+        c.set_polarity(Bipolar);
+        assert_eq!(c.transducer, Ma0To20);
+        assert_eq!([t(&c, Field::Bias), t(&c, Field::Scale)], ["0", "80"]);
+        c.set_transducer(Ma4To20);
+        assert_eq!(c.polarity, Unipolar);
     }
 
     #[test]
-    fn calc_transducer_and_polarity() {
-        let mut c = Calc::default();
-        c.edit(Field::Min, "-36");
-        c.edit(Field::Max, "36");
-        c.set_transducer(Ma0To20);
-        assert_eq!((c.text(Field::Bias), c.text(Field::Scale)), ("-36", "36"));
-        c.edit(Field::Int16, "-100");
-        assert!(c.out_of_scale);
-        c.set_polarity(Bipolar);
-        assert!(!c.out_of_scale);
-        assert_eq!(c.text(Field::Int16), "-100");
+    fn errors_never_erase_other_fields() {
+        for (field, text) in [
+            (Field::Eng, "-"),
+            (Field::Eng, ""),
+            (Field::Int16, "40000"),
+            (Field::Hex16, "g"),
+            (Field::Max, "0"),
+            (Field::Bias, ","),
+        ] {
+            let mut c = calc(Ma4To20, Unipolar, "0", "80");
+            c.edit(Field::Eng, "40");
+            let before: Vec<String> = FIELDS.iter().map(|&f| c.text(f).to_string()).collect();
+            c.edit(field, text);
+            assert!(!c.status.is_empty(), "{field:?}={text:?} must report an error");
+            for (i, &f) in FIELDS.iter().enumerate() {
+                let want = if f == field { text } else { before[i].as_str() };
+                assert_eq!(c.text(f), want, "{field:?}={text:?} changed {f:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn random_edits_never_rewrite_the_typed_field_nor_blank_another() {
+        let mut seed: u64 = 7;
+        let mut random = || {
+            seed = (seed * 1103515245 + 12345) % 2147483648;
+            seed as f64 / 2147483648.
+        };
+        let keys = [
+            Field::Eng,
+            Field::Ma,
+            Field::Int16,
+            Field::Hex16,
+            Field::Min,
+            Field::Max,
+            Field::Bias,
+            Field::Scale,
+        ];
+        let mut c = calc(Ma4To20, Unipolar, "0", "80");
+        for _ in 0..5000 {
+            let pick = (random() * 10.) as usize;
+            if pick >= 8 {
+                // Transducer or range switch, like the Web "transducer"/"faixa" keys.
+                if random() < 0.5 {
+                    c.set_transducer(if random() < 0.5 { Ma4To20 } else { Ma0To20 });
+                } else {
+                    c.set_polarity(if random() < 0.5 { Unipolar } else { Bipolar });
+                }
+                assert!(!(c.polarity == Bipolar && c.transducer == Ma4To20));
+                continue;
+            }
+            let key = keys[pick];
+            let text = match key {
+                Field::Hex16 => format!("{:x}", (random() * 65536.) as i64),
+                Field::Int16 => ((random() * 65536.) as i64 - 32768).to_string(),
+                _ => fmt_num(((random() - 0.3) * 2000.).round() / 10.),
+            };
+            let before: Vec<String> = FIELDS.iter().map(|&f| c.text(f).to_string()).collect();
+            c.edit(key, &text);
+            assert_eq!(c.text(key), text);
+            for (i, &f) in FIELDS.iter().enumerate() {
+                assert!(
+                    c.text(f) == before[i] || f == key || !c.text(f).is_empty(),
+                    "{f:?} blanked"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn number_text_is_python_g6() {
+        assert_eq!(fmt_num(-25.0), "-25");
+        assert_eq!(fmt_num(37.5), "37.5");
+        assert_eq!(fmt_num(3.999755851924192), "3.99976");
+        assert_eq!(fmt_num(11.99987792596851), "11.9999");
+        assert_eq!(fmt_num(-0.0001526), "-0.0001526");
+        assert_eq!(fmt_num(1234567.0), "1.23457e+06");
+        assert_eq!(fmt_num(0.00001), "1e-05");
+        assert_eq!(fmt_num(9.9999995), "10");
+        assert_eq!(fmt_num(-0.0), "0");
+        assert_eq!(fmt_g(-36.0, 10), "-36");
     }
 
     #[test]
@@ -620,13 +834,5 @@ mod tests {
         }
         assert!(parse_int16("32768").is_err());
         assert!(parse_int16("-32769").is_err());
-    }
-
-    #[test]
-    fn number_text() {
-        assert_eq!(fmt_num(-25.0), "-25");
-        assert_eq!(fmt_num(37.5), "37.5");
-        assert_eq!(fmt_num(-0.0000001), "0");
-        assert_eq!(fmt_num(11.99987792596851), "11.999878");
     }
 }

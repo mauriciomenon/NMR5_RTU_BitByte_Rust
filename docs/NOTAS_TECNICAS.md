@@ -22,13 +22,19 @@ Fonte: planilha "Escala de conversao entre a UTR e o SCADA - Alexandre.xls" (Pla
     eng = BIAS + (SCALE - BIAS) * INT16 / 32767
     4-20 mA: BIAS = (5*min - max)/4, SCALE = max
     0-20 mA: BIAS = min, SCALE = max
-    mA = 20 * (eng - BIAS) / (SCALE - BIAS)       (vale para os dois transdutores)
-    INT16: positivo INT(mA/20*32767), negativo ROUNDDOWN(mA/20*32768)
+    Bipolar (sempre 0-20, -20..+20 mA): BIAS = valor em 0 mA (centro), SCALE = max, min = valor em -20 mA
+    mA = (eng - min) * (20 - lim_inf) / (max - min) + lim_inf     lim_inf = 4, 0 ou -20 (bipolar)
+    INT16: positivo INT(mA/20*32767); bipolar negativo ROUNDDOWN(mA/20*32768); unipolar negativo usa 32767
+
+Regra canonica das 5 versoes: a da versao Web 0.2.0 (logic.js, tests/calculadora_v2.mjs); as formulas acima sao as
+mesmas termo a termo, e os vetores de la estao nos testes daqui. Escolher Bipolar seleciona 0-20 mA; escolher 4-20
+mA com Bipolar volta para Unipolar. Campos em "%.6g" (como Python) e HEX16 em minusculas.
 
 Caminhos inversos so onde a resposta e unica e exata:
-- BIAS + SCALE -> minimo/maximo, sempre com o transdutor escolhido (4-20: min = (4*BIAS + SCALE)/5, max = SCALE;
-  0-20: min = BIAS, max = SCALE).
-- INT16/HEX16 -> eng pela formula do SCADA. eng -> INT16 trunca, entao a volta pode diferir em 1 contagem.
+- BIAS + SCALE -> minimo/maximo, sempre com o transdutor e a faixa escolhidos (4-20: min = (4*BIAS + SCALE)/5,
+  max = SCALE; 0-20: min = BIAS, max = SCALE; Bipolar: min = 2*BIAS - SCALE, max = SCALE).
+- INT16/HEX16 -> eng (via mA; no unipolar e exatamente a formula do SCADA). eng -> INT16 trunca, entao a volta
+  pode diferir em 1 contagem.
 - BitByte -> PTNO segue a versao Java: PseudoPoint 7000-8192 da PTNO 0 com aviso e os blocos sem ponto dao erro;
   nada e inventado.
 
@@ -36,7 +42,12 @@ Vetores conferidos nos testes (`cargo test --release --lib`):
 - 4-20 mA 0..80: BIAS -20, SCALE 80; eng 0/20/40/60/80 -> 4/8/12/16/20 mA -> 6553/13106/19660/26213/32767.
 - Banco DB4: 4-20 0..100 -> -25/100; 4-20 -10..10 -> -15/10; 0-20 -36..36 -> -36/36.
 - Inverso: BIAS -25, SCALE 100, 4-20 -> 0..100.
-- Bipolar 0-20 0..100: -100/-50/0/50/100 -> -20/-10/0/10/20 mA -> -32768/-16384/0/16383/32767.
+- Bipolar -80..80: -80/-40/0/40/80 -> -20/-10/0/10/20 mA -> -32768/-16384/0/16383/32767 (0x8000..0x7fff),
+  BIAS 0, SCALE 80; INT16 de -20 a 20 mA (passo 0,1) igual a formula da planilha; -32768 e 0x8000 -> -20 mA, -80.
+- Inverso Bipolar: BIAS 0, SCALE 100 -> -100..100; ida e volta BIAS/SCALE nos 6 casos da versao Web.
+- Unipolar 0-20 0..100: -10 mA -> -16383, fora de escala.
+- INT16 0..32767 -> eng igual ao SCADA (4-20 e 0-20); eng -> INT16 -> eng ate 1 contagem abaixo (4001 valores).
+- Formulario: os casos da versao Web e 5000 edicoes aleatorias (campo digitado nunca reescrito, nada apagado).
 
 Capturas do exe release (build 8) em `docs/capturas/`: calculadora 4-20 mA 0..100 (BIAS -25, SCALE 100),
 grafico da escala, Sobre e canais/protocolos.

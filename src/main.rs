@@ -318,7 +318,7 @@ impl MainView {
                     .child("SCADA NMR5: eng = BIAS + (SCALE - BIAS) * INT16 / 32767; SCALE = valor no INT16 32767."),
             )
             .child(div().text_color(rgb(MUTED)).child(
-                "4-20 mA: BIAS = (5*min - max)/4, SCALE = max.  0-20 mA: BIAS = min, SCALE = max.  Bipolar: -20..+20 mA.",
+                "4-20 mA: BIAS = (5*min - max)/4.  0-20 mA: BIAS = min.  Bipolar (0-20, -20..+20 mA): BIAS = centro.  SCALE = max.",
             ))
     }
 }

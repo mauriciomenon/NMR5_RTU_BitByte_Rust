@@ -175,8 +175,11 @@ impl Render for ChartView {
 
         let mut area = div().relative().w(px(W)).h(px(H)).flex_none().child(chart);
         // Labels: start of the line (INT16 0 = BIAS when unipolar) and the 5 points with their table eng values.
-        let start = (xmin, line[0].1, analog::ma_from_int16(xmin as i64), line[0].1);
-        let labeled = std::iter::once(start).chain(
+        let start_ma = calc.scaling().map_or(0.0, |s| s.ma_from_int16(xmin as i64));
+        let start = (xmin, line[0].1, start_ma, line[0].1);
+        // Bipolar: the first table point is already at -32768, so no extra start label over it.
+        let start = (rows.iter().all(|r| r.int16 != Some(xmin as i64))).then_some(start);
+        let labeled = start.into_iter().chain(
             rows.iter()
                 .filter_map(|r| Some((r.int16? as f64, r.scada_eng?, r.ma, r.eng))),
         );

@@ -35,11 +35,15 @@ Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banc
 - Caminho inverso: digitar BIAS e SCALE (do banco) da minimo e maximo para o transdutor escolhido.
 - Qualquer campo de valor (engenharia, mA, INT16, HEX16) recalcula os outros. Mudar um valor nunca apaga os
   outros campos; valor invalido mostra o erro e mantem o resto.
-- Faixa Unipolar (pontos min, 25%, 50%, 75%, max) ou Bipolar (-20..+20 mA, INT16 -32768..32767; pontos -max,
-  -50%, BIAS, +50%, max, como a planilha).
-- INT16 como a planilha: positivo INT(mA/20*32767), negativo ROUNDDOWN(mA/20*32768). Por isso eng -> INT16 ->
-  eng pode diferir em 1 contagem.
-- Aceita virgula ou ponto decimal; HEX16 com ou sem 0x.
+- Faixa Unipolar (pontos min, 25%, 50%, 75%, max) ou Bipolar: sempre -20..+20 mA (tipo 0-20), INT16
+  -32768..32767; minimo = valor em -20 mA, BIAS = valor em 0 mA (o centro; 0 numa faixa simetrica), SCALE = max;
+  pontos -max, -50%, BIAS, +50%, max. Escolher Bipolar seleciona 0-20 mA; escolher 4-20 mA volta para Unipolar.
+- INT16 como a planilha: positivo INT(mA/20*32767); negativo no Bipolar ROUNDDOWN(mA/20*32768) (e volta *20/32768);
+  no Unipolar um valor negativo usa 32767 e fica fora de escala. Por isso eng -> INT16 -> eng pode diferir em 1
+  contagem.
+- Numeros como as outras versoes (Python "%.6g"); HEX16 em minusculas (0x4ccc). Aceita virgula ou ponto decimal;
+  HEX16 com ou sem 0x.
+- Mesmas regras e vetores de teste da versao Web 0.2.0 (paridade entre as 5 versoes).
 
 ## Grafico da escala
 
