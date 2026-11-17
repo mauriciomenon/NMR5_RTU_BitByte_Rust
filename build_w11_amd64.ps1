@@ -1,6 +1,6 @@
 #Requires -Version 7
 <#
-Build oficial Windows 11 amd64: testes + exe release unico + zip em dist\w11\amd64\.
+Build oficial Windows 11 amd64: testes + exe release unico + zip + instalador + SHA256SUMS.txt em dist\w11\amd64\.
 Codigos de saida: 0 ok, 1 falha de build/teste/varredura, 2 arvore suja, 3 ferramenta faltando.
 #>
 param()

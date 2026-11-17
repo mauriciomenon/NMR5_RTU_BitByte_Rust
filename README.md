@@ -17,6 +17,8 @@ Em `dist\w11\amd64\` (gerado por `.\build_w11_amd64.ps1`):
 |---|---|
 | `nmr5-rtu-bitbyte-rust-0.1.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
 | `nmr5-rtu-bitbyte-rust-0.1.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-0.1.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
+| `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 Nao precisa de runtime: o exe e estatico em relacao ao Rust e usa so DLLs do proprio Windows (DirectX 11,
 DirectWrite). Placa de video ou driver sem DirectX 11 nao abre a janela.

@@ -44,6 +44,9 @@ Requisitos (versoes usadas no build de referencia, 2026-11-16):
   - Windows SDK 10.0.26100 ou mais novo: fxc.exe (compilador de shader HLSL que o GPUI usa no build release).
     O comando usa o fxc.exe mais novo de C:\Program Files (x86)\Windows Kits\10\bin\<versao>\x64\.
   - Git e PowerShell 7.
+  - NSIS 3.12 (instalador): o comando baixa o zip oficial para .tools\nsis-3.12\ e confere o SHA-256
+    (56581f90...2c4f, o mesmo das versoes Python e C++). Para trocar a versao, edite as tres linhas $nsis* no
+    inicio de build_w11_amd64.ps1.
   - gpui 0.2.2 (crates.io, 2025-10-22): fixado em Cargo.toml (gpui = "=0.2.2") e Cargo.lock; ao trocar,
     atualize tambem GPUI_VERSION em src\lib.rs (um teste confere).
   Debian: Rust 1.88+ por rustup e: sudo apt install build-essential pkg-config libxkbcommon-x11-dev
@@ -55,6 +58,7 @@ Requisitos (versoes usadas no build de referencia, 2026-11-16):
 ------------------------
   .\clean.ps1          apaga target\ (todo o build do cargo) e dist\.stage\
   .\clean.ps1 -Dist    idem e tambem dist\ (todos os produtos)
+  .tools\ (NSIS baixado) nunca e apagado; apague a mao para forcar novo download.
 
 
 4. ONDE FICA CADA PRODUTO
@@ -64,6 +68,11 @@ Requisitos (versoes usadas no build de referencia, 2026-11-16):
 Windows - dist\w11\amd64\
   <p>-w11-amd64.exe   EXECUTAVEL unico (release, sem console): duplo clique, sem instalar, nao cria pastas.
   <p>-w11-amd64.zip   pasta <p>-w11-amd64\ com o mesmo exe, README.md e LICENSE.
+  <p>-w11-amd64-installer.exe   INSTALADOR (NSIS, pede administrador): instala em
+                      C:\Program Files\NMR5 RTU BitByte (Rust)\ (exe, README.md, LICENSE, uninstall.exe), cria
+                      "NMR5 RTU BitByte (Rust)" no menu Iniciar; desinstalar por Configuracoes > Apps. Uma versao
+                      anterior e atualizada no mesmo lugar (feche o app antes).
+  SHA256SUMS.txt      sha256 dos tres arquivos acima.
 
 Debian / macOS - dist/debian/amd64/, dist/macos/arm64/
   <p>-<os>-<arch>.tar.gz   pasta <p>-<os>-<arch>/ com o binario <p>-<os>-<arch>, README.md e LICENSE.
