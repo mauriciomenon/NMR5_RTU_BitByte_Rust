@@ -25,6 +25,13 @@ vetores de teste, sai nas 5 versoes: Web 0.3.0, Python 1.5.0, Java 7.6.0, C++ 1.
 - Ajuda > Guia NMR5: o guia comum aos 5 apps (pontos analogicos e digitais, do transdutor ao SCADA) numa janela
   propria, nao modal, com rolagem, figuras e tabelas; a janela principal continua usavel. Conteudo e figuras
   embutidos no exe (`assets/guia/`).
+- Tabelas ocupam a largura da janela (padrao e maximizada): cada coluna tem pelo menos a largura do texto mais
+  longo, sem quebrar valor nem cabecalho; o espaco que sobra e dividido entre as colunas.
+- "eng" virou "ENG" (rotulos, cabecalho da tabela de 5 pontos e grafico), com "Unidades de Engenharia" ao passar o
+  mouse.
+- Nota das UTRs: "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos
+  sao os do enlace anterior."
+- Janela do grafico com a fonte base do app (14 px).
 - Janela principal 40 px mais alta (1060 x 760) para caber a tabela.
 - `--bitbyt N` e `--pntno N` na linha de comando preenchem o campo e convertem (para capturas, sem digitar).
 - Licenca: GPL v2 ou posterior (antes: BSD 2-Clause). O Sobre mostra a licenca; o zip, o instalador, o .deb e o .run

@@ -578,6 +578,8 @@ mod tests {
             "Com/sem",
             "clique",
             "Copyright",
+            "eng.",
+            "-> eng",
             "eng = ",
         ];
         for source in [

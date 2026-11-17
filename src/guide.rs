@@ -110,5 +110,7 @@ mod tests {
             assert!(palette["light"][color]["strong"].is_string(), "{map}.{key}");
         }
         assert_eq!(hex_color(&palette["light"]["text"]), 0x1d232b);
+        // The window shows no author byline.
+        assert!(!include_str!("guide_window.rs").contains("author"));
     }
 }

@@ -10,8 +10,8 @@ pub const RTU_HEADERS: [&str; 8] = [
     "Cota [m]",
     "Eixo",
 ];
-pub const RTU_NOTE: &str = "Obs.: UTR506 e UTR506-1 agora usam o protocolo IEC 60870-5-104 (TCP); os valores de Link \
-     mantidos sao os do enlace anterior. As demais UTRs usam IEC 60870-5-101.";
+pub const RTU_NOTE: &str = "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link \
+     mantidos sao os do enlace anterior.";
 
 pub const CHANNEL_HEADERS: [&str; 10] = [
     "UTR",
@@ -113,6 +113,15 @@ mod tests {
 
     fn row(cells: &[&str]) -> Vec<String> {
         cells.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn rtu_note_text() {
+        assert_eq!(
+            RTU_NOTE,
+            "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos sao os do \
+             enlace anterior."
+        );
     }
 
     #[test]

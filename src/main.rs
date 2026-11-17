@@ -21,6 +21,8 @@ const BORDER: u32 = 0xc5ccd5;
 const ACCENT: u32 = 0x2563eb;
 const ERROR: u32 = 0xb91c1c;
 const WARN: u32 = 0x92400e;
+/// Hover text of every "ENG" (engineering units) label.
+const ENG_TIP: &str = "Unidades de Engenharia";
 const BACKGROUND: u32 = 0xf2f3f7;
 
 #[derive(Clone, Copy)]
@@ -42,8 +44,8 @@ const MENU_WIDTH: f32 = 72.;
 
 fn field_label(f: Field) -> &'static str {
     match f {
-        Field::Min => "Valor eng. minimo",
-        Field::Max => "Valor eng. maximo",
+        Field::Min => "Valor ENG minimo",
+        Field::Max => "Valor ENG maximo",
         Field::Bias => "BIAS",
         Field::Scale => "SCALE",
         Field::Eng => "Valor de engenharia",
@@ -256,7 +258,6 @@ impl MainView {
             .flex()
             .flex_col()
             .gap_2()
-            .w(px(widths.iter().sum::<f32>() + 2.))
             .child(section(bitbyte::TITLE))
             .child(
                 div()
@@ -333,7 +334,13 @@ impl MainView {
             .flex_col()
             .gap_1()
             .w(px(190.))
-            .child(div().text_color(rgb(MUTED)).child(field_label(f)))
+            .child(
+                div()
+                    .id(field_label(f))
+                    .text_color(rgb(MUTED))
+                    .when(field_label(f).contains("ENG"), |d| d.tooltip(tip(ENG_TIP)))
+                    .child(field_label(f)),
+            )
             .child(self.input(f))
     }
 
@@ -464,48 +471,37 @@ fn segment(id: SharedString, label: &'static str, active: bool) -> Stateful<gpui
 }
 
 fn render_table(c: &Calc) -> impl IntoElement {
-    const WIDTHS: [f32; 5] = [170., 140., 110., 110., 190.];
-    let row = |cells: [String; 5], header: bool| {
-        div()
-            .flex()
-            .border_b_1()
-            .border_color(rgb(BORDER))
-            .when(header, |d| d.font_weight(FontWeight::BOLD).bg(rgb(0xe8edf3)))
-            .children(
-                cells
-                    .into_iter()
-                    .zip(WIDTHS)
-                    .map(|(text, w)| div().w(px(w)).px_2().py_1().child(text)),
-            )
-    };
-    let header = [
+    const HEADERS: [&str; 5] = [
         "Valor de engenharia",
         "Corrente (mA)",
         "INT16",
         "HEX16",
-        "SCADA (INT16 -> eng)",
-    ]
-    .map(String::from);
-    let rows = c.table().unwrap_or_default().into_iter().map(move |r| {
-        row(
-            [
+        "SCADA (INT16 -> ENG)",
+    ];
+    let rows: Vec<Vec<String>> = c
+        .table()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| {
+            vec![
                 analog::fmt_num(r.eng),
                 analog::fmt_num(r.ma),
                 r.int16.map_or("--".into(), |v| v.to_string()),
                 r.int16.map_or("--".into(), analog::hex16),
                 r.scada_eng.map_or("--".into(), analog::fmt_num),
-            ],
-            false,
-        )
-    });
+            ]
+        })
+        .collect();
+    let widths = column_widths(&HEADERS, rows.iter());
     div()
         .flex()
         .flex_col()
+        .flex_1()
         .border_1()
         .border_color(rgb(BORDER))
         .bg(rgb(0xffffff))
-        .child(row(header, true))
-        .children(rows)
+        .child(table_row(&HEADERS.map(String::from), &widths, true))
+        .children(rows.iter().map(|r| table_row(r, &widths, false)))
 }
 
 impl Render for MainView {
@@ -629,7 +625,7 @@ fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String
             *c = (*c).max(cell.chars().count());
         }
     }
-    chars.into_iter().map(|c| c as f32 * 7.6 + 20.).collect()
+    chars.into_iter().map(|c| c as f32 * 8. + 20.).collect()
 }
 
 fn table_row(cells: &[String], widths: &[f32], header: bool) -> gpui::Div {
@@ -639,12 +635,24 @@ fn table_row(cells: &[String], widths: &[f32], header: bool) -> gpui::Div {
         .border_b_1()
         .border_color(rgb(BORDER))
         .when(header, |d| d.font_weight(FontWeight::BOLD).bg(rgb(0xe8edf3)))
-        .children(
-            cells
-                .iter()
-                .zip(widths)
-                .map(|(text, w)| div().w(px(*w)).flex_none().px_2().py_1().child(text.clone())),
-        )
+        .children(cells.iter().zip(widths).enumerate().map(|(i, (text, w))| {
+            // Content width, never narrower (no wrapped value); the extra width of the window is shared out.
+            let cell = div()
+                .flex_basis(px(*w))
+                .flex_grow()
+                .flex_shrink_0()
+                .px_2()
+                .py_1()
+                .whitespace_nowrap();
+            if header && text.contains("ENG") {
+                cell.id(("eng-head", i))
+                    .tooltip(tip(ENG_TIP))
+                    .child(text.clone())
+                    .into_any_element()
+            } else {
+                cell.child(text.clone()).into_any_element()
+            }
+        }))
 }
 
 fn scroll_table(

@@ -88,7 +88,7 @@ impl Render for ChartView {
             .bg(rgb(0xffffff))
             .text_color(rgb(TEXT))
             .font_family("Segoe UI")
-            .text_size(px(13.));
+            .text_size(px(14.));
         let (Ok((min, max, bias, scale)), Some(rows)) = (calc.range(), calc.table()) else {
             return root.child("Escala invalida.");
         };
@@ -208,7 +208,7 @@ impl Render for ChartView {
         );
         let now = current.map_or("Valor atual: INT16 invalido na calculadora".to_string(), |(x, y)| {
             format!(
-                "Valor atual (vermelho): INT16 {} -> eng {}",
+                "Valor atual (vermelho): INT16 {} -> ENG {}",
                 x as i64,
                 analog::fmt_num(y)
             )
@@ -220,6 +220,14 @@ impl Render for ChartView {
                     .child("Valor de engenharia (SCADA) x INT16 (corrente do transdutor)"),
             )
             .child(area)
-            .child(div().border_t_1().border_color(rgb(BORDER)).pt_2().child(now))
+            .child(
+                div()
+                    .id("now")
+                    .border_t_1()
+                    .border_color(rgb(BORDER))
+                    .pt_2()
+                    .tooltip(crate::tip(crate::ENG_TIP))
+                    .child(now),
+            )
     }
 }

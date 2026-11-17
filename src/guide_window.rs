@@ -9,8 +9,8 @@ use gpui::{
 use nmr5_rtu_bitbyte_rust::guide::{self, hex_color};
 use serde_json::Value;
 
-/// Text column width: the 720 px figures plus a margin.
-const COLUMN: f32 = 760.;
+/// Widest text column (maximized window); narrower windows use their whole width.
+const MAX_COLUMN: f32 = 1100.;
 
 pub struct GuideView {
     doc: Value,
@@ -219,19 +219,17 @@ impl GuideView {
                 .map(|s| s["text"].as_str().unwrap_or("").chars().count())
                 .sum()
         };
-        // Column widths in proportion to the longest text (between 6 and 40 characters).
-        let weights: Vec<f32> = (0..header.len())
+        // Each column starts at the width of its longest text and shares the extra width of the window; only
+        // columns of long text (notes) give width back and wrap when the window is narrow.
+        let longest: Vec<usize> = (0..header.len())
             .map(|c| {
-                let longest = std::iter::once(&header)
-                    .chain(rows.iter())
+                let header_chars = header.get(c).map(cell_text).unwrap_or(0) * 11 / 10 + 1;
+                rows.iter()
                     .filter_map(|r| r.get(c))
                     .map(cell_text)
-                    .max();
-                longest.unwrap_or(6).clamp(6, 40) as f32
+                    .fold(header_chars, usize::max)
             })
             .collect();
-        let total: f32 = weights.iter().sum();
-        let widths: Vec<f32> = weights.iter().map(|w| (COLUMN - 2.) * w / total).collect();
         let line = self.color("line");
         let row = |cells: &[Value], head: bool| {
             div()
@@ -239,11 +237,18 @@ impl GuideView {
                 .border_b_1()
                 .border_color(rgb(line))
                 .when(head, |d| d.font_weight(FontWeight::BOLD).bg(rgb(self.pair("gray").1)))
-                .children(cells.iter().zip(&widths).map(|(cell, w)| {
+                .children(cells.iter().zip(&longest).map(|(cell, &chars)| {
                     let mark = self.doc["palette"]["mark_color"][cell["mark"].as_str().unwrap_or("")].as_str();
                     div()
-                        .w(px(*w))
-                        .flex_none()
+                        .flex_basis(px(chars.min(60) as f32 * 8. + 16.))
+                        .flex_grow()
+                        .map(|d| {
+                            if chars <= 28 {
+                                d.flex_shrink_0()
+                            } else {
+                                d.min_w(px(140.))
+                            }
+                        })
                         .px_2()
                         .py_1()
                         .when_some(mark.map(|m| self.pair(m)), |d, (strong, soft)| {
@@ -287,8 +292,8 @@ impl Render for GuideView {
             .flex()
             .flex_col()
             .gap_3()
-            .w(px(COLUMN))
-            .flex_none()
+            .w_full()
+            .max_w(px(MAX_COLUMN))
             .child(
                 div()
                     .text_size(px(20.))
@@ -331,6 +336,7 @@ impl Render for GuideView {
                     .overflow_y_scroll()
                     .flex()
                     .justify_center()
+                    .px_6()
                     .py_5()
                     .child(column.pb_6()),
             )
