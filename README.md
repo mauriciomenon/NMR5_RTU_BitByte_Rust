@@ -1,10 +1,10 @@
 # NMR5 RTU BitByte (Rust)
 
 Ferramenta do SCADA NMR5 em Rust com GPUI (a biblioteca de interface do editor Zed). Mesmas regras das versoes
-Java, C++ e Python: calculadora analogica, conversao BitByte <-> PTNO e as tabelas de UTRs, canais/protocolos e
+Web, Java, C++ e Python: calculadora analogica, conversao BitByte <-> PTNO e as tabelas de UTRs, canais/protocolos e
 cabos.
 
-Versao 0.2.0. Titulo da janela: "NMR5 RTU BitByte 0.2.0 - Rust". Ajuda > Sobre mostra versao, numero e
+Versao 0.3.0. Titulo da janela: "NMR5 RTU BitByte 0.3.0 - Rust". Ajuda > Sobre mostra versao, numero e
 data do build, versoes de Rust e GPUI e os links (clicaveis) dos repositorios GitHub e GitLab
 (github.com/mauriciomenon/NMR5_RTU_BitByte_Rust e gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust).
 Historico de versoes: CHANGELOG.md.
@@ -15,9 +15,9 @@ Em `dist\w11\amd64\` (gerado por `.\build_w11_amd64.ps1`):
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-0.2.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
-| `nmr5-rtu-bitbyte-rust-0.2.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
-| `nmr5-rtu-bitbyte-rust-0.2.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
+| `nmr5-rtu-bitbyte-rust-0.3.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
+| `nmr5-rtu-bitbyte-rust-0.3.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-0.3.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 Nao precisa de runtime: o exe e estatico em relacao ao Rust e usa so DLLs do proprio Windows (DirectX 11,
@@ -30,9 +30,9 @@ Em `dist/debian/amd64/` (gerado por `./build_debian_amd64.sh`; do Windows, pelo 
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-0.2.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-0.2.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
-| `nmr5-rtu-bitbyte-rust-0.2.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
-| `nmr5-rtu-bitbyte-rust-0.2.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-0.3.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-0.3.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
+| `nmr5-rtu-bitbyte-rust-0.3.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
+| `nmr5-rtu-bitbyte-rust-0.3.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 O GPUI desenha com Vulkan: precisa de `libvulkan1` e de um driver Vulkan (o da placa de video, ou
@@ -70,8 +70,32 @@ vermelho, o valor atual da calculadora. Acompanha a calculadora ao vivo.
 
 ## BitByte <-> PTNO
 
-Um campo e dois botoes: BitByte (PTNO -> BitByte) e PTNO (BitByte -> PTNO). Avisos iguais aos das outras
-versoes (SOSTAT, 2WAY sem timestamp, PseudoPoint 7000-8192 retorna PTNO 0).
+Conversor de pontos digitais (SOSTAT). Um campo e dois botoes: BitByte (PTNO -> BitByte) e PTNO (BitByte -> PTNO).
+
+- PTNO (endereco IEC = BITBYT no banco). BitByte (ponto NM = PNTNO no banco).
+- Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3,
+  SEMD4, CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*,
+  UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e
+  765kV-A os pontos 4WAY usam PNTNO = 4096 + 2 x (BITBYT - 25000).
+
+| Tipo | PTNO (BITBYT) | BitByte (PNTNO) | Regra (d = PTNO - inicio) |
+|---|---|---|---|
+| 2WAY sem timestamp | 10000-11023 | 0-2046, so par | d x 2 |
+| 2WAY com timestamp | 15000-16023 | 2048-4094, so par | d x 2 + 2048 |
+| 4WAY sem timestamp | 20000-20255 | 4096-4599 | int(d / 8) x 16 + d mod 8 + 4096 |
+| 4WAY com timestamp | 25000-25255 | 4608-5111 | int(d / 8) x 16 + d mod 8 + 4608 |
+| LATCH sem timestamp | 33000-33255 | 5120-5623 | int(d / 8) x 16 + d mod 8 + 5120 |
+| LATCH com timestamp | 36000-36255 | 5632-6135 | int(d / 8) x 16 + d mod 8 + 5632 |
+| Pseudo ponto | - | 7000-8192 | BitByte -> PTNO retorna 0 |
+
+- Nos blocos de 2 bits (4WAY e LATCH) so existem os 8 primeiros BitBytes de cada grupo de 16 (restos 0 a 7); os
+  outros dao erro. Exemplos: 36086 <-> 5798, 36087 <-> 5799, 25133 <-> 4869, 25143 <-> 4887.
+- PTNO 0-2047 devolve o mesmo numero (ramo analogico: "verifique a SOANLG"). BitByte 0-2047 e lido como "2WAY sem
+  timestamp (Secao 21)".
+- Com/sem timestamp (pelo bloco do endereco; o tipo de SOE real esta no banco, SOETYP).
+- BitByte 7000-8192 da 0 com o aviso: "Faixa de pseudo ponto (7000-8192): nas UTRs padrao nao ha endereco IEC
+  (BITBYT = 0). SEMD1, SEMD3 e SEMD4 tem pontos reais nesta faixa: consultar o banco."
+- Mesma regra, textos e vetores de teste nas 5 versoes (Web, Python, Java, C++ e Rust).
 
 ## Tabelas
 
@@ -87,8 +111,10 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release --lib`: 28 testes (vetores da planilha e do banco, bipolar, caminho inverso, campos que
-nao se apagam, gramatica de numeros, todos os casos do BitByte da versao Python, tabelas e cabos).
+`cargo test --release --lib`: 33 testes (vetores da planilha e do banco, bipolar, caminho inverso, campos que
+nao se apagam, gramatica de numeros, tabelas e cabos; no BitByte: todos os vetores da auditoria do SOSTAT nos dois
+sentidos, ida e volta dos 3072 enderecos e a varredura de -5 a 70000 contra a regra da 0.2.0, que prova que
+nenhuma resposta que ja era numero mudou).
 
 ## Licenca
 

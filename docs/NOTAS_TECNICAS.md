@@ -35,8 +35,23 @@ Caminhos inversos so onde a resposta e unica e exata:
   max = SCALE; 0-20: min = BIAS, max = SCALE; Bipolar: min = 2*BIAS - SCALE, max = SCALE).
 - INT16/HEX16 -> eng (via mA; no unipolar e exatamente a formula do SCADA). eng -> INT16 trunca, entao a volta
   pode diferir em 1 contagem.
-- BitByte -> PTNO segue a versao Java: PseudoPoint 7000-8192 da PTNO 0 com aviso e os blocos sem ponto dao erro;
-  nada e inventado.
+- BitByte -> PTNO: pseudo ponto 7000-8192 da PTNO 0 com aviso; BitByte impar em 0-4095 e a metade vazia de cada
+  grupo de 16 dos blocos de 2 bits dao erro; nada e inventado.
+
+## BitByte <-> PTNO (SOSTAT, desde a 0.3.0)
+
+Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado), igual nas 5 versoes (canonica: Web 0.3.0). "PTNO" do app e
+o endereco IEC (coluna BITBYT do banco); "BitByte" do app e o ponto NM (coluna PNTNO).
+
+    1 bit:  10000-11023 -> (x - 10000) * 2          15000-16023 -> (x - 15000) * 2 + 2048
+    2 bits: d = x - inicio -> int(d / 8) * 16 + d mod 8 + base
+            20000-20255 base 4096, 25000-25255 base 4608, 33000-33255 base 5120, 36000-36255 base 5632
+    volta:  0-4095 impar -> erro; blocos de 2 bits: d = n - base, d mod 16 > 7 -> erro,
+            senao inicio + int(d / 16) * 8 + d mod 16; 6144-6999 erro; 7000-8192 -> 0 com aviso; > 8192 erro
+
+Ate a 0.2.0 os blocos de 2 bits estavam incompletos (so 25000-25063, 36000-36063 e 36088-36095). Testes em
+`src/bitbyte.rs`: todos os vetores da auditoria (ida e volta), ida e volta dos 3072 enderecos e a varredura de -5
+a 70000 contra a regra antiga (888 entradas por sentido passam de erro para numero; nenhum numero muda).
 
 Vetores conferidos nos testes (`cargo test --release --lib`):
 - 4-20 mA 0..80: BIAS -20, SCALE 80; eng 0/20/40/60/80 -> 4/8/12/16/20 mA -> 6553/13106/19660/26213/32767.

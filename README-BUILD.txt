@@ -119,6 +119,7 @@ Intermediarios: target\<os>-<arch>\ (cargo) e dist\.stage\ (montagem, apagada no
   cargo test --release --lib     testes da logica (sem GPUI na logica; nao abre janela)
   cargo run --release            abre o app ("build dev" no Sobre)
   cargo run --release -- --tab 3 abre na aba 3 (0 calculadora, 1 BitByte, 2 UTRs, 3 canais, 4 cabos)
+  cargo run --release -- --tab 1 --ptno 36086   aba BitByte ja com PTNO 36086 convertido (--bitbyte N: o inverso)
   cargo run --release -- --about abre ja com Ajuda > Sobre (usado nas capturas automaticas)
   cargo run --release -- --chart abre ja com Exibir > Grafico da escala
 
