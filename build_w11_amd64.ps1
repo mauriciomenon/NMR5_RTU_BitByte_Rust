@@ -26,6 +26,39 @@ if (-not $fxc) {
 }
 $env:GPUI_FXC_PATH = $fxc.FullName
 
+# NSIS for the installer: pinned official zip in .tools\, SHA-256 checked (same asset as the Python/C++ repos).
+$nsisVersion = "3.12"
+$nsisUrl = "https://downloads.sourceforge.net/project/nsis/NSIS%203/3.12/nsis-3.12.zip"
+$nsisSha256 = "56581f90db321581c5381193d796fffcf2d24b2f8fed2160a6c6a3baa67f2c4f"
+$nsisDir = Join-Path $PSScriptRoot ".tools\nsis-$nsisVersion"
+$makensis = Join-Path $nsisDir "makensis.exe"
+if (-not (Test-Path $makensis)) {
+    $zip = "$nsisDir.download.zip"
+    New-Item -ItemType Directory -Force (Split-Path $nsisDir) | Out-Null
+    try {
+        $ProgressPreference = "SilentlyContinue"
+        # SourceForge answers a browser-like user agent with an HTML page, not the file.
+        Invoke-WebRequest -Uri $nsisUrl -OutFile $zip -UseBasicParsing -UserAgent "curl/8.0"
+    } catch {
+        Fail 3 "nao baixou $nsisUrl ($($_.Exception.Message)); descompacte esse zip para que exista $makensis"
+    }
+    $got = (Get-FileHash -Algorithm SHA256 $zip).Hash.ToLowerInvariant()
+    if ($got -ne $nsisSha256) {
+        Remove-Item -Force $zip
+        Fail 3 "SHA-256 errado em $nsisUrl ($got, esperado $nsisSha256); download apagado"
+    }
+    $partial = "$nsisDir.partial"
+    if (Test-Path $partial) { Remove-Item -Recurse -Force $partial }
+    Expand-Archive $zip -DestinationPath $partial
+    Remove-Item -Force $zip
+    # The zip holds one top-level folder (nsis-<version>).
+    Move-Item (Get-ChildItem $partial -Directory | Select-Object -First 1).FullName $nsisDir
+    Remove-Item -Recurse -Force $partial
+    Write-Host "NSIS baixado de $nsisUrl (sha256 conferido)"
+}
+$nsisFound = "$(& $makensis /VERSION)".Trim()
+if ($nsisFound -ne "v$nsisVersion") { Fail 3 "$makensis diz $nsisFound, esperado v$nsisVersion; apague $nsisDir" }
+
 # 2. Clean tree: the exe must come from a commit.
 $dirty = git status --porcelain
 if ($dirty) {
@@ -82,7 +115,16 @@ Copy-Item $built (Join-Path $appDir "$name.exe")
 Copy-Item README.md, LICENSE $appDir
 Copy-Item $built (Join-Path $stage "$name.exe")
 Compress-Archive -Path $appDir -DestinationPath (Join-Path $stage "$name.zip")
+# Installer: Program Files, Start menu shortcut, uninstaller, app icon.
+& $makensis /V2 "/DAPP_NAME=NMR5 RTU BitByte (Rust)" "/DAPP_SLUG=nmr5-rtu-bitbyte-rust" "/DAPP_VERSION=$version" `
+    "/DAPP_EXE_SRC=$built" "/DAPP_ICON=$(Join-Path $PSScriptRoot 'assets\app.ico')" "/DAPP_DOCS=$PSScriptRoot" `
+    "/DOUT_FILE=$(Join-Path $stage "$name-installer.exe")" (Join-Path $PSScriptRoot "scripts\installer.nsi")
+if ($LASTEXITCODE -ne 0) { Fail 1 "makensis falhou" }
 Remove-Item -Recurse -Force $appDir
+$sums = Get-ChildItem $stage -File | ForEach-Object {
+    "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+}
+Set-Content -Path (Join-Path $stage "SHA256SUMS.txt") -Value $sums -Encoding ascii
 $out = Join-Path $PSScriptRoot "dist\w11\amd64"
 if (Test-Path $out) { Remove-Item -Recurse -Force $out }
 New-Item -ItemType Directory -Force (Split-Path $out) | Out-Null
