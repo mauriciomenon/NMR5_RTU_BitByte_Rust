@@ -28,7 +28,7 @@ command -v cargo >/dev/null || fail 3 "cargo nao encontrado: instale o Rust com 
 rustc_version=$(rustc --version | cut -d' ' -f2)
 # gpui 0.2.2 uses let chains: Rust 1.88 or newer.
 [ "$(printf '%s\n1.88.0\n' "$rustc_version" | sort -V | head -n1)" = 1.88.0 ] ||
-    fail 3 "rustc $rustc_version e antigo (gpui 0.2.2 pede 1.88+): rustup update stable"
+    fail 3 "rustc $rustc_version e antigo (gpui 0.2.2 pede 1.88+): instale com rustup (https://rustup.rs) ou rode rustup update stable"
 if [ "$os" = debian ]; then
     missing=""
     for p in build-essential pkg-config libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libfontconfig-dev libvulkan1; do
