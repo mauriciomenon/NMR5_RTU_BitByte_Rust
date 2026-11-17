@@ -186,6 +186,7 @@ impl GuideView {
                 div()
                     .flex()
                     .flex_col()
+                    .items_center()
                     .gap_1()
                     .children(figure.map(|(_, image)| {
                         img(image.clone())
@@ -336,6 +337,8 @@ impl Render for GuideView {
                     .overflow_y_scroll()
                     .flex()
                     .justify_center()
+                    // Content height, not the window height: otherwise nothing overflows and nothing scrolls.
+                    .items_start()
                     .px_6()
                     .py_5()
                     .child(column.pb_6()),
