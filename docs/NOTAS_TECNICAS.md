@@ -51,3 +51,13 @@ Vetores conferidos nos testes (`cargo test --release --lib`):
 
 Capturas do exe release (build 12) em `docs/capturas/`: calculadora 4-20 mA 0..100 (BIAS -25, SCALE 100),
 grafico da escala, Sobre e canais/protocolos.
+
+## Linux (conferido em 2026-11-17, Debian 13 no WSL)
+
+- GPUI no Linux: X11 (xcb, xkbcommon) ou Wayland, renderizacao Vulkan (blade). O binario so liga libxcb,
+  libxkbcommon e libxkbcommon-x11; o Vulkan (libvulkan1 + driver) e carregado ao abrir a janela.
+- `Cargo.lock` fixa libc 0.2.189 e mio 1.2.4: a libc 0.2.190+ nao tem mais `ENOATTR` no Linux e o xattr 0.2.3
+  (gpui -> gpui_http_client -> zed-async-tar) deixa de compilar. O Windows nao e afetado.
+- A janela usa `app_id` "nmr5-rtu-bitbyte-rust" (WM_CLASS no X11), igual ao arquivo .desktop do .deb.
+- Captura `docs/capturas/debian_calculadora_4-20_0-100.png`: o `.run` (build 16) no WSLg, X11, Vulkan llvmpipe,
+  capturado com `import -window <id>` da propria janela. Num Xvfb puro a mesma captura sai preta.

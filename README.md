@@ -23,6 +23,23 @@ Em `dist\w11\amd64\` (gerado por `.\build_w11_amd64.ps1`):
 Nao precisa de runtime: o exe e estatico em relacao ao Rust e usa so DLLs do proprio Windows (DirectX 11,
 DirectWrite). Placa de video ou driver sem DirectX 11 nao abre a janela.
 
+## Download e uso (Debian 13 amd64)
+
+Em `dist/debian/amd64/` (gerado por `./build_debian_amd64.sh`; do Windows, pelo WSL:
+`pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1`):
+
+| Arquivo | O que e |
+|---|---|
+| `nmr5-rtu-bitbyte-rust-0.2.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-0.2.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
+| `nmr5-rtu-bitbyte-rust-0.2.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
+| `nmr5-rtu-bitbyte-rust-0.2.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
+| `SHA256SUMS.txt` | sha256 dos tres arquivos |
+
+O GPUI desenha com Vulkan: precisa de `libvulkan1` e de um driver Vulkan (o da placa de video, ou
+`mesa-vulkan-drivers`, que tambem traz o driver por software). O `.deb` ja pede `libvulkan1` e as bibliotecas de
+X11/Wayland; para o `.run` e o `.zip`: `sudo apt install libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0`.
+Funciona em X11 e Wayland.
+
 ## Calculadora analogica
 
 Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banco RANGER_SOANLG):
@@ -65,8 +82,8 @@ Python, embutidos no exe.
 ## Build
 
 Ver `README-BUILD.txt`. Resumo: Rust (rustup, MSVC) + Windows SDK (fxc.exe), depois `.\build_w11_amd64.ps1`.
-Linux e macOS: `./build_debian_amd64.sh` e `./build_macos_arm64.sh` (escritos; ver o estado de cada um no
-README-BUILD.txt). Notas sobre o GPUI e a regra da calculadora: `docs/NOTAS_TECNICAS.md`.
+Debian: `./build_debian_amd64.sh` (testado no Debian 13 do WSL). macOS: `./build_macos_arm64.sh` esta escrito mas
+NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a regra da calculadora: `docs/NOTAS_TECNICAS.md`.
 
 ## Testes
 

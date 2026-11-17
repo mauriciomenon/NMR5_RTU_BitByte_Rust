@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 - 2026-11-17
+
+Debian amd64: o app agora e gerado e testado tambem no Linux.
+
+- Debian 13 amd64: pacote `.deb` (comando `nmr5-rtu-bitbyte-rust`, atalho no menu e icone), executavel unico
+  `.run` e `.zip`, gerados por `./build_debian_amd64.sh` ou, do Windows, por `build_debian_amd64_wsl.ps1` (WSL).
+- Build Linux corrigido: o `Cargo.lock` fixa libc 0.2.189 e mio 1.2.4 (a libc 0.2.190+ nao compila com o gpui 0.2.2
+  no Linux).
+- Caminhos neutros tambem no binario Linux (sem pasta do usuario).
+- Calculadora, BitByte e tabelas: sem mudanca de regra em relacao a 0.1.0.
+- Windows 11 amd64: mesmos tres produtos (exe unico, zip, instalador), agora 0.2.0.
+
 ## 0.1.0 - 2026-11-17
 
 Primeira versao: ferramenta do SCADA NMR5 em Rust com GPUI, com as mesmas regras das versoes Java 7.5.0,
