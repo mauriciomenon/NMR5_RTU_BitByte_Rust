@@ -580,6 +580,8 @@ fn main() {
                 title: Some(nmr5_rtu_bitbyte_rust::window_title().into()),
                 ..Default::default()
             }),
+            // Linux: matches the .desktop file of the .deb (menu icon and window grouping).
+            app_id: Some("nmr5-rtu-bitbyte-rust".into()),
             ..Default::default()
         };
         let main = cx
