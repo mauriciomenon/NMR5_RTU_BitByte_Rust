@@ -1,0 +1,9 @@
+[package]
+name = "nmr5-rtu-bitbyte-rust"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+# Latest gpui on crates.io (2025-10-22); the About text names it too.
+gpui = "=0.2.2"
+unicode-segmentation = "1"
