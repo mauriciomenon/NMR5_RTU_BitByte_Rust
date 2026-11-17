@@ -1,0 +1,227 @@
+//! Scale chart, like "Grafico 1" of the spreadsheet: SCADA engineering value against INT16 (and mA), with the
+//! 5 table points and the current value. It follows the calculator live.
+
+use gpui::{
+    App, Bounds, Context, Entity, FontWeight, PathBuilder, Pixels, Window, WindowBounds, WindowHandle, WindowOptions,
+    canvas, div, fill, point, prelude::*, px, rgb, size,
+};
+use nmr5_rtu_bitbyte_rust::analog::{self, Field, Polarity};
+
+use crate::{ACCENT, BORDER, ERROR, MUTED, MainView, TEXT};
+
+const W: f32 = 760.;
+const H: f32 = 400.;
+const LEFT: f32 = 90.;
+const RIGHT: f32 = 30.;
+const TOP: f32 = 20.;
+const BOTTOM: f32 = 60.;
+
+#[derive(Clone, Copy)]
+struct Plot {
+    xmin: f64,
+    xmax: f64,
+    ymin: f64,
+    ymax: f64,
+}
+
+impl Plot {
+    fn x(&self, raw: f64) -> f32 {
+        LEFT + ((raw - self.xmin) / (self.xmax - self.xmin)) as f32 * (W - LEFT - RIGHT)
+    }
+    fn y(&self, eng: f64) -> f32 {
+        TOP + ((self.ymax - eng) / (self.ymax - self.ymin)) as f32 * (H - TOP - BOTTOM)
+    }
+}
+
+pub struct ChartView {
+    main: Entity<MainView>,
+}
+
+/// Opens the chart window, or brings the open one to the front.
+pub fn open(
+    main: Entity<MainView>,
+    existing: Option<WindowHandle<ChartView>>,
+    cx: &mut App,
+) -> WindowHandle<ChartView> {
+    if let Some(handle) = existing
+        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
+    {
+        return handle;
+    }
+    let bounds = Bounds::centered(None, size(px(W + 40.), px(H + 170.)), cx);
+    let options = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        titlebar: Some(gpui::TitlebarOptions {
+            title: Some("Grafico da escala - NMR5 RTU BitByte".into()),
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    cx.open_window(options, |_, cx| {
+        cx.new(|cx| {
+            cx.observe(&main, |_, _, cx| cx.notify()).detach();
+            ChartView { main }
+        })
+    })
+    .expect("open the chart window")
+}
+
+fn label(x: f32, y: f32, w: f32, text: String) -> gpui::Div {
+    div()
+        .absolute()
+        .left(px(x))
+        .top(px(y))
+        .w(px(w))
+        .text_center()
+        .child(text)
+}
+
+impl Render for ChartView {
+    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let calc = self.main.read(cx).calc.clone();
+        let root = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .p_5()
+            .bg(rgb(0xffffff))
+            .text_color(rgb(TEXT))
+            .font_family("Segoe UI")
+            .text_size(px(13.));
+        let (Ok((min, max, bias, scale)), Some(rows)) = (calc.range(), calc.table()) else {
+            return root.child("Escala invalida: confira o minimo e o maximo na calculadora.");
+        };
+        let (xmin, xmax) = match calc.polarity {
+            Polarity::Unipolar => (0.0, analog::RAW_MAX as f64),
+            Polarity::Bipolar => (analog::RAW_MIN as f64, analog::RAW_MAX as f64),
+        };
+        let line = [xmin, xmax].map(|x| (x, analog::eng_from_int16(bias, scale, x as i64)));
+        let points: Vec<(f64, f64, f64)> = rows
+            .iter()
+            .filter_map(|r| Some((r.int16? as f64, r.scada_eng?, r.ma)))
+            .collect();
+        let current = analog::parse_int16(calc.text(Field::Int16))
+            .ok()
+            .map(|raw| (raw as f64, analog::eng_from_int16(bias, scale, raw)));
+        let ys = line
+            .iter()
+            .map(|p| p.1)
+            .chain(points.iter().map(|p| p.1))
+            .chain(current.map(|c| c.1));
+        let (lo, hi) = ys.fold((f64::MAX, f64::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
+        let pad = (hi - lo).abs().max(1e-9) * 0.06;
+        let plot = Plot {
+            xmin,
+            xmax,
+            ymin: lo - pad,
+            ymax: hi + pad,
+        };
+
+        let painted_points = points.clone();
+        let chart = canvas(
+            |_, _, _| {},
+            move |bounds: Bounds<Pixels>, _, window, _| {
+                let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
+                let stroke =
+                    |width: f32, dashed: bool, from: (f32, f32), to: (f32, f32), color: u32, w: &mut Window| {
+                        let mut b = PathBuilder::stroke(px(width));
+                        if dashed {
+                            b = b.dash_array(&[px(4.), px(3.)]);
+                        }
+                        b.move_to(at(from.0, from.1));
+                        b.line_to(at(to.0, to.1));
+                        if let Ok(path) = b.build() {
+                            w.paint_path(path, rgb(color));
+                        }
+                    };
+                let (x0, x1, y0, y1) = (LEFT, W - RIGHT, TOP, H - BOTTOM);
+                for &(x, y, _) in &painted_points {
+                    stroke(1., false, (plot.x(x), y0), (plot.x(x), y1), 0xe3e8ef, window);
+                    stroke(1., false, (x0, plot.y(y)), (x1, plot.y(y)), 0xe3e8ef, window);
+                }
+                if plot.ymin < 0.0 && plot.ymax > 0.0 {
+                    stroke(1., true, (x0, plot.y(0.0)), (x1, plot.y(0.0)), MUTED, window);
+                }
+                if plot.xmin < 0.0 {
+                    stroke(1., true, (plot.x(0.0), y0), (plot.x(0.0), y1), MUTED, window);
+                }
+                stroke(1.5, false, (x0, y1), (x1, y1), TEXT, window);
+                stroke(1.5, false, (x0, y0), (x0, y1), TEXT, window);
+                let [(ax, ay), (bx, by)] = line;
+                stroke(
+                    2.5,
+                    false,
+                    (plot.x(ax), plot.y(ay)),
+                    (plot.x(bx), plot.y(by)),
+                    ACCENT,
+                    window,
+                );
+                let square = |x: f32, y: f32, half: f32, color: u32, w: &mut Window| {
+                    w.paint_quad(fill(
+                        Bounds::new(at(x - half, y - half), size(px(2. * half), px(2. * half))),
+                        rgb(color),
+                    ));
+                };
+                for &(x, y, _) in &painted_points {
+                    square(plot.x(x), plot.y(y), 4.5, 0x1e3a8a, window);
+                }
+                if let Some((x, y)) = current {
+                    square(plot.x(x), plot.y(y), 6., ERROR, window);
+                }
+            },
+        )
+        .size_full();
+
+        let mut area = div().relative().w(px(W)).h(px(H)).flex_none().child(chart);
+        // Labels: start of the line (INT16 0 = BIAS when unipolar) and the 5 points with their table eng values.
+        let start = (xmin, line[0].1, analog::ma_from_int16(xmin as i64), line[0].1);
+        let labeled = std::iter::once(start).chain(
+            rows.iter()
+                .filter_map(|r| Some((r.int16? as f64, r.scada_eng?, r.ma, r.eng))),
+        );
+        for (x, y, ma, eng) in labeled {
+            area = area
+                .child(label(plot.x(x) - 50., H - BOTTOM + 6., 100., format!("{}", x as i64)).text_color(rgb(TEXT)))
+                .child(
+                    label(
+                        plot.x(x) - 50.,
+                        H - BOTTOM + 24.,
+                        100.,
+                        format!("{} mA", analog::fmt_num(ma)),
+                    )
+                    .text_color(rgb(MUTED)),
+                )
+                .child(label(0., plot.y(y) - 9., LEFT - 8., analog::fmt_num(eng)).text_right());
+        }
+        let summary = format!(
+            "{} {}   min {}   max {}   BIAS {}   SCALE {}",
+            calc.transducer.label(),
+            calc.polarity.label(),
+            analog::fmt_num(min),
+            analog::fmt_num(max),
+            analog::fmt_num(bias),
+            analog::fmt_num(scale)
+        );
+        let now = current.map_or("Valor atual: INT16 invalido na calculadora".to_string(), |(x, y)| {
+            format!(
+                "Valor atual (vermelho): INT16 {} -> eng {}",
+                x as i64,
+                analog::fmt_num(y)
+            )
+        });
+        root.child(div().font_weight(FontWeight::BOLD).text_size(px(15.)).child(summary))
+            .child(
+                div()
+                    .text_color(rgb(MUTED))
+                    .child("Valor de engenharia (SCADA) x INT16 (corrente do transdutor)"),
+            )
+            .child(area)
+            .child(div().border_t_1().border_color(rgb(BORDER)).pt_2().child(now))
+            .child(
+                div().text_color(rgb(MUTED)).child(
+                    "Linha azul: eng = BIAS + (SCALE - BIAS) * INT16 / 32767. Quadrados: os 5 pontos da tabela.",
+                ),
+            )
+    }
+}

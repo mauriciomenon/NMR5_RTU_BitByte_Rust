@@ -4,8 +4,10 @@ Ferramenta do SCADA NMR5 em Rust com GPUI (a biblioteca de interface do editor Z
 Java, C++ e Python: calculadora analogica, conversao BitByte <-> PTNO e as tabelas de UTRs, canais/protocolos e
 cabos.
 
-Versao 0.1.0. Titulo da janela: "NMR5 RTU BitByte 0.1.0 - Rust + GPUI". Ajuda > Sobre mostra versao, numero e
-data do build, versoes de Rust e GPUI.
+Versao 0.1.0. Titulo da janela: "NMR5 RTU BitByte 0.1.0 - Rust". Ajuda > Sobre mostra versao, numero e
+data do build, versoes de Rust e GPUI e os links (clicaveis) dos repositorios GitHub e GitLab planejados
+(github.com/mauriciomenon/NMR5_RTU_BitByte_Rust e gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust; ainda nao
+criados).
 
 ## Download e uso (Windows 11 amd64)
 
@@ -37,6 +39,12 @@ Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banc
   eng pode diferir em 1 contagem.
 - Aceita virgula ou ponto decimal; HEX16 com ou sem 0x.
 
+## Grafico da escala
+
+Exibir > Grafico da escala (ou o botao Grafico ao lado da tabela) abre uma janela como o grafico da planilha:
+valor de engenharia do SCADA x INT16 (com a corrente em mA), a reta da regra, os 5 pontos da tabela e, em
+vermelho, o valor atual da calculadora. Acompanha a calculadora ao vivo.
+
 ## BitByte <-> PTNO
 
 Um campo e dois botoes: BitByte (PTNO -> BitByte) e PTNO (BitByte -> PTNO). Avisos iguais aos das outras
@@ -51,6 +59,8 @@ Python, embutidos no exe.
 ## Build
 
 Ver `README-BUILD.txt`. Resumo: Rust (rustup, MSVC) + Windows SDK (fxc.exe), depois `.\build_w11_amd64.ps1`.
+Linux e macOS: `./build_debian_amd64.sh` e `./build_macos_arm64.sh` (escritos; ver o estado de cada um no
+README-BUILD.txt). Notas sobre o GPUI e a regra da calculadora: `docs/NOTAS_TECNICAS.md`.
 
 ## Testes
 

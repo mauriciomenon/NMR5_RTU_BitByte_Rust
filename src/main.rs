@@ -1,11 +1,13 @@
 // No console window behind the GUI in release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod about;
+mod chart;
 mod input;
 
 use gpui::{
-    App, Application, Bounds, Context, Entity, FontWeight, PromptLevel, SharedString, Stateful, TitlebarOptions,
-    Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb, size,
+    App, Application, Bounds, Context, Entity, FontWeight, SharedString, Stateful, TitlebarOptions, Window,
+    WindowBounds, WindowHandle, WindowOptions, div, prelude::*, px, rgb, size,
 };
 use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
@@ -19,16 +21,18 @@ const ACCENT: u32 = 0x2563eb;
 const ERROR: u32 = 0xb91c1c;
 const BACKGROUND: u32 = 0xf2f3f7;
 
-fn show_about(window: &mut Window, cx: &mut App) {
-    // GPUI runs the native dialog in a detached task; the answer is not needed.
-    let _ = window.prompt(
-        PromptLevel::Info,
-        "Sobre",
-        Some(&nmr5_rtu_bitbyte_rust::about_text()),
-        &["OK"],
-        cx,
-    );
+#[derive(Clone, Copy)]
+enum MenuAction {
+    Chart,
+    About,
 }
+
+// GPUI on Windows draws no native menu bar (set_menus only stores the menus), so the app draws its own.
+const MENUS: [(&str, &[(&str, MenuAction)]); 2] = [
+    ("Exibir", &[("Grafico da escala", MenuAction::Chart)]),
+    ("Ajuda", &[("Sobre", MenuAction::About)]),
+];
+const MENU_WIDTH: f32 = 72.;
 
 fn field_label(f: Field) -> &'static str {
     match f {
@@ -72,7 +76,9 @@ struct MainView {
     cables: data::Rows,
     /// Indexes of the Laranja/Violeta cable rows shown open (9 conductors).
     open_groups: HashSet<usize>,
-    help_menu_open: bool,
+    open_menu: Option<usize>,
+    chart_window: Option<WindowHandle<chart::ChartView>>,
+    about_window: Option<WindowHandle<about::AboutView>>,
 }
 
 impl MainView {
@@ -110,8 +116,24 @@ impl MainView {
             channels: data::channel_rows(),
             cables: data::cable_rows(),
             open_groups: HashSet::new(),
-            help_menu_open: false,
+            open_menu: None,
+            chart_window: None,
+            about_window: None,
         }
+    }
+
+    fn open_chart(&mut self, cx: &mut Context<Self>) {
+        let main = cx.entity();
+        let existing = self.chart_window;
+        // The chart reads MainView when it renders, so it opens after this update of MainView ends.
+        cx.defer(move |cx| {
+            let handle = chart::open(main.clone(), existing, cx);
+            main.update(cx, |this, _| this.chart_window = Some(handle));
+        });
+    }
+
+    fn open_about(&mut self, cx: &mut Context<Self>) {
+        self.about_window = Some(about::open(self.about_window, cx));
     }
 
     fn render_cables(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -284,7 +306,12 @@ impl MainView {
             .child(div().flex().gap_3().children([Field::Eng, Field::Ma, Field::Int16, Field::Hex16].map(|f| self.labeled(f))))
             .child(div().text_color(rgb(status_color)).child(status))
             .child(section("Tabela de 5 pontos"))
-            .child(render_table(c))
+            .child(
+                div().flex().gap_4().items_start().child(render_table(c)).child(
+                    segment("open-chart".into(), "Grafico", false)
+                        .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
+                ),
+            )
             .child(
                 div()
                     .text_color(rgb(MUTED))
@@ -373,44 +400,50 @@ impl Render for MainView {
             .bg(rgb(0xffffff))
             .border_b_1()
             .border_color(rgb(BORDER))
-            .child(
+            .children(MENUS.iter().enumerate().map(|(i, (title, _))| {
                 div()
-                    .id("menu-help")
+                    .id(*title)
+                    .w(px(MENU_WIDTH))
                     .px_3()
                     .py_1()
                     .cursor_pointer()
-                    .when(self.help_menu_open, |d| d.bg(rgb(0xdbe4f0)))
+                    .when(self.open_menu == Some(i), |d| d.bg(rgb(0xdbe4f0)))
                     .hover(|s| s.bg(rgb(0xe8edf3)))
-                    .child("Ajuda")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.help_menu_open = !this.help_menu_open;
+                    .child(*title)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.open_menu = if this.open_menu == Some(i) { None } else { Some(i) };
                         cx.notify();
-                    })),
-            );
-        let help_menu = div()
-            .absolute()
-            .top(px(29.))
-            .left(px(8.))
-            .w(px(160.))
-            .py_1()
-            .bg(rgb(0xffffff))
-            .border_1()
-            .border_color(rgb(BORDER))
-            .shadow_md()
-            .child(
-                div()
-                    .id("menu-about")
-                    .px_3()
-                    .py_1()
-                    .cursor_pointer()
-                    .hover(|s| s.bg(rgb(0xe8edf3)))
-                    .child("Sobre")
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        this.help_menu_open = false;
-                        cx.notify();
-                        show_about(window, cx);
-                    })),
-            );
+                    }))
+            }));
+        let dropdown = self.open_menu.map(|i| {
+            div()
+                .absolute()
+                .top(px(29.))
+                .left(px(8. + i as f32 * MENU_WIDTH))
+                .w(px(190.))
+                .py_1()
+                .bg(rgb(0xffffff))
+                .border_1()
+                .border_color(rgb(BORDER))
+                .shadow_md()
+                .children(MENUS[i].1.iter().map(|&(label, action)| {
+                    div()
+                        .id(label)
+                        .px_3()
+                        .py_1()
+                        .cursor_pointer()
+                        .hover(|s| s.bg(rgb(0xe8edf3)))
+                        .child(label)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_menu = None;
+                            cx.notify();
+                            match action {
+                                MenuAction::Chart => this.open_chart(cx),
+                                MenuAction::About => this.open_about(cx),
+                            }
+                        }))
+                }))
+        });
         let content = div()
             .flex()
             .flex_col()
@@ -465,7 +498,7 @@ impl Render for MainView {
             .child(menu_bar)
             .child(content)
             // Last child, so it paints over the content.
-            .when(self.help_menu_open, |d| d.child(help_menu))
+            .children(dropdown)
     }
 }
 
@@ -549,17 +582,23 @@ fn main() {
             }),
             ..Default::default()
         };
-        // "--about" opens Ajuda > Sobre at start (capture scripts read it without clicking).
-        let about = std::env::args().any(|a| a == "--about");
-        cx.open_window(options, |window, cx| {
-            if about {
-                show_about(window, cx);
+        let main = cx
+            .open_window(options, |_, cx| cx.new(MainView::new))
+            .expect("open the main window");
+        // "--chart" / "--about" open Exibir > Grafico / Ajuda > Sobre at start (capture scripts, no clicking).
+        let args: Vec<String> = std::env::args().collect();
+        main.update(cx, |view, _, cx| {
+            if args.iter().any(|a| a == "--chart") {
+                view.open_chart(cx);
             }
-            cx.new(MainView::new)
+            if args.iter().any(|a| a == "--about") {
+                view.open_about(cx);
+            }
         })
-        .expect("open the main window");
+        .expect("main window is open");
+        // Closing the main window ends the app, even with the chart or Sobre still open.
         cx.on_window_closed(|cx| {
-            if cx.windows().is_empty() {
+            if cx.windows().iter().all(|w| w.downcast::<MainView>().is_none()) {
                 cx.quit();
             }
         })
