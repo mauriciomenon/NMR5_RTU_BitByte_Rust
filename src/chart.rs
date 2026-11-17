@@ -90,7 +90,7 @@ impl Render for ChartView {
             .font_family("Segoe UI")
             .text_size(px(13.));
         let (Ok((min, max, bias, scale)), Some(rows)) = (calc.range(), calc.table()) else {
-            return root.child("Escala invalida: confira o minimo e o maximo na calculadora.");
+            return root.child("Escala invalida.");
         };
         let (xmin, xmax) = match calc.polarity {
             Polarity::Unipolar => (0.0, analog::RAW_MAX as f64),
@@ -221,10 +221,5 @@ impl Render for ChartView {
             )
             .child(area)
             .child(div().border_t_1().border_color(rgb(BORDER)).pt_2().child(now))
-            .child(
-                div().text_color(rgb(MUTED)).child(
-                    "Linha azul: eng = BIAS + (SCALE - BIAS) * INT16 / 32767. Quadrados: os 5 pontos da tabela.",
-                ),
-            )
     }
 }

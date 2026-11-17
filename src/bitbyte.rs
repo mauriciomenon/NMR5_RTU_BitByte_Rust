@@ -27,7 +27,6 @@ pub const CLEAR: &str = "Limpar";
 pub const RESULT: &str = "Resultado";
 pub const NO_NUMBER: &str = "--";
 pub const RANGE_TITLE: &str = "Faixas aceitas pelo conversor";
-pub const TIMESTAMP_NOTE: &str = "Com/sem timestamp: nome do bloco no SDRM (o SOETYP do ponto esta no banco).";
 pub const RANGE_HEADERS: [&str; 4] = ["Tipo", "BITBYT (endereco IEC)", "PNTNO (ponto NM)", "Regra"];
 pub const RANGES: [[&str; 4]; 8] = [
     [
@@ -558,7 +557,6 @@ mod tests {
             CLEAR,
             RESULT,
             RANGE_TITLE,
-            TIMESTAMP_NOTE,
             crate::APP_FUNCTION,
         ];
         texts.extend(RANGE_HEADERS);
@@ -571,10 +569,28 @@ mod tests {
         let buttons = [TO_PNTNO, TO_BITBYT, CLEAR];
         assert_eq!(buttons.iter().collect::<std::collections::HashSet<_>>().len(), 3);
         // String literals of the screen code: none with the old names (the tab and buttons come from here).
-        for source in [include_str!("main.rs"), include_str!("about.rs")] {
+        // No lecturing hints or copyright line on screen either (REGRA_VISUAL.md).
+        let hints = [
+            "recalcula",
+            "verifique",
+            "confira",
+            "lembre",
+            "Com/sem",
+            "clique",
+            "Copyright",
+            "eng = ",
+        ];
+        for source in [
+            include_str!("main.rs"),
+            include_str!("about.rs"),
+            include_str!("chart.rs"),
+            include_str!("data.rs"),
+            include_str!("bitbyte.rs").split("#[cfg(test)]").next().unwrap(),
+        ] {
             for literal in source.split('"').skip(1).step_by(2) {
                 let literal = literal.replace("NMR5 RTU BitByte", "");
                 assert!(!literal.contains("PTNO") && !literal.contains("BitByte"), "{literal}");
+                assert!(hints.iter().all(|h| !literal.contains(h)), "{literal}");
             }
         }
     }

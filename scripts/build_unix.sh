@@ -98,10 +98,7 @@ if [ "$os" = debian ]; then
     install -D -m 644 "assets/linux/$slug.png" "$pkg/usr/share/pixmaps/$slug.png"
     install -D -m 644 README.md "$pkg/usr/share/doc/$slug/README.md"
     install -D -m 644 LICENSE "$pkg/usr/share/doc/$slug/LICENSE"
-    printf '%s\n' "Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/" \
-        "Upstream-Name: $slug" "Source: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust" "" \
-        "Files: *" "Copyright: 2026 Mauricio Menon" "License: GPL-2.0-or-later" \
-        " Full text: /usr/share/doc/$slug/LICENSE (GPL v2; or any later version)." \
+    echo "Licenca: GPL-2.0-or-later. Texto completo em /usr/share/common-licenses/GPL-2." \
         >"$pkg/usr/share/doc/$slug/copyright"
     mkdir -p "$stage/shlibs/debian" "$pkg/DEBIAN"
     printf 'Source: %s\n\nPackage: %s\nArchitecture: any\n' "$slug" "$slug" >"$stage/shlibs/debian/control"

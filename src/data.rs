@@ -25,12 +25,10 @@ pub const CHANNEL_HEADERS: [&str; 10] = [
     "IP",
     "Porta",
 ];
-pub const CHANNEL_NOTE: &str = "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP). Tipo do canal como na \
-     base: PCI = canal serial, TCP = canal de rede. Baud so em canal serial; IP e porta so em canal TCP.";
+pub const CHANNEL_NOTE: &str = "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP).";
 
 pub const CABLE_HEADERS: [&str; 6] = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor an."];
 pub const CABLE_TITLE: &str = "Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)";
-pub const CABLE_HELP: &str = "Grupos Laranja e Violeta: clique na linha abre e fecha os 9 condutores.";
 /// Ring colors whose rows stand for a group of 9 conductors (4 pairs + Ciano).
 pub const CABLE_GROUP_RINGS: [&str; 2] = ["Laranja", "Violeta"];
 

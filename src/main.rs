@@ -156,11 +156,17 @@ impl MainView {
         let widths = column_widths(&data::CABLE_HEADERS, shown.iter().map(|(_, r)| r));
         let rows = shown.into_iter().enumerate().map(|(n, (group, cells))| match group {
             Some(i) => {
-                let mark = if self.open_groups.contains(&i) { "- " } else { "+ " };
+                let open = self.open_groups.contains(&i);
+                let mark = if open { "- " } else { "+ " };
                 let mut cells = cells;
                 cells[0] = format!("{mark}{}", cells[0]);
                 table_row(&cells, &widths, false)
                     .id(("cable", n))
+                    .tooltip(tip(if open {
+                        "Fechar o grupo"
+                    } else {
+                        "Abrir os 9 condutores do grupo"
+                    }))
                     .font_weight(FontWeight::BOLD)
                     .bg(rgb(0xeef2f8))
                     .cursor_pointer()
@@ -181,7 +187,6 @@ impl MainView {
             .gap_2()
             .child(section(data::CABLE_TITLE))
             .child(scroll_table("cables", &data::CABLE_HEADERS, &widths, rows))
-            .child(div().text_color(rgb(MUTED)).child(data::CABLE_HELP))
     }
 
     /// Button 1 (and Enter): typed number is a BITBYT, shows its PNTNO. Button 2: the inverse.
@@ -290,7 +295,6 @@ impl MainView {
                     .child(table_row(&header, &widths, true))
                     .children(rows.iter().map(|row| table_row(row, &widths, false))),
             )
-            .child(muted(bitbyte::TIMESTAMP_NOTE))
     }
 
     /// Show the computed texts; the field being typed already holds its own text.
@@ -361,13 +365,30 @@ impl MainView {
                     .flex()
                     .gap_6()
                     .items_center()
-                    .child(div().flex().gap_2().items_center().child("Transdutor").children(transducers))
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .items_center()
+                            .child("Transdutor")
+                            .children(transducers),
+                    )
                     .child(div().flex().gap_2().items_center().child("Faixa").children(polarities)),
             )
             .child(section("Escala (UTR -> SCADA)"))
-            .child(div().flex().gap_3().children([Field::Min, Field::Max, Field::Bias, Field::Scale].map(|f| self.labeled(f))))
-            .child(section("Valor (qualquer campo recalcula os outros)"))
-            .child(div().flex().gap_3().children([Field::Eng, Field::Ma, Field::Int16, Field::Hex16].map(|f| self.labeled(f))))
+            .child(
+                div()
+                    .flex()
+                    .gap_3()
+                    .children([Field::Min, Field::Max, Field::Bias, Field::Scale].map(|f| self.labeled(f))),
+            )
+            .child(section("Valor"))
+            .child(
+                div()
+                    .flex()
+                    .gap_3()
+                    .children([Field::Eng, Field::Ma, Field::Int16, Field::Hex16].map(|f| self.labeled(f))),
+            )
             .child(div().text_color(rgb(status_color)).child(status))
             .child(section("Tabela de 5 pontos"))
             .child(
@@ -376,14 +397,6 @@ impl MainView {
                         .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
                 ),
             )
-            .child(
-                div()
-                    .text_color(rgb(MUTED))
-                    .child("SCADA NMR5: eng = BIAS + (SCALE - BIAS) * INT16 / 32767; SCALE = valor no INT16 32767."),
-            )
-            .child(div().text_color(rgb(MUTED)).child(
-                "4-20 mA: BIAS = (5*min - max)/4.  0-20 mA: BIAS = min.  Bipolar (0-20, -20..+20 mA): BIAS = centro.  SCALE = max.",
-            ))
     }
 }
 

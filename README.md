@@ -99,7 +99,8 @@ BITBYT preenchido: so o banco responde.
 ## Tabelas
 
 Localizacao das UTRs (66 linhas), Canais e protocolos (base de 2026-07-14) e Cabos (documento 6006-DC-7199-E R1;
-clique numa linha Laranja/Violeta abre os 9 condutores). Os dados sao os mesmos arquivos `data/*.csv` da versao
+clique numa linha Laranja/Violeta abre os 9 condutores). Canais: tipo como na base (PCI = canal serial, TCP = canal
+de rede); Baud so em canal serial, IP e porta so em canal TCP. Os dados sao os mesmos arquivos `data/*.csv` da versao
 Python, embutidos no exe.
 
 ## Build
@@ -118,7 +119,7 @@ com os nomes antigos e a licenca).
 
 ## Licenca
 
-Licenca: GPL v2 ou posterior (`LICENSE`, SPDX `GPL-2.0-or-later`). Copyright (C) 2026 Mauricio Menon.
+Licenca: GPL v2 ou posterior (`LICENSE`, SPDX `GPL-2.0-or-later`).
 
 Componentes de terceiros mantem as licencas deles: o GPUI e `src/input.rs` (derivado do exemplo `input.rs` do
 GPUI, Zed Industries) sao Apache-2.0, compativel com a GPL v2 ou posterior.
