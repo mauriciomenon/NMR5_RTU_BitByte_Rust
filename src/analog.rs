@@ -330,7 +330,8 @@ impl Calc {
         if t == Transducer::Ma4To20 {
             self.polarity = Polarity::Unipolar;
         }
-        self.edit(Field::Min, &self.text(Field::Min).to_string());
+        let min = self.text(Field::Min).to_owned(); // copy: edit() borrows self mutably
+        self.edit(Field::Min, &min);
     }
 
     /// Bipolar is -20..+20 mA: choosing it forces the 0-20 mA transducer.
@@ -339,7 +340,8 @@ impl Calc {
         if p == Polarity::Bipolar {
             self.transducer = Transducer::Ma0To20;
         }
-        self.edit(Field::Min, &self.text(Field::Min).to_string());
+        let min = self.text(Field::Min).to_owned(); // copy: edit() borrows self mutably
+        self.edit(Field::Min, &min);
     }
 
     /// The user typed `text` in `field`: keep it and recompute what depends on it.
