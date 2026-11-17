@@ -636,11 +636,12 @@ fn table_row(cells: &[String], widths: &[f32], header: bool) -> gpui::Div {
         .border_color(rgb(BORDER))
         .when(header, |d| d.font_weight(FontWeight::BOLD).bg(rgb(0xe8edf3)))
         .children(cells.iter().zip(widths).enumerate().map(|(i, (text, w))| {
-            // Content width, never narrower (no wrapped value); the extra width of the window is shared out.
+            // Starts at the (generous) content width and shares the extra width of the window; in a narrow window
+            // the columns give back that slack instead of pushing the last one out. Values never wrap.
             let cell = div()
                 .flex_basis(px(*w))
                 .flex_grow()
-                .flex_shrink_0()
+                .min_w_0()
                 .px_2()
                 .py_1()
                 .whitespace_nowrap();
