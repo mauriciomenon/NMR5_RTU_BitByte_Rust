@@ -610,7 +610,8 @@ impl Render for MainView {
 
 /// Column widths that fit the longest text (no cut field, e.g. IP).
 fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String>>) -> Vec<f32> {
-    let mut chars: Vec<usize> = headers.iter().map(|h| h.len()).collect();
+    // Headers are bold: about 10% wider than the same count of regular characters.
+    let mut chars: Vec<usize> = headers.iter().map(|h| h.chars().count() * 11 / 10 + 1).collect();
     for row in rows {
         for (c, cell) in chars.iter_mut().zip(row) {
             *c = (*c).max(cell.chars().count());
