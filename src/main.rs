@@ -9,6 +9,7 @@ use gpui::{
 };
 use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
+use nmr5_rtu_bitbyte_rust::bitbyte;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -35,13 +36,29 @@ fn field_label(f: Field) -> &'static str {
     }
 }
 
+#[derive(Clone, Copy, PartialEq)]
+enum Tab {
+    Analog,
+    BitByte,
+}
+
+const TABS: [(Tab, &str); 2] = [
+    (Tab::Analog, "Calculadora analogica"),
+    (Tab::BitByte, "BitByte <-> PTNO"),
+];
+
 struct MainView {
+    tab: Tab,
     calc: Calc,
     fields: Vec<(Field, Entity<TextInput>)>,
+    point_input: Entity<TextInput>,
+    /// (result, title, message) of the last BitByte/PTNO conversion.
+    point_result: (String, &'static str, &'static str),
 }
 
 impl MainView {
     fn new(cx: &mut Context<Self>) -> Self {
+        let point_input = cx.new(|cx| TextInput::new("", cx));
         let calc = Calc::default();
         let fields = FIELDS
             .iter()
@@ -56,7 +73,63 @@ impl MainView {
                 (f, entity)
             })
             .collect();
-        MainView { calc, fields }
+        MainView {
+            tab: Tab::Analog,
+            calc,
+            fields,
+            point_input,
+            point_result: ("Resultado".into(), "", ""),
+        }
+    }
+
+    fn convert_point(&mut self, to_bitbyte: bool, cx: &mut Context<Self>) {
+        let text = self.point_input.read(cx).content.to_string();
+        let (value, message, title) = if to_bitbyte {
+            bitbyte::bitbyte_from_ptno_result(&text)
+        } else {
+            bitbyte::ptno_from_bitbyte_result(&text)
+        };
+        let shown = if value < 0 {
+            "Resultado".to_string()
+        } else {
+            value.to_string()
+        };
+        self.point_result = (shown, title, message);
+        cx.notify();
+    }
+
+    fn render_bitbyte(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let (value, title, message) = &self.point_result;
+        let button = |id: &'static str, label: &'static str, to_bitbyte: bool| {
+            segment(id.into(), label, false)
+                .w(px(110.))
+                .flex()
+                .justify_center()
+                .on_click(cx.listener(move |this, _, _, cx| this.convert_point(to_bitbyte, cx)))
+        };
+        div()
+            .flex()
+            .flex_col()
+            .gap_3()
+            .w(px(520.))
+            .child(section("Conversao de Pontos SCADA"))
+            .child(div().text_color(rgb(MUTED)).child("Digite PTNO ou BitByte"))
+            .child(self.point_input.clone())
+            .child(
+                div()
+                    .flex()
+                    .gap_3()
+                    .child(button("to-ptno", "PTNO", false))
+                    .child(button("to-bitbyte", "BitByte", true)),
+            )
+            .child(div().text_size(px(22.)).font_weight(FontWeight::BOLD).child(value.clone()))
+            .when(!message.is_empty(), |d| {
+                let color = if *title == "Erro" { ERROR } else { MUTED };
+                d.child(div().text_color(rgb(color)).child(format!("{title}: {message}")))
+            })
+            .child(div().text_color(rgb(MUTED)).child(
+                "Botao BitByte: PTNO -> BitByte. Botao PTNO: BitByte -> PTNO. Mesmas regras das versoes Java, C++ e Python.",
+            ))
     }
 
     /// Show the computed texts; the field being typed already holds its own text.
@@ -228,7 +301,33 @@ impl Render for MainView {
             .text_color(rgb(TEXT))
             .font_family("Segoe UI")
             .text_size(px(14.))
-            .child(self.render_analog(cx))
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .children(TABS.map(|(tab, label)| {
+                        let active = self.tab == tab;
+                        div()
+                            .id(label)
+                            .px_3()
+                            .py_1()
+                            .cursor_pointer()
+                            .border_b_2()
+                            .border_color(rgb(if active { ACCENT } else { 0xf2f3f7 }))
+                            .when(active, |d| d.font_weight(FontWeight::BOLD))
+                            .child(label)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.tab = tab;
+                                cx.notify();
+                            }))
+                    })),
+            )
+            .map(|d| match self.tab {
+                Tab::Analog => d.child(self.render_analog(cx).into_any_element()),
+                Tab::BitByte => d.child(self.render_bitbyte(cx).into_any_element()),
+            })
     }
 }
 
