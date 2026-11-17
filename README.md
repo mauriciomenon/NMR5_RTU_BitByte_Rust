@@ -5,9 +5,9 @@ Java, C++ e Python: calculadora analogica, conversao BitByte <-> PTNO e as tabel
 cabos.
 
 Versao 0.1.0. Titulo da janela: "NMR5 RTU BitByte 0.1.0 - Rust". Ajuda > Sobre mostra versao, numero e
-data do build, versoes de Rust e GPUI e os links (clicaveis) dos repositorios GitHub e GitLab planejados
-(github.com/mauriciomenon/NMR5_RTU_BitByte_Rust e gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust; ainda nao
-criados).
+data do build, versoes de Rust e GPUI e os links (clicaveis) dos repositorios GitHub e GitLab
+(github.com/mauriciomenon/NMR5_RTU_BitByte_Rust e gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust).
+Historico de versoes: CHANGELOG.md.
 
 ## Download e uso (Windows 11 amd64)
 
