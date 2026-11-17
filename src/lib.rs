@@ -17,7 +17,7 @@ pub fn window_title() -> String {
     format!("NMR5 RTU BitByte {APP_VERSION} - Rust")
 }
 
-/// "build N (AAAA-MM-DD)" from the official build (build_w11_amd64.ps1 sets the variables), else "build dev".
+/// "build N (AAAA-MM-DD)" from the official build (the build_* scripts set the variables), else "build dev".
 pub fn build_label() -> String {
     match (option_env!("NMR5_BUILD_NUMBER"), option_env!("NMR5_BUILD_DATE")) {
         (Some(n), Some(d)) => format!("build {n} ({d})"),
@@ -38,7 +38,7 @@ mod tests {
             include_str!("../Cargo.toml").contains(&pin),
             "Cargo.toml must pin {pin}"
         );
-        assert_eq!(super::window_title(), "NMR5 RTU BitByte 0.1.0 - Rust");
+        assert_eq!(super::window_title(), "NMR5 RTU BitByte 0.2.0 - Rust");
         assert!(super::build_label().starts_with("build "));
     }
 }

@@ -1,12 +1,14 @@
 [package]
 name = "nmr5-rtu-bitbyte-rust"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "BSD-2-Clause"
 
 [dependencies]
 # Latest gpui on crates.io (0.2.2, 2025-10-22); lib.rs GPUI_VERSION must match (tested).
 gpui = "=0.2.2"
+# Cargo.lock keeps libc 0.2.189 and mio 1.2.4: libc 0.2.190+ dropped ENOATTR on Linux, which xattr 0.2.3
+# (gpui -> zed-async-tar) needs. A plain "cargo update" breaks the Linux build until gpui moves on.
 unicode-segmentation = "1"
 
 [build-dependencies]
