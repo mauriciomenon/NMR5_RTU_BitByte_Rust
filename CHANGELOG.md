@@ -22,6 +22,9 @@ vetores de teste, sai nas 5 versoes: Web 0.3.0, Python 1.5.0, Java 7.6.0, C++ 1.
 - Telas so com dados e rotulos: sairam as linhas de explicacao (formulas embaixo da calculadora, "qualquer campo
   recalcula os outros", legenda do grafico, dica dos cabos, explicacao dos tipos de canal); o detalhe fica no
   README. Nos grupos Laranja/Violeta dos cabos o "abrir/fechar" aparece ao passar o mouse.
+- Ajuda > Guia NMR5: o guia comum aos 5 apps (pontos analogicos e digitais, do transdutor ao SCADA) numa janela
+  propria, nao modal, com rolagem, figuras e tabelas; a janela principal continua usavel. Conteudo e figuras
+  embutidos no exe (`assets/guia/`).
 - Janela principal 40 px mais alta (1060 x 760) para caber a tabela.
 - `--bitbyt N` e `--pntno N` na linha de comando preenchem o campo e convertem (para capturas, sem digitar).
 - Licenca: GPL v2 ou posterior (antes: BSD 2-Clause). O Sobre mostra a licenca; o zip, o instalador, o .deb e o .run

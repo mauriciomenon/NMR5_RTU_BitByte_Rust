@@ -1,0 +1,5724 @@
+{
+ "format": "guia-nmr5/1",
+ "title": "Guia NMR5",
+ "subtitle": "Pontos analogicos e digitais: do transdutor ao SCADA NMR5 (Network Manager) da Itaipu",
+ "version": "1.0",
+ "date": "2026-11-17",
+ "author": "Mauricio Menon",
+ "block_types": {
+  "heading": "level, text",
+  "paragraph": "spans",
+  "list": "ordered, items (lista de spans)",
+  "formula": "lines (monoespacado)",
+  "quote": "lines, source (trecho do SDRM)",
+  "callout": "kind (info|warn|note|bug|ok), title, blocks",
+  "table": "caption (spans ou null), header (cells), rows (cells); cell = spans + mark (null|ok|no|warn)",
+  "image": "name, caption, png (1x), png2x, svg, width e height logicos em px",
+  "span": "text, bold?, code?"
+ },
+ "palette": {
+  "light": {
+   "text": "#1d232b",
+   "muted": "#5d6875",
+   "line": "#d9dee5",
+   "panel": "#ffffff",
+   "page": "#f6f7f9",
+   "ma": {
+    "strong": "#c96a00",
+    "soft": "#fff1dc"
+   },
+   "int": {
+    "strong": "#1e7b46",
+    "soft": "#e3f4ea"
+   },
+   "iec": {
+    "strong": "#6b3fa0",
+    "soft": "#efe7f8"
+   },
+   "nm": {
+    "strong": "#0f7c86",
+    "soft": "#e0f3f4"
+   },
+   "eng": {
+    "strong": "#1f5fa8",
+    "soft": "#e5eef8"
+   },
+   "err": {
+    "strong": "#b3261e",
+    "soft": "#fde8e6"
+   },
+   "gray": {
+    "strong": "#7b8794",
+    "soft": "#eef1f4"
+   }
+  },
+  "dark": {
+   "text": "#e4e9ef",
+   "muted": "#9aa6b4",
+   "line": "#2c3540",
+   "panel": "#1a2027",
+   "page": "#12161b",
+   "ma": {
+    "strong": "#f0b062",
+    "soft": "#33270f"
+   },
+   "int": {
+    "strong": "#7fd09a",
+    "soft": "#173022"
+   },
+   "iec": {
+    "strong": "#c9a6f2",
+    "soft": "#2a2038"
+   },
+   "nm": {
+    "strong": "#6fd3dc",
+    "soft": "#15302f"
+   },
+   "eng": {
+    "strong": "#7fb0ea",
+    "soft": "#1f2d3d"
+   },
+   "err": {
+    "strong": "#f28b82",
+    "soft": "#3a1c1a"
+   },
+   "gray": {
+    "strong": "#9aa6b4",
+    "soft": "#232b34"
+   }
+  },
+  "callout_color": {
+   "info": "eng",
+   "warn": "ma",
+   "note": "nm",
+   "bug": "err",
+   "ok": "int"
+  },
+  "mark_color": {
+   "ok": "int",
+   "no": "err",
+   "warn": "ma"
+  }
+ },
+ "intro": [
+  {
+   "type": "paragraph",
+   "spans": [
+    {
+     "text": "Resumo do SDRM NMR5 (ABB, hoje Hitachi Energy), da conta que o SCADA faz e da relacao com o banco da Itaipu. Todos os numeros vem do manual, do banco DB4 (copia de 2026-07-14) ou da planilha original \"Escala de conversao entre a UTR e o SCADA\". As fontes estao na secao 5."
+    }
+   ]
+  }
+ ],
+ "sections": [
+  {
+   "id": "visao",
+   "title": "1. Visao geral",
+   "blocks": [
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Um ponto passa por quatro lugares: transdutor, UTR, enlace IEC e SCADA. Cada lugar guarda uma parte dos numeros."
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig01_fluxo",
+     "caption": "Caminho de um ponto analogico e de um ponto digital. Cada etiqueta colorida mostra onde o numero mora.",
+     "png": "img/fig01_fluxo.png",
+     "png2x": "img/fig01_fluxo@2x.png",
+     "svg": "img/fig01_fluxo.svg",
+     "width": 720,
+     "height": 410
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Onde mora cada numero (exemplo real: UTR501-1, PNTNO 37, temperatura da ranhura 1 do estator)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Numero"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Onde"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Exemplo real"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "Grandeza fisica"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "campo"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "temperatura em °C"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Corrente (mA)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "cabo transdutor → UTR"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4-20 mA"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "INT16 / HEX16"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "conversor A/D da UTR e mensagem IEC"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0 a 32767 (0x0000 a 0x7FFF)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Endereco IEC (IOA) = "
+         },
+         {
+          "text": "BITBYT",
+          "code": true
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR, mensagem IEC e banco"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "37"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "UTR + ponto NM = "
+         },
+         {
+          "text": "RTUNO",
+          "code": true
+         },
+         {
+          "text": " + "
+         },
+         {
+          "text": "PNTNO",
+          "code": true
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "banco e SCADA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR 51, ponto 37"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "BIAS",
+          "code": true
+         },
+         {
+          "text": " e "
+         },
+         {
+          "text": "SCALE",
+          "code": true
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "banco ("
+         },
+         {
+          "text": "SOANLG",
+          "code": true
+         },
+         {
+          "text": ")"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-25 e 100"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Valor de engenharia"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "tela do SCADA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "°C"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Protocolos no banco"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "O SDRM (Appendix E, Secao 21) trata o IEC-870-5 (IEC 60870-5-101) em modo nao balanceado. A Secao 22 (Appendix F) trata o modo balanceado."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "UTRs do DB4 por tipo e protocolo (tabela "
+      },
+      {
+       "text": "SORTU",
+       "code": true
+      },
+      {
+       "text": ", 100 linhas)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Tipo ("
+        },
+        {
+         "text": "RTUTYP",
+         "code": true
+        },
+        {
+         "text": ")"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Protocolo ("
+        },
+        {
+         "text": "SPROTO",
+         "code": true
+        },
+        {
+         "text": ")"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "UTRs"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Exemplos"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "REAL"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "101"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "68"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR501 a UTR618, UTR509A, UTR618A, SEMD1, SEMD3"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "REAL"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "104"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "13"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR506, GTW-L50, CD01, ECCANDE, 765kV-P, SEMD4, CAG60"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "REAL"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "FPLC"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTRCLP (familia Furnas PLC)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "PCCR (pseudo, dados do CCR)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "101"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "10"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "CCRCNOS, AGC50, AGC60, STAUTR"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "PRTC (pseudo, calculos)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "101"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "8"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTRRTC, UTRRTC-1, UTRCMD, UTRIBCAL"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Modo balanceado no banco ("
+      },
+      {
+       "text": "SOIEC.BALMOD",
+       "code": true
+      },
+      {
+       "text": " = YES): so SEMD1 (UTR 102) e SEMD3 (UTR 105). Das 13 UTRs 104, 11 seguem a numeracao da Secao 21. O protocolo sozinho nao diz qual regra vale."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "info",
+     "title": "Contagem maxima: 32767",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "O SDRM manda usar a contagem maxima do protocolo ("
+        },
+        {
+         "text": "MAXCTS",
+         "code": true
+        },
+        {
+         "text": "). Na tabela 5.1.1-2, IEC870 = "
+        },
+        {
+         "text": "32767",
+         "bold": true
+        },
+        {
+         "text": ". No banco, as 100 UTRs tem "
+        },
+        {
+         "text": "MAXCTS",
+         "code": true
+        },
+        {
+         "text": " = 32767. Em "
+        },
+        {
+         "text": "SOANLG",
+         "code": true
+        },
+        {
+         "text": ", 3217 pontos tem 32767 e 1243 tem 0 (0 = usa o valor da UTR)."
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "analogicos",
+   "title": "2. Pontos analogicos (SOANLG)",
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "O que o manual diz"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "SCALE defines the engineering units value that is equal to maximum counts."
+     ],
+     "source": "SDRM Secao 5.1.4, SOANLG.SCALE (FULL SCALE VALUE)"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "BIAS defines the engineering unit value for this point when the raw counts are zero. [...] SCALE must be greater than BIAS for scanned points."
+     ],
+     "source": "SDRM Secao 5.1.4, SOANLG.BIAS (BIAS VALUE)"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "MAXCTS contains the maximum input raw data counts for the point that corresponds to the point's maximum engineering value. If the MAXCTS is set equal to zero (0), then the default value of the RTU protocol will be used."
+     ],
+     "source": "SDRM Secao 5.1.4, SOANLG.MAXCTS; tabela 5.1.1-2: IEC870 = 32767"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Leitura: "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " e o valor de engenharia em INT16 = 0. "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " e o valor de engenharia em INT16 = 32767. "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " nao e a inclinacao."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "warn",
+     "title": "Acumuladores usam outra conta",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Em "
+        },
+        {
+         "text": "SOACCU",
+         "code": true
+        },
+        {
+         "text": " o SDRM define EU = (SCALE × RC) + BIAS. Ali "
+        },
+        {
+         "text": "SCALE",
+         "code": true
+        },
+        {
+         "text": " e multiplicador. Esta secao vale so para "
+        },
+        {
+         "text": "SOANLG",
+         "code": true
+        },
+        {
+         "text": "."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "A equacao da reta"
+    },
+    {
+     "type": "formula",
+     "lines": [
+      "eng = BIAS + (SCALE - BIAS) × INT16 / 32767",
+      "",
+      "INT16 = 0      →  eng = BIAS",
+      "INT16 = 32767  →  eng = SCALE",
+      "1 contagem     =  (SCALE - BIAS) / 32767"
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "E a mesma conta da coluna SCADA da planilha (celula I12): "
+      },
+      {
+       "text": "=(SCALE-BIAS)/(2^15-1)*H12+BIAS",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Do transdutor ao INT16"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A UTR converte a corrente em contagem. Fundo de escala: 20 mA = 32767."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Formulas da planilha (Plan1, B7, B8 e colunas B e C)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Transdutor"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "mA a partir do valor"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "BIAS"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "SCALE"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "0-20 mA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "mA = 20 × (eng - min) / (max - min)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "min"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "max"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4-20 mA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "mA = 4 + 16 × (eng - min) / (max - min)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "(5 × min - max) / 4"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "max"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Bipolar -20..+20 mA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "mA = 20 × eng / max (faixa simetrica)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "valor em 0 mA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "max"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "formula",
+     "lines": [
+      "INT16 = INT( mA / 20 × 32767 )           (mA >= 0)",
+      "INT16 = ROUNDDOWN( mA / 20 × 32768 )     (mA < 0, so bipolar)"
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Por que (5 × min - max) / 4 no 4-20 mA: 4 mA ja e 20 % do fundo de escala (6553 contagens). A reta continua ate 0 contagem, um quarto da faixa abaixo do minimo. BIAS = min - (max - min) / 4."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "A planilha assume min = 0",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "A coluna de mA da planilha usa A/max. Os apps tratam min diferente de 0 e dao o mesmo resultado quando min = 0."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Grafico real: 4-20 mA, 0 a 100 °C"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ponto do banco: UTR 51 (UTR501-1), "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " 37, "
+      },
+      {
+       "text": "BITBYT",
+       "code": true
+      },
+      {
+       "text": " 37, \"GENERADOR DEVANADO ESTATOR TEMP RANURA 1\". "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " = -25, "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " = 100, unidade C. O mesmo par -25/100 aparece em 288 pontos de 18 UTRs."
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig02_reta_4a20",
+     "caption": "A reta do SCADA para o ponto UTR501-1 / 37. Os 5 pontos da tabela da planilha estao marcados. Abaixo de 4 mA (6553 contagens) o transdutor nao mede.",
+     "png": "img/fig02_reta_4a20.png",
+     "png2x": "img/fig02_reta_4a20@2x.png",
+     "svg": "img/fig02_reta_4a20.svg",
+     "width": 720,
+     "height": 400
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Tabela de 5 pontos (mesma regra da planilha e dos apps)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Valor (°C)"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Corrente (mA)"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "INT16"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "HEX16"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "SCADA le (°C)"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "6553"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0x1999"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-0,0015"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "25"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "8"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "13106"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0x3332"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "24,997"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "50"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "12"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "19660"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0x4CCC"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "49,999"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "75"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "16"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "26213"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0x6665"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "74,998"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "100"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "20"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "32767"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0x7FFF"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "100"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "A UTR trunca a contagem (INT). Por isso o SCADA le um pouco abaixo: no maximo 1 contagem = 125 / 32767 = 0,0038 °C."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Unipolar e bipolar"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "Unipolar",
+        "bold": true
+       },
+       {
+        "text": ": 0..20 mA ou 4..20 mA. INT16 de 0 a 32767. INT16 negativo e fora de escala."
+       }
+      ],
+      [
+       {
+        "text": "Bipolar",
+        "bold": true
+       },
+       {
+        "text": ": -20..+20 mA. INT16 de -32768 a 32767. O lado negativo conta ate 32768 (planilha: ROUNDDOWN com 2^15)."
+       }
+      ],
+      [
+       {
+        "text": "No bipolar simetrico, "
+       },
+       {
+        "text": "BIAS",
+        "code": true
+       },
+       {
+        "text": " = valor em 0 mA (o meio) e "
+       },
+       {
+        "text": "SCALE",
+        "code": true
+       },
+       {
+        "text": " = valor em +20 mA. Logo "
+       },
+       {
+        "text": "BIAS",
+        "code": true
+       },
+       {
+        "text": " = 0."
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "O banco nao guarda o tipo de transdutor. Indicio de bipolar: "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " = 0 com limite baixo negativo. O valor abaixo de "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " so aparece com INT16 negativo. No DB4, 238 pontos reais tem "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " = 0 e um limite baixo menor ou igual a -0,99 × "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": "."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ponto do banco: UTR 50 (UTR509A), "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " 125, "
+      },
+      {
+       "text": "BITBYT",
+       "code": true
+      },
+      {
+       "text": " 125, \"AUX_UNIDAD UMCC POTENCIA REACTIVA FUENTE EXTERNA\". "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " = 0, "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " = 2760 kvar, "
+      },
+      {
+       "text": "LLIM6",
+       "code": true
+      },
+      {
+       "text": " = -2760, "
+      },
+      {
+       "text": "HLIM6",
+       "code": true
+      },
+      {
+       "text": " = 2759,83. A UTR618A tem o mesmo ponto."
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig03_reta_bipolar",
+     "caption": "Reta bipolar do ponto UTR509A / 125. INT16 vai de -32768 a 32767; BIAS fica no meio (0 mA).",
+     "png": "img/fig03_reta_bipolar.png",
+     "png2x": "img/fig03_reta_bipolar@2x.png",
+     "svg": "img/fig03_reta_bipolar.svg",
+     "width": 720,
+     "height": 400
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Tabela de 5 pontos, bipolar"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Valor (kvar)"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Corrente (mA)"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "INT16"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "HEX16"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "SCADA le (kvar)"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "-2760"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-20"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-32768"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0x8000"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-2760,08"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "-1380"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-10"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-16384"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0xC000"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-1380,04"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "0 (BIAS)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0x0000"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "1380"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "10"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "16383"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0x3FFF"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1379,96"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "2760"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "20"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "32767"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0x7FFF"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2760"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "O SCADA divide por 32767 nos dois lados (coluna SCADA da planilha). Em -32768 ele le -2760,08, nao -2760."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Caminho inverso: do banco para a faixa"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " e "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " lidos do banco dao a faixa do transdutor so quando o tipo e conhecido. Sem o tipo, a resposta nao e unica."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Faixa a partir de BIAS e SCALE"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Transdutor"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "min"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "max"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "0-20 mA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "BIAS"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "SCALE"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4-20 mA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "(4 × BIAS + SCALE) / 5"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "SCALE"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Bipolar"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2 × BIAS - SCALE"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "SCALE"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Exemplo: "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " 100 e "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " 200 (46 pontos no DB4, ex.: \"TU ACEITE FASE R TEMPERATURA 1\"). Como 0-20 mA da 100..200. Como 4-20 mA da 120..200. So o projeto do transdutor decide."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "INT16 ou HEX16 → engenharia e unico. Engenharia → INT16 trunca: a volta pode ficar 1 contagem abaixo."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "O banco em numeros"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "RANGER_SOANLG",
+       "code": true
+      },
+      {
+       "text": " tem 4460 pontos: 3170 reais ("
+      },
+      {
+       "text": "PSEUDO",
+       "code": true
+      },
+      {
+       "text": " = N) e 1290 pseudo. A razao "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " / "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " mostra o tipo de faixa."
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig05_bias_scale",
+     "caption": "Pontos do DB4 por relacao BIAS/SCALE. Nenhum ponto tem -0,20, a razao que o SCALE antigo dos apps produziria no 4-20 mA.",
+     "png": "img/fig05_bias_scale.png",
+     "png2x": "img/fig05_bias_scale@2x.png",
+     "svg": "img/fig05_bias_scale.svg",
+     "width": 720,
+     "height": 330
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "RANGER_SOANLG por relacao BIAS/SCALE (DB4)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Relacao"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Pontos"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Reais"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Leitura"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "BIAS = 0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "3246"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1969"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0-20 mA a partir de 0, ou bipolar simetrico"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "BIAS / SCALE = -0,25"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "673"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "673"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4-20 mA a partir de 0 (435 exatos, 238 arredondados, ex.: -24,998 / 100)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "BIAS / SCALE = -0,20"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": "no"
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": "no"
+       },
+       {
+        "spans": [
+         {
+          "text": "o que o SCALE antigo dos apps daria"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "BIAS = -SCALE"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "17"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "9"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0-20 mA simetrico (ex.: -36 a 36 MW)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "outra relacao"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "524"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "519"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "faixa que nao comeca em 0 (ex.: BIAS 100, SCALE 200)"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Unidades do grupo -0,25: C 342, POR 108, BAR 95, S 36, MM 36, outras 56. Par mais comum: -25 / 100 C, 288 pontos."
+      }
+     ]
+    },
+    {
+     "type": "callout",
+     "kind": "bug",
+     "title": "O erro do SCALE (corrigido em 2026-11)",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "Os apps mostravam como "
+        },
+        {
+         "text": "SCALE",
+         "code": true
+        },
+        {
+         "text": " a inclinacao, (SCALE - BIAS). A diferenca e exatamente o "
+        },
+        {
+         "text": "BIAS",
+         "code": true
+        },
+        {
+         "text": ". Erra em todo ponto com "
+        },
+        {
+         "text": "BIAS",
+         "code": true
+        },
+        {
+         "text": " diferente de 0: todo 4-20 mA e todo 0-20 mA que nao comeca em 0 (1214 pontos no DB4)."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Versoes com o erro: Python 0.2.1 a 1.3.2, Java 7.2.0 a 7.4.1, C++ ate 1.3.1, Web 0.1.0. Corrigido em Java 7.4.2, C++ 1.3.2, Web 0.1.1, Python 1.4.0 e seguintes. O app Rust ja nasceu certo. "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " e as conversoes mA, INT16 e HEX16 sempre estiveram certos."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Um "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " copiado de um app antigo para o banco deve ser conferido."
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig04_erro_scale",
+     "caption": "4-20 mA, 0 a 100 °C: reta com o SCALE certo (100) e com o SCALE antigo dos apps (125). O erro cresce ate 25 = |BIAS| no fundo de escala.",
+     "png": "img/fig04_erro_scale.png",
+     "png2x": "img/fig04_erro_scale@2x.png",
+     "svg": "img/fig04_erro_scale.svg",
+     "width": 720,
+     "height": 360
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Casos de teste (relatorio do erro e banco)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Caso"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "BIAS"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "SCALE certo"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "SCALE antigo"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "4-20 mA, 0..100 (banco, UTR501-1 / 37)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-25"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "100"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "125"
+         }
+        ],
+        "mark": "no"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4-20 mA, 0..80 (planilha)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-20"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "80"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "100"
+         }
+        ],
+        "mark": "no"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4-20 mA, -10..10"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-15"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "10"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "25"
+         }
+        ],
+        "mark": "no"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "0-20 mA, -36..36 (banco, UTR633 / 6)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-36"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "36"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "72"
+         }
+        ],
+        "mark": "no"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "0-20 mA, 0..100"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "100"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "100"
+         }
+        ],
+        "mark": "ok"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Bipolar -20..+20 mA, -100..+100"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "100"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "100"
+         }
+        ],
+        "mark": "ok"
+       }
+      ]
+     ]
+    }
+   ]
+  },
+  {
+   "id": "digitais",
+   "title": "3. Pontos digitais (SOSTAT)",
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "PNTNO e BITBYT"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "PNTNO is the number assigned to this status point within Network Manager for the point within the RTU."
+     ],
+     "source": "SDRM Secao 5.1.3, SOSTAT.PNTNO"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "Not needed for points in CCR and RTC RTUs. This field is protocol specific. It defines the \"bit\" component of the RTU hardware address for this input point."
+     ],
+     "source": "SDRM Secao 5.1.3, SOSTAT.BITBYT"
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "As duas colunas"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Coluna"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Nome na tela dos apps"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "O que e"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Quem define"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "BITBYT",
+          "code": true
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "BITBYT (endereco IEC)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "endereco do objeto na UTR (IOA)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "configuracao da UTR"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "PNTNO",
+          "code": true
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "PNTNO (ponto NM)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "numero do ponto dentro da UTR no SCADA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "SDRM: formula da Secao 21"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ate as versoes anteriores, a tela chamava o "
+      },
+      {
+       "text": "BITBYT",
+       "code": true
+      },
+      {
+       "text": " de \"PTNO\" e o "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " de \"BitByte\". Os numeros sao os mesmos. No DB4, 21295 pontos das UTRs padrao batem com a leitura certa e 0 com a trocada."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Grupos de 16 e bits por ponto"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "Each status point defined belongs to a status group. The Group number assigned for a status point is determined by PNTNO, where: group number=PNTNO/16. A 16-bit word is assigned for every group [...]"
+     ],
+     "source": "SDRM Secao 5.1.3, SOSTAT.PNTNO"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "2WAY point: 1 bit. 4WAY/SWM/LACH point: 2 bits. [...] up to sixteen 2-way or eight 4-way Momentary points can be defined in one Momentary type group"
+     ],
+     "source": "SDRM Secao 5.1.3, SOSTAT.PNTNO"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Pontos de 2 bits: 8 pontos × 2 bits = 16 bits. Por isso so os 8 primeiros numeros de cada grupo de 16 sao usados."
+      }
+     ]
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Tipos de ponto ("
+      },
+      {
+       "text": "STTYPE",
+       "code": true
+      },
+      {
+       "text": ") e pontos no DB4"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "STTYPE"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Bits"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Estados ("
+        },
+        {
+         "text": "NORMST",
+         "code": true
+        },
+        {
+         "text": ")"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Reais"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Pseudo"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "2WAY"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0, 1"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "27500"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "6452"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4WAY"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "00, 01, 10, 11"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "863"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "550"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "LACH (fugaz)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0, 1 (no NM vira SWM: bit de memoria + estado)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1389"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "SWM"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "00, 01"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": "no"
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": "no"
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "SWM e o valor padrao de "
+      },
+      {
+       "text": "STTYPE",
+       "code": true
+      },
+      {
+       "text": " no SDRM, mas nenhum ponto do banco usa."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "A regra da Secao 21 (IEC nao balanceado)"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "Note 1: The limitation for SOSTAT.PNTNO is 8192. [...] Note 2: The Network Manager RTU point number ranges below are for IEC unbalanced mode only and do not reflect IEC balanced mode."
+     ],
+     "source": "SDRM Secao 21.1 (Appendix E, IEC-870-5 Unbalanced Mode)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "1 bit (2WAY), Secao 21.4 a. So "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " par:"
+      }
+     ]
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "Network Manager_1bit_status_point = ((IEC_1bit_point_number - 10000) * 2)",
+      "Network Manager_1bit_status_point = ((IEC_1bit_point_number - 15000) * 2) + 2048"
+     ],
+     "source": "SDRM Secao 21.4 a (sem e com timestamp)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "2 bits (4WAY e LACH), Secao 21.4 b e c. Cada bloco tem 4 sub-grupos de 64 enderecos; a formula do sub-grupo 1 continua igual nos outros 3:"
+      }
+     ]
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "Sub-group 5: ((int((IEC_2bit_point_number-25000)/8))*16) + ((IEC_2bit_point_number - 25000) mod 8 + 4608)"
+     ],
+     "source": "SDRM Secao 21.4 b, tabela 21.4-1 (4WAY com timestamp)"
+    },
+    {
+     "type": "formula",
+     "lines": [
+      "2WAY:        PNTNO = (BITBYT - inicio) × 2 + base",
+      "4WAY, LACH:  d = BITBYT - inicio",
+      "             PNTNO = int(d / 8) × 16 + (d mod 8) + base"
+     ]
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Blocos da Secao 21 (regra dos 5 apps)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Tipo"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "BITBYT (endereco IEC)"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "PNTNO (ponto NM)"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Regra"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "2WAY sem timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "10000-11023"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0-2046 (par)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "(BITBYT - 10000) × 2"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "2WAY com timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "15000-16023"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2048-4094 (par)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "(BITBYT - 15000) × 2 + 2048"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4WAY sem timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "20000-20255"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4096-4599"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "d = BITBYT - 20000; int(d/8) × 16 + d mod 8 + 4096"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4WAY com timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "25000-25255"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4608-5111"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "d = BITBYT - 25000; int(d/8) × 16 + d mod 8 + 4608"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "LACH sem timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "33000-33255"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "5120-5623"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "d = BITBYT - 33000; int(d/8) × 16 + d mod 8 + 5120"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "LACH com timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "36000-36255"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "5632-6135"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "d = BITBYT - 36000; int(d/8) × 16 + d mod 8 + 5632"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Pseudo"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "sem endereco (0)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "7000-8192"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "sem formula"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Analogico (SOANLG)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1-1999 no SDRM; o app aceita 0-2047"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "igual ao BITBYT"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "Network Manager_analog_point = IEC_analog_point (21.6)"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig06_grupo16",
+     "caption": "Grupo de 16 no bloco 4WAY com timestamp. Enderecos 25000-25007 vao para 4608-4615; 25008 pula para 4624. Os numeros 4616-4623 ficam vazios. Pontos reais da UTR520.",
+     "png": "img/fig06_grupo16.png",
+     "png2x": "img/fig06_grupo16@2x.png",
+     "svg": "img/fig06_grupo16.svg",
+     "width": 720,
+     "height": 460
+    },
+    {
+     "type": "callout",
+     "kind": "note",
+     "title": "Com ou sem timestamp",
+     "blocks": [
+      {
+       "type": "paragraph",
+       "spans": [
+        {
+         "text": "\"Com/sem timestamp\" e o nome do bloco no SDRM. O "
+        },
+        {
+         "text": "SOETYP",
+         "code": true
+        },
+        {
+         "text": " de cada ponto esta no banco. No DB4, 2170 dos 2299 pontos reais do bloco 10000 (\"sem timestamp\") tem "
+        },
+        {
+         "text": "SOETYP",
+         "code": true
+        },
+        {
+         "text": " = NONR, que o SDRM usa para pontos com timestamp."
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Blocos definidos e blocos usados no DB4"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "O SDRM reserva o espaco de enderecos IEC inteiro (Secao 21.10). O banco usa so parte dele."
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig07_mapa_blocos",
+     "caption": "Mapa de enderecos IEC da Secao 21.10 e pontos reais do DB4 nas 75 UTRs padrao. Hachurado: definido no SDRM e sem ponto no banco.",
+     "png": "img/fig07_mapa_blocos.png",
+     "png2x": "img/fig07_mapa_blocos@2x.png",
+     "svg": "img/fig07_mapa_blocos.svg",
+     "width": 720,
+     "height": 528
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Blocos digitais nas 75 UTRs padrao, pontos reais (DB4)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Bloco (BITBYT)"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Tipo"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Pontos"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "UTRs"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Seguem a formula"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Situacao"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "10000-11023"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2WAY sem timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2299"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2285"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "usado (UTR509A, UTR618A, GTW-L50, GTW-L60)"
+         }
+        ],
+        "mark": "ok"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "15000-16023"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2WAY com timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "17408"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "75"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "17223"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "usado"
+         }
+        ],
+        "mark": "ok"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "20000-20255"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4WAY sem timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "definido, nao usado"
+         }
+        ],
+        "mark": "no"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "25000-25255"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4WAY com timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "540"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "37"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "392"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "usado"
+         }
+        ],
+        "mark": "ok"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "33000-33255"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "LACH sem timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "definido, nao usado"
+         }
+        ],
+        "mark": "no"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "36000-36255"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "LACH com timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1395"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "55"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1395"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "usado (6 pontos sao 2WAY)"
+         }
+        ],
+        "mark": "ok"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "16024-16041"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "fora dos blocos"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "17"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "GTW-L50: formula de 1 bit continuada"
+         }
+        ],
+        "mark": "warn"
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "PNTNO 7000-8192"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "pseudo (sem endereco)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "645 pseudo"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "usado, todos com BITBYT 0"
+         }
+        ],
+        "mark": "ok"
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Total de pontos reais das 75 UTRs padrao: 21659. Com a regra da Secao 21, 21295 batem nos dois sentidos. Os 364 restantes sao numeracao local diferente do SDRM (ver \"Onde a regra nao vale\")."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Tambem definidos na Secao 21.10 e fora do conversor: BCD de 2 e 4 digitos (30000-32999, \"not supported at this time\"), saidas digitais (40000-43999; 40000 e 42000 \"not supported\"), subir/baixar (44000-44999) e faixas livres (5000-9999, 45000-65535). No espaco NM, "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " 6144-6999 nao tem uso definido."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Pontos pseudo"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "\"PCCR\" = Pseudo RTU for storing data received by CCR / \"PRTC\" = Pseudo RTU for Real-time calculations"
+     ],
+     "source": "SDRM Secao 5.1.1, SORTU.RTUTYP"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "All pseudo points should be defined after any scanned points. That is, the PNTNO assigned to pseudo points must be higher than the highest PNTNO of a real point in the RTU."
+     ],
+     "source": "SDRM Secao 5.1.3, SOSTAT.PSEUDO"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "UTRs pseudo: 6 PCCR e 7 PRTC tem pontos, 6354 no total. 6312 tem "
+       },
+       {
+        "text": "BITBYT",
+        "code": true
+       },
+       {
+        "text": " = 0. O "
+       },
+       {
+        "text": "PNTNO",
+        "code": true
+       },
+       {
+        "text": " e livre (par e impar)."
+       }
+      ],
+      [
+       {
+        "text": "Ponto pseudo em UTR real: "
+       },
+       {
+        "text": "PSEUDO",
+        "code": true
+       },
+       {
+        "text": " = Y, "
+       },
+       {
+        "text": "PNTNO",
+        "code": true
+       },
+       {
+        "text": " 7000-8192, "
+       },
+       {
+        "text": "BITBYT",
+        "code": true
+       },
+       {
+        "text": " = 0. Ex.: UTR501 "
+       },
+       {
+        "text": "PNTNO",
+        "code": true
+       },
+       {
+        "text": " 7000 \"ULP-01 RECONOCIMIENTO\"."
+       }
+      ],
+      [
+       {
+        "text": "O conversor responde "
+       },
+       {
+        "text": "BITBYT",
+        "code": true
+       },
+       {
+        "text": " 0 para "
+       },
+       {
+        "text": "PNTNO",
+        "code": true
+       },
+       {
+        "text": " 7000-8192, com aviso."
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Onde a regra nao vale"
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "UTRs fora da Secao 21 (DB4)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "UTR"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Protocolo"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Pontos"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Como numera"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Exemplo (PNTNO / BITBYT)"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "SEMD1 (102)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "101 balanceado"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1697"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "Secao 22: rack, slot, canal"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "160 / 66564 = rack 1, slot 4, canal 4"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "SEMD3 (105)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "101 balanceado"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2384"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "livre"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "3120 / 15919 (a formula daria 3886)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "SEMD4 (119)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "104"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "3661"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "livre"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1792 / 16896"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "CAG60 (198)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "104"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "13"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "livre"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "22 / 15169"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "UTRCLP (100)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "FPLC (Furnas)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "341"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "BITBYT",
+          "code": true
+         },
+         {
+          "text": " 0-15 = bit na palavra "
+         },
+         {
+          "text": "HWADR2",
+          "code": true
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0 / 15"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP, UTRIDB, UTRIBCAL, AGC*, STAUTR)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "-"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "6354"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "sem endereco"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "BITBYT",
+          "code": true
+         },
+         {
+          "text": " 0"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "CD01, ECCANDE (em parte), 765kV-P, 765kV-A"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "104"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "116 (4WAY)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "PNTNO = 4096 + 2 × (BITBYT - 25000)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "CD01: 4096 / 25000, 4098 / 25001"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Na faixa pseudo, SEMD1, SEMD3 e SEMD4 tem 1253 pontos reais com "
+      },
+      {
+       "text": "BITBYT",
+       "code": true
+      },
+      {
+       "text": " preenchido. Ali so o banco responde."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Outros 248 pontos de UTRs padrao fogem da formula em blocos pequenos (ex.: UTR670-1, 124 pontos 2WAY com timestamp; GTW-L50 em 16024-16041). Nao da para saber pelo banco qual numero esta errado."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Secao 22 (modo balanceado)"
+    },
+    {
+     "type": "quote",
+     "lines": [
+      "Remote point number = (([XX]*256)*256)+([YY]*256)+[ZZ]"
+     ],
+     "source": "SDRM Secao 22.1, Note 2 (XX = rack, YY = slot, ZZ = canal)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "No modo balanceado o "
+      },
+      {
+       "text": "BITBYT",
+       "code": true
+      },
+      {
+       "text": " e o endereco fisico (rack, slot, canal) e o "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " e dado em sequencia (\"Assign alternate even point numbers from 0 upto 3071\"). Nao ha formula entre os dois: so o banco responde."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Exemplos reais por tipo"
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Linhas de RANGER_SOSTAT e RANGER_SOANLG (DB4)"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Tipo"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "UTR"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "PNTNO"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "BITBYT"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Ponto"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "2WAY sem timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR509A (50)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "1180"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "10590"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "COMUNICACION UAC-CPU REDUNDANTE"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "2WAY com timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR502 (2)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "2316"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "15134"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "REG_VELOC VELOC UNID MAYOR/IGUAL 80% V.NOM"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4WAY com timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR501 (1)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4609"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "25001"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "REG_VELOC VALV AISLADORA 20QT"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4WAY, inicio do grupo 289"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR520 (20)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4624"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "25008"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "VANO_TA01 SEC 75TA1T"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4WAY, sub-grupo 7"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "ECCANDE (124)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4869"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "25133"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "DISPAROS HABILITADOS"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "LACH com timestamp"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR501 (1)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "5671"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "36023"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "GENERADOR RELE 64SB TIERRA ESTATOR (0-100%)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "LACH, sub-grupo 6"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR509A (50)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "5798"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "36086"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "VANO_U9A PARARRAYO A27-T2 FASE R"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Pseudo"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR501 (1)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "7000"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "ULP-01 RECONOCIMIENTO"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "4WAY local (CD01)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "CD01 (122)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "4096"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "25000"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "AUXILIAR_CA CD-01 DISJ 52B"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Balanceado"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "SEMD1 (102)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "160"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "66564"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "MD2/FI2 INT 44L22 SUPERVISION DISPARO 1"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Analogico"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR501-1 (51)"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "37"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "37"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "GENERADOR DEVANADO ESTATOR TEMP RANURA 1"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Nas 75 UTRs padrao, os 2449 pontos analogicos reais tem "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " = "
+      },
+      {
+       "text": "BITBYT",
+       "code": true
+      },
+      {
+       "text": " (enderecos 1 a 635)."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "exemplos",
+   "title": "4. Exemplos resolvidos",
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Exemplo 1: analogico 4-20 mA"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ponto: UTR501-1 (51), "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " 37, temperatura da ranhura 1 do estator. Banco: "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " = -25, "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " = 100 C. Pergunta: o que a UTR manda para 65 °C?"
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig08_ex1",
+     "caption": "Exemplo 1 passo a passo.",
+     "png": "img/fig08_ex1.png",
+     "png2x": "img/fig08_ex1@2x.png",
+     "svg": "img/fig08_ex1.svg",
+     "width": 720,
+     "height": 185
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Faixa pelo caminho inverso (4-20 mA): min = (4 × (-25) + 100) / 5 = 0; max = 100."
+       }
+      ],
+      [
+       {
+        "text": "Corrente: mA = 4 + 16 × 65 / 100 = 14,4 mA."
+       }
+      ],
+      [
+       {
+        "text": "Contagem: INT16 = INT(14,4 / 20 × 32767) = INT(23592,24) = 23592 = 0x5C28."
+       }
+      ],
+      [
+       {
+        "text": "SCADA: -25 + 125 × 23592 / 32767 = 64,999 °C. A diferenca de 0,001 °C vem do INT."
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Exemplo 2: analogico 0-20 mA com deslocamento"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ponto: UTR633 (39), "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " 6, "
+      },
+      {
+       "text": "BITBYT",
+       "code": true
+      },
+      {
+       "text": " 6, \"TB_02 POTENCIA ATIVA\". Banco: "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " = -36, "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " = 36 MW. Pergunta: a UTR mandou 0x5638. Quanto e?"
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig09_ex2",
+     "caption": "Exemplo 2 passo a passo.",
+     "png": "img/fig09_ex2.png",
+     "png2x": "img/fig09_ex2@2x.png",
+     "svg": "img/fig09_ex2.svg",
+     "width": 720,
+     "height": 185
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "HEX16 → INT16: 0x5638 = 22072 (positivo: bit 15 = 0)."
+       }
+      ],
+      [
+       {
+        "text": "SCADA: -36 + 72 × 22072 / 32767 = 12,4995 MW."
+       }
+      ],
+      [
+       {
+        "text": "Corrente: 22072 / 32767 × 20 = 13,472 mA."
+       }
+      ],
+      [
+       {
+        "text": "Faixa (0-20 mA): min = "
+       },
+       {
+        "text": "BIAS",
+        "code": true
+       },
+       {
+        "text": " = -36, max = "
+       },
+       {
+        "text": "SCALE",
+        "code": true
+       },
+       {
+        "text": " = 36. Em 0 mA o SCADA mostra -36 MW."
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Exemplo 3: bipolar"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ponto: UTR509A (50), "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " 125, potencia reativa da fonte externa. Banco: "
+      },
+      {
+       "text": "BIAS",
+       "code": true
+      },
+      {
+       "text": " = 0, "
+      },
+      {
+       "text": "SCALE",
+       "code": true
+      },
+      {
+       "text": " = 2760 kvar. Pergunta: o que a UTR manda para -1000 kvar?"
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig10_ex3",
+     "caption": "Exemplo 3 passo a passo.",
+     "png": "img/fig10_ex3.png",
+     "png2x": "img/fig10_ex3@2x.png",
+     "svg": "img/fig10_ex3.svg",
+     "width": 720,
+     "height": 185
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Faixa (bipolar): min = 2 × 0 - 2760 = -2760; max = 2760."
+       }
+      ],
+      [
+       {
+        "text": "Corrente: mA = 20 × (-1000) / 2760 = -7,2464 mA."
+       }
+      ],
+      [
+       {
+        "text": "Contagem (lado negativo): ROUNDDOWN(-7,2464 / 20 × 32768) = ROUNDDOWN(-11872,46) = -11872."
+       }
+      ],
+      [
+       {
+        "text": "HEX16 em complemento de dois: 65536 - 11872 = 53664 = 0xD1A0."
+       }
+      ],
+      [
+       {
+        "text": "SCADA: 0 + 2760 × (-11872) / 32767 = -999,99 kvar."
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Exemplo 4: digital de 2 bits (4WAY)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Ponto: UTR520 (20), \"VANO_TA01 SEC 75TA1T\". Banco: "
+      },
+      {
+       "text": "BITBYT",
+       "code": true
+      },
+      {
+       "text": " = 25008, "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " = 4624, "
+      },
+      {
+       "text": "STTYPE",
+       "code": true
+      },
+      {
+       "text": " = 4WAY."
+      }
+     ]
+    },
+    {
+     "type": "image",
+     "name": "fig11_ex4",
+     "caption": "Exemplo 4 passo a passo, nos dois sentidos.",
+     "png": "img/fig11_ex4.png",
+     "png2x": "img/fig11_ex4@2x.png",
+     "svg": "img/fig11_ex4.svg",
+     "width": 720,
+     "height": 225
+    },
+    {
+     "type": "list",
+     "ordered": true,
+     "items": [
+      [
+       {
+        "text": "Bloco: 25000-25255, 4WAY com timestamp, base 4608."
+       }
+      ],
+      [
+       {
+        "text": "d = 25008 - 25000 = 8."
+       }
+      ],
+      [
+       {
+        "text": "int(8 / 8) × 16 = 16; 8 mod 8 = 0."
+       }
+      ],
+      [
+       {
+        "text": "PNTNO = 16 + 0 + 4608 = 4624. Grupo = 4624 / 16 = 289."
+       }
+      ],
+      [
+       {
+        "text": "Volta: d = 4624 - 4608 = 16; 16 mod 16 = 0 (menor que 8, valido); BITBYT = 25000 + int(16 / 16) × 8 + 0 = 25008."
+       }
+      ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "O vizinho 25007 da 4615 (ultimo usado do grupo 288). Os "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " 4616 a 4623 nao tem endereco: o conversor responde erro."
+      }
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Exemplo 5: digital de 1 bit (2WAY)"
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "UTR502 (2), \"REG_VELOC VELOC UNID MAYOR/IGUAL 80% V.NOM\": "
+      },
+      {
+       "text": "BITBYT",
+       "code": true
+      },
+      {
+       "text": " 15134 → (15134 - 15000) × 2 + 2048 = 268 + 2048 = 2316. Volta: 15000 + (2316 - 2048) / 2 = 15134. "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " impar nessa faixa nao existe."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "glossario",
+   "title": "5. Glossario e fontes",
+   "blocks": [
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Glossario"
+    },
+    {
+     "type": "table",
+     "caption": [
+      {
+       "text": "Termos"
+      }
+     ],
+     "header": [
+      {
+       "spans": [
+        {
+         "text": "Termo"
+        }
+       ],
+       "mark": null
+      },
+      {
+       "spans": [
+        {
+         "text": "Significado"
+        }
+       ],
+       "mark": null
+      }
+     ],
+     "rows": [
+      [
+       {
+        "spans": [
+         {
+          "text": "BIAS"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "valor de engenharia em INT16 = 0 ("
+         },
+         {
+          "text": "SOANLG.BIAS",
+          "code": true
+         },
+         {
+          "text": ")"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "SCALE"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "valor de engenharia em INT16 = 32767, o fundo de escala ("
+         },
+         {
+          "text": "SOANLG.SCALE",
+          "code": true
+         },
+         {
+          "text": ")"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "INT16 / HEX16"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "contagem da UTR, inteiro de 16 bits com sinal; HEX16 em complemento de dois"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "MAXCTS"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "contagem maxima do protocolo; IEC870 = 32767"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "BITBYT"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "endereco IEC do ponto na UTR (IOA); no balanceado, rack/slot/canal"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "PNTNO"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "numero do ponto dentro da UTR no SCADA (ponto NM)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "RTUNO"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "numero da UTR no SCADA ("
+         },
+         {
+          "text": "SORTU.RTUNUM",
+          "code": true
+         },
+         {
+          "text": ")"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "IOA"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "Information Object Address, o endereco do objeto no IEC 60870-5"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "2WAY / 4WAY"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "ponto simples (1 bit) / ponto duplo (2 bits)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "LACH"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "ponto fugaz (fleeting); no NM vira SWM, status com memoria"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "NONR"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "SOETYP",
+          "code": true
+         },
+         {
+          "text": " de ponto com timestamp (SOE)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Pseudo"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "ponto ou UTR sem varredura ("
+         },
+         {
+          "text": "PSEUDO",
+          "code": true
+         },
+         {
+          "text": " = Y; "
+         },
+         {
+          "text": "RTUTYP",
+          "code": true
+         },
+         {
+          "text": " PCCR ou PRTC)"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "UTR padrao"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "UTR real ("
+         },
+         {
+          "text": "RTUTYP",
+          "code": true
+         },
+         {
+          "text": " REAL) que segue a Secao 21: todas menos UTRCLP, SEMD1, SEMD3, SEMD4 e CAG60; 75 com pontos no DB4"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "Unipolar / Bipolar"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "0..20 ou 4..20 mA com INT16 0..32767 / -20..+20 mA com INT16 -32768..32767"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "NM"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "Network Manager, o SCADA NMR5"
+         }
+        ],
+        "mark": null
+       }
+      ],
+      [
+       {
+        "spans": [
+         {
+          "text": "SDRM"
+         }
+        ],
+        "mark": null
+       },
+       {
+        "spans": [
+         {
+          "text": "System Data Requirements Manual (manual de dados do SCADA)"
+         }
+        ],
+        "mark": null
+       }
+      ]
+     ]
+    },
+    {
+     "type": "heading",
+     "level": 3,
+     "text": "Fontes"
+    },
+    {
+     "type": "list",
+     "ordered": false,
+     "items": [
+      [
+       {
+        "text": "SDRM NMR5 ITAIPU, documento 1KUS011893D0017 (2010-06-11, retomado da revisao F de 2001): Secao 5 (5.1.1 SORTU, 5.1.3 SOSTAT, 5.1.4 SOANLG, 5.1.5 SOACCU), Secao 21 (Appendix E, IEC-870-5 nao balanceado) e Secao 22 (Appendix F, balanceado). Trechos curtos citados em ingles, como no original."
+       }
+      ],
+      [
+       {
+        "text": "Banco: copia do DB4 (2026-07-14), tabelas "
+       },
+       {
+        "text": "RANGER_SORTU",
+        "code": true
+       },
+       {
+        "text": ", "
+       },
+       {
+        "text": "RANGER_SOIEC",
+        "code": true
+       },
+       {
+        "text": ", "
+       },
+       {
+        "text": "RANGER_SOANLG",
+        "code": true
+       },
+       {
+        "text": " e "
+       },
+       {
+        "text": "RANGER_SOSTAT",
+        "code": true
+       },
+       {
+        "text": ". Conferido com as copias DB3 e DB2 na auditoria do SOSTAT."
+       }
+      ],
+      [
+       {
+        "text": "Planilha original \"Escala de conversao entre a UTR e o SCADA\" (Plan1: BIAS em B7, SCALE em B8, tabela de 5 pontos nas linhas 12 a 16; Plan2: Unipolar/Bipolar)."
+       }
+      ],
+      [
+       {
+        "text": "Regra dos apps: NMR5 RTU BitByte Web, "
+       },
+       {
+        "text": "logic.js",
+        "code": true
+       },
+       {
+        "text": " (calculadora analogica v2 e conversor BITBYT/PNTNO). Os 5 apps dao os mesmos numeros."
+       }
+      ]
+     ]
+    }
+   ]
+  }
+ ]
+}

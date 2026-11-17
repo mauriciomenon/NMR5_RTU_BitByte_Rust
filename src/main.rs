@@ -3,6 +3,7 @@
 
 mod about;
 mod chart;
+mod guide_window;
 mod input;
 
 use gpui::{
@@ -25,13 +26,17 @@ const BACKGROUND: u32 = 0xf2f3f7;
 #[derive(Clone, Copy)]
 enum MenuAction {
     Chart,
+    Guide,
     About,
 }
 
 // GPUI on Windows draws no native menu bar (set_menus only stores the menus), so the app draws its own.
 const MENUS: [(&str, &[(&str, MenuAction)]); 2] = [
     ("Exibir", &[("Grafico da escala", MenuAction::Chart)]),
-    ("Ajuda", &[("Sobre", MenuAction::About)]),
+    (
+        "Ajuda",
+        &[("Guia NMR5", MenuAction::Guide), ("Sobre", MenuAction::About)],
+    ),
 ];
 const MENU_WIDTH: f32 = 72.;
 
@@ -80,6 +85,7 @@ struct MainView {
     open_menu: Option<usize>,
     chart_window: Option<WindowHandle<chart::ChartView>>,
     about_window: Option<WindowHandle<about::AboutView>>,
+    guide_window: Option<WindowHandle<guide_window::GuideView>>,
 }
 
 impl MainView {
@@ -124,6 +130,7 @@ impl MainView {
             open_menu: None,
             chart_window: None,
             about_window: None,
+            guide_window: None,
         }
     }
 
@@ -135,6 +142,10 @@ impl MainView {
             let handle = chart::open(main.clone(), existing, cx);
             main.update(cx, |this, _| this.chart_window = Some(handle));
         });
+    }
+
+    fn open_guide(&mut self, cx: &mut Context<Self>) {
+        self.guide_window = Some(guide_window::open(self.guide_window, cx));
     }
 
     fn open_about(&mut self, cx: &mut Context<Self>) {
@@ -545,6 +556,7 @@ impl Render for MainView {
                             cx.notify();
                             match action {
                                 MenuAction::Chart => this.open_chart(cx),
+                                MenuAction::Guide => this.open_guide(cx),
                                 MenuAction::About => this.open_about(cx),
                             }
                         }))
@@ -694,7 +706,7 @@ fn main() {
         let main = cx
             .open_window(options, |_, cx| cx.new(MainView::new))
             .expect("open the main window");
-        // "--chart" / "--about" open Exibir > Grafico / Ajuda > Sobre at start (capture scripts, no clicking).
+        // "--chart" / "--guide" / "--about" open Exibir > Grafico / Ajuda > Guia NMR5 / Ajuda > Sobre at start (capture scripts, no clicking).
         let args: Vec<String> = std::env::args().collect();
         // "--bitbyt N" / "--pntno N" fill the converter field and press button 1 / 2 (capture scripts, no typing).
         let point = args
@@ -708,6 +720,9 @@ fn main() {
             }
             if args.iter().any(|a| a == "--chart") {
                 view.open_chart(cx);
+            }
+            if args.iter().any(|a| a == "--guide") {
+                view.open_guide(cx);
             }
             if args.iter().any(|a| a == "--about") {
                 view.open_about(cx);

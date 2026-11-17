@@ -122,6 +122,7 @@ Intermediarios: target\<os>-<arch>\ (cargo) e dist\.stage\ (montagem, apagada no
   cargo run --release -- --tab 1 --bitbyt 36086   conversor ja com BITBYT 36086 -> PNTNO (--pntno N: o inverso)
   cargo run --release -- --about abre ja com Ajuda > Sobre (usado nas capturas automaticas)
   cargo run --release -- --chart abre ja com Exibir > Grafico da escala
+  cargo run --release -- --guide abre ja com Ajuda > Guia NMR5
 
 Pastas: src\ (codigo; logica sem GPUI em analog.rs, bitbyte.rs, data.rs), data\ (tabelas CSV, as mesmas da
 versao Python), assets\ (icone; assets\linux\ = atalho de menu e icone do .deb), docs\ (notas tecnicas e

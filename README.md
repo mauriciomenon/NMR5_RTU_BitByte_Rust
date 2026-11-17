@@ -96,6 +96,12 @@ BITBYT preenchido: so o banco responde.
 - Com/sem timestamp e o nome do bloco no SDRM; o SOETYP do ponto esta no banco.
 - Mesma regra, textos e vetores de teste nas 5 versoes (Web, Python, Java, C++ e Rust).
 
+## Guia NMR5
+
+Ajuda > Guia NMR5 abre o guia comum aos 5 apps (SDRM, conta do SCADA, blocos SOSTAT, exemplos resolvidos e
+fontes) numa janela propria, com rolagem; a janela principal continua usavel e abrir de novo traz a mesma janela.
+O conteudo (`assets/guia/guia.json`, formato `guia-nmr5/1`) e as figuras (`@2x`) vao embutidos no exe.
+
 ## Tabelas
 
 Localizacao das UTRs (66 linhas), Canais e protocolos (base de 2026-07-14) e Cabos (documento 6006-DC-7199-E R1;
@@ -111,7 +117,7 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release --lib`: 37 testes (vetores da planilha e do banco, bipolar, caminho inverso, campos que
+`cargo test --release --lib`: 38 testes (guia: JSON valido e toda figura citada embutida; vetores da planilha e do banco, bipolar, caminho inverso, campos que
 nao se apagam, gramatica de numeros, tabelas e cabos; no conversor: todos os vetores da auditoria do SOSTAT nos
 dois sentidos com titulo e mensagem, ida e volta dos 3072 enderecos, a varredura de -5 a 70000 contra a regra da
 0.2.0, que prova que nenhuma resposta que ja era numero mudou, so as 5 mensagens de -5 a 9000, nenhum texto da tela

@@ -10,6 +10,8 @@ gpui = "=0.2.2"
 # Cargo.lock keeps libc 0.2.189 and mio 1.2.4: libc 0.2.190+ dropped ENOATTR on Linux, which xattr 0.2.3
 # (gpui -> zed-async-tar) needs. A plain "cargo update" breaks the Linux build until gpui moves on.
 unicode-segmentation = "1"
+# Guia NMR5 (guia.json); already in the lock through gpui, so no new crate.
+serde_json = "1"
 
 [build-dependencies]
 embed-resource = "3"
