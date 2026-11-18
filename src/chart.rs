@@ -222,7 +222,7 @@ impl Render for ChartView {
         );
         let now = current.map_or("Valor atual: INT16 invalido na calculadora".to_string(), |(x, y)| {
             format!(
-                "Valor atual (vermelho): INT16 {} -> ENG {}",
+                "Valor atual (vermelho): INT16 {} → ENG {}",
                 x as i64,
                 analog::fmt_num(y)
             )

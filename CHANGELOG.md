@@ -16,6 +16,8 @@ vetores de teste.
   do PNTNO 0-2047), com as figuras regeneradas.
 - Retoques: grafico com "ENG (SCADA)" no eixo vertical e as linhas "INT16" e "mA" no eixo horizontal, resumo na
   fonte base e janela um pouco menor; o "?" do conversor na fonte base.
+- Setas na tela com → ("Escala (UTR → SCADA)", "SCADA (INT16 → ENG)" e o valor atual do grafico); tabelas com
+  numeros a direita, faixas e codigos (0-2047, 0x4ccc, IP) centralizados e texto a esquerda, cabecalho junto.
 - Registro de erro: se o app fechar por falha interna, hora, mensagem, local e backtrace vao para
   `nmr5-rtu-bitbyte-rust-erro.log` (Windows `%LOCALAPPDATA%\NMR5`, Linux `~/.local/state/nmr5`).
 - Linux: abre em X11 quando ha servidor X (antes o GPUI ia direto para o Wayland); Wayland so como reserva, com

@@ -152,7 +152,7 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release --lib`: 45 testes (registro de erro; escolha X11/Wayland em debian, fedora, arch, opensuse, outra distro e escolha do usuario; guia: JSON valido e toda figura citada embutida; vetores da planilha e do banco, SCALE = Range sup exato numa faixa extrema, bipolar, caminho inverso, campos que
+`cargo test --release --lib`: 46 testes (alinhamento das colunas; registro de erro; escolha X11/Wayland em debian, fedora, arch, opensuse, outra distro e escolha do usuario; guia: JSON valido e toda figura citada embutida; vetores da planilha e do banco, SCALE = Range sup exato numa faixa extrema, bipolar, caminho inverso, campos que
 nao se apagam, gramatica de numeros, tabelas e cabos; no conversor: todos os vetores da auditoria do SOSTAT nos
 dois sentidos com titulo e mensagem, ida e volta dos 3072 enderecos, a varredura de -5 a 70000 contra a regra da
 0.2.0, que prova que nenhuma resposta que ja era numero mudou, so as 5 mensagens de -5 a 9000, nenhum texto da tela

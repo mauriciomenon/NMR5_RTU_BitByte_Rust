@@ -107,12 +107,84 @@ pub fn cable_group_rows(cables: &Rows, group: &[String]) -> Rows {
         .collect()
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+/// What a table cell holds; a column takes the highest kind of its cells (one text cell makes it a text column).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CellKind {
+    /// "", "-" or "--" (no value): does not decide the column.
+    Empty,
+    Number,
+    /// Range (0-2047), hex (0x4ccc) or IP address.
+    Code,
+    Text,
+}
+
+impl CellKind {
+    /// REGRA_VISUAL.md: numbers right, ranges and short codes centered, text left.
+    pub fn align(self) -> Align {
+        match self {
+            CellKind::Number => Align::Right,
+            CellKind::Code => Align::Center,
+            CellKind::Empty | CellKind::Text => Align::Left,
+        }
+    }
+}
+
+pub fn cell_kind(cell: &str) -> CellKind {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let range = cell.split_once('-').is_some_and(|(a, b)| digits(a) && digits(b));
+    let hex = cell
+        .strip_prefix("0x")
+        .is_some_and(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_hexdigit()));
+    let ip = cell.split('.').count() == 4 && cell.split('.').all(digits);
+    // f64 also parses "inf" and "nan": only digits, sign, point and exponent count as a number.
+    let number = cell.bytes().all(|b| b.is_ascii_digit() || b"+-.e".contains(&b)) && cell.parse::<f64>().is_ok();
+    match cell {
+        "" | "-" | "--" => CellKind::Empty,
+        _ if range || hex || ip => CellKind::Code,
+        _ if number => CellKind::Number,
+        _ => CellKind::Text,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn row(cells: &[&str]) -> Vec<String> {
         cells.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn cell_kinds_give_the_column_alignment() {
+        for (cell, kind) in [
+            ("6553", CellKind::Number),
+            ("-0.00152593", CellKind::Number),
+            ("1.23457e+06", CellKind::Number),
+            ("0x4ccc", CellKind::Code),
+            ("0-2047", CellKind::Code),
+            ("10000-11023", CellKind::Code),
+            ("10.0.0.1", CellKind::Code),
+            ("--", CellKind::Empty),
+            ("", CellKind::Empty),
+            ("UTR501", CellKind::Text),
+            ("C-D", CellKind::Text),
+            ("inf", CellKind::Text),
+            ("PNTNO = BITBYT", CellKind::Text),
+        ] {
+            assert_eq!(cell_kind(cell), kind, "{cell}");
+        }
+        assert_eq!(CellKind::Number.align(), Align::Right);
+        assert_eq!(CellKind::Code.align(), Align::Center);
+        assert_eq!(CellKind::Text.align(), Align::Left);
+        // A column of ranges with one "-" (pseudo point) stays a centered code column.
+        assert_eq!(cell_kind("-").max(cell_kind("0-2047")), CellKind::Code);
     }
 
     #[test]

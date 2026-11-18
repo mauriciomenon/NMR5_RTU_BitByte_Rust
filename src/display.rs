@@ -86,7 +86,8 @@ pub fn decide(var: impl Fn(&str) -> Option<String>, x_server: bool, os_release: 
 fn os_field(os_release: &str, key: &str) -> Option<String> {
     os_release.lines().find_map(|line| {
         let value = line.strip_prefix(key)?.strip_prefix('=')?;
-        Some(value.trim().trim_matches(['"', '\'']).to_string())
+        // '\u{22}' is the double quote, written so the screen-text test that splits sources on it stays aligned.
+        Some(value.trim().trim_matches(['\u{22}', '\'']).to_string())
     })
 }
 

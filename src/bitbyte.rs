@@ -585,7 +585,8 @@ mod tests {
             "clique",
             "Copyright",
             "eng.",
-            "-> eng",
+            // Arrows on screen are U+2192, never "->" (REGRA_VISUAL.md).
+            "->",
             "eng = ",
         ];
         for source in [

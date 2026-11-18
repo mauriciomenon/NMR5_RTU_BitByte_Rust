@@ -394,7 +394,7 @@ impl MainView {
                     )
                     .child(div().flex().gap_2().items_center().child("Faixa").children(polarities)),
             )
-            .child(section("Escala (UTR -> SCADA)"))
+            .child(section("Escala (UTR → SCADA)"))
             .child(
                 div()
                     .flex()
@@ -477,7 +477,7 @@ fn render_table(c: &Calc) -> impl IntoElement {
         "Corrente (mA)",
         "INT16",
         "HEX16",
-        "SCADA (INT16 -> ENG)",
+        "SCADA (INT16 → ENG)",
     ];
     let rows: Vec<Vec<String>> = c
         .table()
@@ -617,26 +617,35 @@ impl Render for MainView {
     }
 }
 
-/// Column widths that fit the longest text (no cut field, e.g. IP).
-fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String>>) -> Vec<f32> {
+/// Width and alignment of a table column.
+type Col = (f32, data::Align);
+
+/// Column widths that fit the longest text (no cut field, e.g. IP), and the alignment of each column's cells.
+fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String>>) -> Vec<Col> {
     // Headers are bold: about 10% wider than the same count of regular characters.
     let mut chars: Vec<usize> = headers.iter().map(|h| h.chars().count() * 11 / 10 + 1).collect();
+    let mut kinds = vec![data::CellKind::Empty; headers.len()];
     for row in rows {
-        for (c, cell) in chars.iter_mut().zip(row) {
+        for ((c, k), cell) in chars.iter_mut().zip(kinds.iter_mut()).zip(row) {
             *c = (*c).max(cell.chars().count());
+            *k = (*k).max(data::cell_kind(cell));
         }
     }
-    chars.into_iter().map(|c| c as f32 * 8. + 20.).collect()
+    chars
+        .into_iter()
+        .zip(kinds)
+        .map(|(c, k)| (c as f32 * 8. + 20., k.align()))
+        .collect()
 }
 
-fn table_row(cells: &[String], widths: &[f32], header: bool) -> gpui::Div {
+fn table_row(cells: &[String], widths: &[Col], header: bool) -> gpui::Div {
     div()
         .flex()
         .flex_none()
         .border_b_1()
         .border_color(rgb(BORDER))
         .when(header, |d| d.font_weight(FontWeight::BOLD).bg(rgb(0xe8edf3)))
-        .children(cells.iter().zip(widths).enumerate().map(|(i, (text, w))| {
+        .children(cells.iter().zip(widths).enumerate().map(|(i, (text, (w, align)))| {
             // Starts at the (generous) content width and shares the extra width of the window; in a narrow window
             // the columns give back that slack instead of pushing the last one out. Values never wrap.
             let cell = div()
@@ -646,6 +655,12 @@ fn table_row(cells: &[String], widths: &[f32], header: bool) -> gpui::Div {
                 .px_2()
                 .py_1()
                 .whitespace_nowrap();
+            // The header follows its column (REGRA_VISUAL.md).
+            let cell = match align {
+                data::Align::Left => cell,
+                data::Align::Center => cell.text_center(),
+                data::Align::Right => cell.text_right(),
+            };
             if header && text.contains("ENG") {
                 cell.id(("eng-head", i))
                     .tooltip(tip(ENG_TIP))
@@ -660,7 +675,7 @@ fn table_row(cells: &[String], widths: &[f32], header: bool) -> gpui::Div {
 fn scroll_table(
     id: &'static str,
     headers: &[&str],
-    widths: &[f32],
+    widths: &[Col],
     rows: impl Iterator<Item = impl IntoElement>,
 ) -> impl IntoElement {
     let header: Vec<String> = headers.iter().map(|h| h.to_string()).collect();
