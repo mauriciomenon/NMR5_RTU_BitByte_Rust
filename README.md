@@ -58,6 +58,8 @@ fixa o X11.
 | openSUSE | `sudo zypper install libxcb1 libxkbcommon0 libxkbcommon-x11-0` | `sudo zypper install xwayland` |
 
 O `.deb` ja instala as bibliotecas. Nos dois modos o desenho usa Vulkan (`libvulkan1` e um driver, ver acima).
+No WSLg (Windows) o modo Wayland nao abre: o GPUI 0.2.2 exige `xdg_wm_base` 2 ou mais e o compositor do WSLg nao
+oferece; la o programa usa o X11 do proprio WSLg.
 
 ## Calculadora analogica
 

@@ -739,9 +739,18 @@ fn choose_display() -> Option<nmr5_rtu_bitbyte_rust::display::Warning> {
         .unwrap_or_default();
     match display::decide(|k| std::env::var(k).ok(), x_ok, &os_release) {
         Choice::Use(Backend::X11, _) => {
+            // "--display-warning" shows, over X11, the warning of a start without DISPLAY (capture scripts: gpui
+            // 0.2.2 needs xdg_wm_base 2+, which the WSLg compositor lacks, so the real fallback cannot open there).
+            let hidden_display = |k: &str| std::env::var(k).ok().filter(|_| k != "DISPLAY");
+            let demo = std::env::args()
+                .any(|a| a == "--display-warning")
+                .then(|| display::decide(hidden_display, false, &os_release));
             // SAFETY: first thing in main, before gpui or any other thread starts.
             unsafe { std::env::remove_var("WAYLAND_DISPLAY") };
-            None
+            match demo {
+                Some(Choice::Use(_, warning)) => warning,
+                _ => None,
+            }
         }
         Choice::Use(Backend::Wayland, warning) => {
             if let Some(w) = &warning {
