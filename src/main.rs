@@ -392,7 +392,13 @@ impl MainView {
                             .child("Transdutor")
                             .children(transducers),
                     )
-                    .child(div().flex().gap_2().items_center().child("Faixa").children(polarities)),
+                    .child(div().flex().gap_2().items_center().child("Faixa").children(polarities))
+                    // Right edge of the row, aligned with the table below.
+                    .child(div().flex_1())
+                    .child(
+                        segment("open-chart".into(), "Grafico", false)
+                            .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
+                    ),
             )
             .child(section("Escala (UTR → SCADA)"))
             .child(
@@ -410,12 +416,7 @@ impl MainView {
             )
             .child(div().text_color(rgb(status_color)).child(status))
             .child(section("Tabela de 5 pontos"))
-            .child(
-                div().flex().gap_4().items_start().child(render_table(c)).child(
-                    segment("open-chart".into(), "Grafico", false)
-                        .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
-                ),
-            )
+            .child(render_table(c))
     }
 }
 
