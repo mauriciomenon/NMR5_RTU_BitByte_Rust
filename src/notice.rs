@@ -16,7 +16,7 @@ pub struct NoticeView {
 }
 
 pub fn open(warning: Warning, cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(620.), px(230.)), cx);
+    let bounds = Bounds::centered(None, size(px(620.), px(200.)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
