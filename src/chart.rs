@@ -13,7 +13,7 @@ const W: f32 = 760.;
 const H: f32 = 400.;
 const LEFT: f32 = 90.;
 const RIGHT: f32 = 30.;
-const TOP: f32 = 20.;
+const TOP: f32 = 34.;
 const BOTTOM: f32 = 60.;
 
 #[derive(Clone, Copy)]
@@ -48,7 +48,7 @@ pub fn open(
     {
         return handle;
     }
-    let bounds = Bounds::centered(None, size(px(W + 40.), px(H + 170.)), cx);
+    let bounds = Bounds::centered(None, size(px(W + 40.), px(H + 150.)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
@@ -173,7 +173,29 @@ impl Render for ChartView {
         )
         .size_full();
 
-        let mut area = div().relative().w(px(W)).h(px(H)).flex_none().child(chart);
+        // Axis titles: ENG over the vertical axis; INT16 and mA rows left of the first tick label (as the C++ app).
+        let mut area = div()
+            .relative()
+            .w(px(W))
+            .h(px(H))
+            .flex_none()
+            .child(chart)
+            .child(
+                div()
+                    .id("eng-axis")
+                    .absolute()
+                    .left(px(LEFT))
+                    .top(px(6.))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .tooltip(crate::tip(crate::ENG_TIP))
+                    .child("ENG (SCADA)"),
+            )
+            .child(label(0., H - BOTTOM + 6., LEFT - 32., "INT16".into()).text_right())
+            .child(
+                label(0., H - BOTTOM + 24., LEFT - 32., "mA".into())
+                    .text_right()
+                    .text_color(rgb(MUTED)),
+            );
         // Labels: start of the line (INT16 0 = BIAS when unipolar) and the 5 points with their table eng values.
         let start_ma = calc.scaling().map_or(0.0, |s| s.ma_from_int16(xmin as i64));
         let start = (xmin, line[0].1, start_ma, line[0].1);
@@ -191,7 +213,7 @@ impl Render for ChartView {
                         plot.x(x) - 50.,
                         H - BOTTOM + 24.,
                         100.,
-                        format!("{} mA", analog::fmt_num(ma)),
+                        analog::fmt_num(ma),
                     )
                     .text_color(rgb(MUTED)),
                 )
@@ -213,12 +235,7 @@ impl Render for ChartView {
                 analog::fmt_num(y)
             )
         });
-        root.child(div().font_weight(FontWeight::BOLD).text_size(px(15.)).child(summary))
-            .child(
-                div()
-                    .text_color(rgb(MUTED))
-                    .child("Valor de engenharia (SCADA) x INT16 (corrente do transdutor)"),
-            )
+        root.child(div().font_weight(FontWeight::BOLD).child(summary))
             .child(area)
             .child(
                 div()
