@@ -18,6 +18,8 @@ vetores de teste.
   fonte base e janela um pouco menor; o "?" do conversor na fonte base.
 - Registro de erro: se o app fechar por falha interna, hora, mensagem, local e backtrace vao para
   `nmr5-rtu-bitbyte-rust-erro.log` (Windows `%LOCALAPPDATA%\NMR5`, Linux `~/.local/state/nmr5`).
+- Linux: abre em X11 quando ha servidor X (antes o GPUI ia direto para o Wayland); Wayland so como reserva, com
+  aviso "Modo de exibicao" na abertura e o comando da distro; `NMR5_BACKEND=x11|wayland` escolhe o modo.
 
 ## 0.3.0 - 2026-11-17
 

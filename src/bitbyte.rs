@@ -591,12 +591,15 @@ mod tests {
         for source in [
             include_str!("main.rs"),
             include_str!("about.rs"),
+            include_str!("notice.rs"),
+            include_str!("display.rs").split("#[cfg(test)]").next().unwrap(),
             include_str!("chart.rs"),
             include_str!("data.rs"),
             include_str!("bitbyte.rs").split("#[cfg(test)]").next().unwrap(),
         ] {
             for literal in source.split('"').skip(1).step_by(2) {
-                let literal = literal.replace("NMR5 RTU BitByte", "");
+                // The app name and the repository name (help link) are the only allowed "BitByte".
+                let literal = literal.replace("NMR5 RTU BitByte", "").replace("NMR5_RTU_BitByte", "");
                 assert!(!literal.contains("PTNO") && !literal.contains("BitByte"), "{literal}");
                 assert!(hints.iter().all(|h| !literal.contains(h)), "{literal}");
             }

@@ -38,7 +38,26 @@ Em `dist/debian/amd64/` (gerado por `./build_debian_amd64.sh`; do Windows, pelo 
 O GPUI desenha com Vulkan: precisa de `libvulkan1` e de um driver Vulkan (o da placa de video, ou
 `mesa-vulkan-drivers`, que tambem traz o driver por software). O `.deb` ja pede `libvulkan1` e as bibliotecas de
 X11/Wayland; para o `.run` e o `.zip`: `sudo apt install libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0`.
-Funciona em X11 e Wayland.
+Funciona em X11 e Wayland (X11 preferido, ver abaixo).
+
+## Linux: X11 e Wayland
+
+O programa abre em X11 sempre que houver servidor X (`DISPLAY`), inclusive num desktop Wayland (via XWayland).
+Sem servidor X, usa Wayland como reserva e mostra na abertura o aviso "Modo de exibicao" com o que falta e o comando
+de instalacao da distro (o mesmo texto vai para o terminal e para o registro de erro). Sem X11 e sem Wayland: mensagem
+no terminal e saida com codigo 2.
+
+Para escolher o modo: `NMR5_BACKEND=x11` ou `NMR5_BACKEND=wayland` (sem aviso). `WAYLAND_DISPLAY=` (vazio) tambem
+fixa o X11.
+
+| Distro | Bibliotecas X11 (sem elas o programa nao abre) | Servidor X num desktop Wayland |
+|---|---|---|
+| Debian / Ubuntu | `sudo apt install libxcb1 libxkbcommon0 libxkbcommon-x11-0` | `sudo apt install xwayland` |
+| Fedora / RHEL | `sudo dnf install libxcb libxkbcommon libxkbcommon-x11` | `sudo dnf install xorg-x11-server-Xwayland` |
+| Arch | `sudo pacman -S libxcb libxkbcommon libxkbcommon-x11` | `sudo pacman -S xorg-xwayland` |
+| openSUSE | `sudo zypper install libxcb1 libxkbcommon0 libxkbcommon-x11-0` | `sudo zypper install xwayland` |
+
+O `.deb` ja instala as bibliotecas. Nos dois modos o desenho usa Vulkan (`libvulkan1` e um driver, ver acima).
 
 ## Calculadora analogica
 
@@ -131,7 +150,7 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release --lib`: 41 testes (registro de erro; guia: JSON valido e toda figura citada embutida; vetores da planilha e do banco, SCALE = Range sup exato numa faixa extrema, bipolar, caminho inverso, campos que
+`cargo test --release --lib`: 45 testes (registro de erro; escolha X11/Wayland em debian, fedora, arch, opensuse, outra distro e escolha do usuario; guia: JSON valido e toda figura citada embutida; vetores da planilha e do banco, SCALE = Range sup exato numa faixa extrema, bipolar, caminho inverso, campos que
 nao se apagam, gramatica de numeros, tabelas e cabos; no conversor: todos os vetores da auditoria do SOSTAT nos
 dois sentidos com titulo e mensagem, ida e volta dos 3072 enderecos, a varredura de -5 a 70000 contra a regra da
 0.2.0, que prova que nenhuma resposta que ja era numero mudou, so as 5 mensagens de -5 a 9000, nenhum texto da tela

@@ -5,6 +5,8 @@ mod about;
 mod chart;
 mod guide_window;
 mod input;
+#[cfg(target_os = "linux")]
+mod notice;
 
 use gpui::{
     App, Application, Bounds, Context, Entity, FontWeight, SharedString, Stateful, TitlebarOptions, Window,
@@ -712,15 +714,54 @@ fn install_panic_log() {
                 std::thread::current().name().unwrap_or("?"),
                 std::backtrace::Backtrace::force_capture()
             );
-            nmr5_rtu_bitbyte_rust::append_panic_log(&dir, &report);
+            nmr5_rtu_bitbyte_rust::append_log(&dir, &report);
         }
         previous(info);
     }));
 }
 
+/// Linux: X11 first, Wayland as fallback (warning text returned), neither: message on stderr and exit 2.
+#[cfg(target_os = "linux")]
+fn choose_display() -> Option<String> {
+    use nmr5_rtu_bitbyte_rust::display::{self, Backend, Choice};
+    // ":N" / ":N.S" is the local socket /tmp/.X11-unix/XN (or its abstract twin); other forms are not probed.
+    let x_server = |d: &str| {
+        use std::os::linux::net::SocketAddrExt;
+        use std::os::unix::net::{SocketAddr, UnixStream};
+        let Some(n) = d.strip_prefix(':') else { return true };
+        let path = format!("/tmp/.X11-unix/X{}", n.split('.').next().unwrap_or(""));
+        UnixStream::connect(&path).is_ok()
+            || SocketAddr::from_abstract_name(path.as_bytes()).is_ok_and(|a| UnixStream::connect_addr(&a).is_ok())
+    };
+    let x_ok = std::env::var("DISPLAY").is_ok_and(|d| !d.is_empty() && x_server(&d));
+    let os_release = std::fs::read_to_string("/etc/os-release")
+        .or_else(|_| std::fs::read_to_string("/usr/lib/os-release"))
+        .unwrap_or_default();
+    match display::decide(|k| std::env::var(k).ok(), x_ok, &os_release) {
+        Choice::Use(Backend::X11, _) => {
+            // SAFETY: first thing in main, before gpui or any other thread starts.
+            unsafe { std::env::remove_var("WAYLAND_DISPLAY") };
+            None
+        }
+        Choice::Use(Backend::Wayland, warning) => {
+            if let (Some(text), Some(dir)) = (&warning, nmr5_rtu_bitbyte_rust::log_dir()) {
+                eprintln!("{text}");
+                nmr5_rtu_bitbyte_rust::append_log(&dir, &format!("---- aviso: {text}"));
+            }
+            warning
+        }
+        Choice::Fail(message) => {
+            eprintln!("{message}");
+            std::process::exit(2);
+        }
+    }
+}
+
 fn main() {
     install_panic_log();
-    Application::new().run(|cx: &mut App| {
+    #[cfg(target_os = "linux")]
+    let display_warning = choose_display();
+    Application::new().run(move |cx: &mut App| {
         input::bind_keys(cx);
         let bounds = Bounds::centered(None, size(px(1060.), px(760.)), cx);
         let options = WindowOptions {
@@ -759,6 +800,11 @@ fn main() {
             }
         })
         .expect("main window is open");
+        // Shown on every start while X11 is missing (REGRA_X11.md).
+        #[cfg(target_os = "linux")]
+        if let Some(text) = display_warning {
+            notice::open(text, cx);
+        }
         // Closing the main window ends the app, even with the chart or Sobre still open.
         cx.on_window_closed(|cx| {
             if cx.windows().iter().all(|w| w.downcast::<MainView>().is_none()) {

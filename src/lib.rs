@@ -3,6 +3,7 @@
 pub mod analog;
 pub mod bitbyte;
 pub mod data;
+pub mod display;
 pub mod guide;
 
 pub const APP_TITLE: &str = "NMR5 RTU BitByte (Rust)";
@@ -49,8 +50,8 @@ pub fn log_dir() -> Option<std::path::PathBuf> {
     }
 }
 
-/// Appends one report to the panic log. Called from the panic hook, so every IO error is ignored.
-pub fn append_panic_log(dir: &std::path::Path, report: &str) {
+/// Appends one report (panic or display warning) to the log. Called from the panic hook: IO errors are ignored.
+pub fn append_log(dir: &std::path::Path, report: &str) {
     use std::io::Write;
     let _ = std::fs::create_dir_all(dir);
     let file = std::fs::OpenOptions::new()
@@ -90,12 +91,12 @@ mod tests {
         // Under target/ (git-ignored); the nested folder proves create_dir_all.
         let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/panic-log-test/a/b");
         let _ = std::fs::remove_dir_all(dir.parent().unwrap());
-        super::append_panic_log(&dir, "primeiro");
-        super::append_panic_log(&dir, "segundo");
+        super::append_log(&dir, "primeiro");
+        super::append_log(&dir, "segundo");
         let text = std::fs::read_to_string(dir.join(super::PANIC_LOG)).unwrap();
         assert_eq!(text.lines().collect::<Vec<_>>(), ["primeiro", "segundo"]);
         // A folder that cannot be created (a file is in the way) is ignored, no panic.
-        super::append_panic_log(&dir.join(super::PANIC_LOG).join("x"), "nada");
+        super::append_log(&dir.join(super::PANIC_LOG).join("x"), "nada");
         std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
         assert!(super::log_dir().is_some_and(|d| d.ends_with("NMR5") || d.ends_with("nmr5")));
     }
