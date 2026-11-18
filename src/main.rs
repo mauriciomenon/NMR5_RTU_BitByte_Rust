@@ -238,14 +238,13 @@ impl MainView {
         let header = bitbyte::RANGE_HEADERS.map(String::from);
         let help = div()
             .id("scope-help")
-            .size(px(18.))
+            .size(px(20.))
             .flex()
             .items_center()
             .justify_center()
             .rounded_full()
             .border_1()
             .border_color(rgb(MUTED))
-            .text_size(px(12.))
             .font_weight(FontWeight::BOLD)
             .child("?")
             .tooltip(tip(bitbyte::SCOPE_TIP));
