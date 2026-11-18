@@ -1,17 +1,22 @@
-//! Warning at start (Linux, Wayland used as fallback): short text, "Copiar" puts it on the clipboard, OK closes.
+//! Warning at start (Linux, Wayland used as fallback): 3 short lines, the install command in a selectable field with
+//! "Copiar", a clickable "Ajuda" (opens the browser) and OK.
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, FontWeight, SharedString, Window, WindowBounds, WindowOptions, div,
-    prelude::*, px, rgb, size,
+    App, Bounds, ClipboardItem, Context, Entity, FontWeight, Window, WindowBounds, WindowOptions, div, prelude::*, px,
+    rgb, size,
 };
-use nmr5_rtu_bitbyte_rust::display::WARNING_TITLE;
+use nmr5_rtu_bitbyte_rust::display::{HELP_URL, WARNING_FIRST, WARNING_TITLE, Warning};
 
-use crate::{ACCENT, BORDER, TEXT, WARN};
+use crate::input::TextInput;
+use crate::{ACCENT, BORDER, MUTED, TEXT, WARN};
 
-pub struct NoticeView(SharedString);
+pub struct NoticeView {
+    warning: Warning,
+    command: Option<Entity<TextInput>>,
+}
 
-pub fn open(text: String, cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(600.), px(250.)), cx);
+pub fn open(warning: Warning, cx: &mut App) {
+    let bounds = Bounds::centered(None, size(px(620.), px(230.)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
@@ -23,8 +28,16 @@ pub fn open(text: String, cx: &mut App) {
         app_id: Some("nmr5-rtu-bitbyte-rust".into()),
         ..Default::default()
     };
-    cx.open_window(options, |_, cx| cx.new(|_| NoticeView(text.into())))
-        .expect("open the display warning window");
+    cx.open_window(options, |_, cx| {
+        cx.new(|cx| NoticeView {
+            command: warning
+                .install
+                .as_ref()
+                .map(|(_, command)| cx.new(|cx| TextInput::new(command, cx))),
+            warning,
+        })
+    })
+    .expect("open the display warning window");
 }
 
 fn button(id: &'static str, label: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
@@ -43,12 +56,12 @@ fn button(id: &'static str, label: &'static str, primary: bool) -> gpui::Statefu
 
 impl Render for NoticeView {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        let text = self.0.clone();
+        let install = self.warning.install.as_ref().zip(self.command.clone());
         div()
             .size_full()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap_2()
             .p_5()
             .bg(rgb(0xffffff))
             .text_color(rgb(TEXT))
@@ -58,18 +71,37 @@ impl Render for NoticeView {
                 div()
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(WARN))
-                    .child(WARNING_TITLE),
+                    .child(WARNING_FIRST),
             )
-            .child(div().flex_1().child(self.0.clone()))
+            .child(format!("Falta: {}", self.warning.missing))
+            .children(install.map(|((name, command), input)| {
+                let command = command.to_string();
+                div()
+                    .flex()
+                    .gap_2()
+                    .items_center()
+                    .child(div().text_color(rgb(MUTED)).child(format!("{name}:")))
+                    .child(div().flex_1().child(input))
+                    .child(
+                        button("notice-copy", "Copiar", false).on_click(move |_, _, cx| {
+                            cx.write_to_clipboard(ClipboardItem::new_string(command.clone()))
+                        }),
+                    )
+            }))
+            .child(div().flex_1())
             .child(
                 div()
                     .flex()
-                    .justify_end()
-                    .gap_2()
+                    .items_center()
+                    .justify_between()
                     .child(
-                        button("notice-copy", "Copiar", false).on_click(move |_, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()))
-                        }),
+                        div()
+                            .id("notice-help")
+                            .text_color(rgb(ACCENT))
+                            .underline()
+                            .cursor_pointer()
+                            .child("Ajuda")
+                            .on_click(|_, _, cx| cx.open_url(HELP_URL)),
                     )
                     .child(button("notice-ok", "OK", true).on_click(|_, window, _| window.remove_window())),
             )

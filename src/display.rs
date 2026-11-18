@@ -14,10 +14,33 @@ pub enum Backend {
 #[derive(Debug, PartialEq, Eq)]
 pub enum Choice {
     /// Backend to use, with the fallback warning when Wayland replaces X11.
-    Use(Backend, Option<String>),
+    Use(Backend, Option<Warning>),
     /// No usable display: message for stderr, exit code != 0.
     Fail(String),
 }
+
+/// Fallback warning (REGRA_X11.md): 3 short lines; the dialog adds a clickable "Ajuda" and "Copiar".
+#[derive(Debug, PartialEq, Eq)]
+pub struct Warning {
+    pub missing: String,
+    /// PRETTY_NAME and the install command; None for a distro family not in the table.
+    pub install: Option<(String, &'static str)>,
+}
+
+impl Warning {
+    pub fn lines(&self) -> Vec<String> {
+        let mut lines = vec![WARNING_FIRST.to_string(), format!("Falta: {}", self.missing)];
+        lines.extend(self.install.iter().map(|(name, command)| format!("{name}: {command}")));
+        lines
+    }
+
+    /// Terminal and log (no link to click there, so the address goes in full).
+    pub fn text(&self) -> String {
+        format!("{}\nAjuda: {HELP_URL}", self.lines().join("\n"))
+    }
+}
+
+pub const WARNING_FIRST: &str = "X11 indisponivel; usando Wayland.";
 
 pub const USER_VAR: &str = "NMR5_BACKEND";
 pub const WARNING_TITLE: &str = "Modo de exibicao";
@@ -53,12 +76,11 @@ pub fn decide(var: impl Fn(&str) -> Option<String>, x_server: bool, os_release: 
             "Sem X11 e sem Wayland: falta {missing} e WAYLAND_DISPLAY nao esta definido. Ajuda: {HELP_URL}"
         ));
     }
-    let mut text = format!("X11 indisponivel; o programa esta usando Wayland (reserva). Falta: {missing}.");
-    if let Some(command) = install_command(os_release) {
+    let install = install_command(os_release).map(|command| {
         let name = os_field(os_release, "PRETTY_NAME").unwrap_or_else(|| "Linux".into());
-        text += &format!(" Para usar X11 em {name}: {command}.");
-    }
-    Choice::Use(Backend::Wayland, Some(format!("{text} Ajuda: {HELP_URL}")))
+        (name, command)
+    });
+    Choice::Use(Backend::Wayland, Some(Warning { missing, install }))
 }
 
 fn os_field(os_release: &str, key: &str) -> Option<String> {
@@ -98,9 +120,9 @@ mod tests {
     const WSL: [(&str, &str); 2] = [("DISPLAY", ":0"), ("WAYLAND_DISPLAY", "wayland-0")];
     const NO_X: [(&str, &str); 1] = [("WAYLAND_DISPLAY", "wayland-0")];
 
-    fn warning(os: &str) -> String {
+    fn warning(os: &str) -> Vec<String> {
         match run(&NO_X, false, os) {
-            Choice::Use(Backend::Wayland, Some(text)) => text,
+            Choice::Use(Backend::Wayland, Some(w)) => w.lines(),
             other => panic!("{other:?}"),
         }
     }
@@ -116,9 +138,19 @@ mod tests {
         let debian = "PRETTY_NAME=\"Debian GNU/Linux 13 (trixie)\"\nID=debian\n";
         assert_eq!(
             warning(debian),
-            "X11 indisponivel; o programa esta usando Wayland (reserva). Falta: servidor X (DISPLAY nao definido). \
-             Para usar X11 em Debian GNU/Linux 13 (trixie): sudo apt install xwayland. Ajuda: \
-             https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust#linux-x11-e-wayland"
+            [
+                "X11 indisponivel; usando Wayland.",
+                "Falta: servidor X (DISPLAY nao definido)",
+                "Debian GNU/Linux 13 (trixie): sudo apt install xwayland"
+            ]
+        );
+        let Choice::Use(_, Some(w)) = run(&NO_X, false, debian) else {
+            panic!()
+        };
+        assert!(
+            w.text().ends_with(
+                "xwayland\nAjuda: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust#linux-x11-e-wayland"
+            )
         );
         for (os, command) in [
             ("ID=ubuntu\nID_LIKE=debian", "sudo apt install xwayland"),
@@ -134,17 +166,15 @@ mod tests {
                 "sudo zypper install xwayland",
             ),
         ] {
-            assert!(warning(os).contains(&format!(": {command}. Ajuda: ")), "{os}");
+            assert!(warning(os)[2].ends_with(&format!(": {command}")), "{os}");
         }
-        // Other distro: what is missing and the help link, no command.
-        let other = warning("PRETTY_NAME=\"Void Linux\"\nID=void");
-        assert!(
-            other.contains("Falta: servidor X (DISPLAY nao definido). Ajuda: https://"),
-            "{other}"
-        );
+        // Other distro: what is missing, no command line.
+        assert_eq!(warning("PRETTY_NAME=\"Void Linux\"\nID=void").len(), 2);
         // DISPLAY set but no X server behind it.
         let dead = run(&WSL, false, "ID=debian");
-        assert!(matches!(dead, Choice::Use(Backend::Wayland, Some(t)) if t.contains("DISPLAY=:0 sem resposta")));
+        assert!(
+            matches!(dead, Choice::Use(Backend::Wayland, Some(w)) if w.missing == "servidor X (DISPLAY=:0 sem resposta)")
+        );
     }
 
     #[test]

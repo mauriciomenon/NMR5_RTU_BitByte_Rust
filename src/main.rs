@@ -720,9 +720,9 @@ fn install_panic_log() {
     }));
 }
 
-/// Linux: X11 first, Wayland as fallback (warning text returned), neither: message on stderr and exit 2.
+/// Linux: X11 first, Wayland as fallback (warning returned), neither: message on stderr and exit 2.
 #[cfg(target_os = "linux")]
-fn choose_display() -> Option<String> {
+fn choose_display() -> Option<nmr5_rtu_bitbyte_rust::display::Warning> {
     use nmr5_rtu_bitbyte_rust::display::{self, Backend, Choice};
     // ":N" / ":N.S" is the local socket /tmp/.X11-unix/XN (or its abstract twin); other forms are not probed.
     let x_server = |d: &str| {
@@ -744,9 +744,11 @@ fn choose_display() -> Option<String> {
             None
         }
         Choice::Use(Backend::Wayland, warning) => {
-            if let (Some(text), Some(dir)) = (&warning, nmr5_rtu_bitbyte_rust::log_dir()) {
-                eprintln!("{text}");
-                nmr5_rtu_bitbyte_rust::append_log(&dir, &format!("---- aviso: {text}"));
+            if let Some(w) = &warning {
+                eprintln!("{}", w.text());
+                if let Some(dir) = nmr5_rtu_bitbyte_rust::log_dir() {
+                    nmr5_rtu_bitbyte_rust::append_log(&dir, &format!("---- aviso\n{}", w.text()));
+                }
             }
             warning
         }
@@ -802,8 +804,8 @@ fn main() {
         .expect("main window is open");
         // Shown on every start while X11 is missing (REGRA_X11.md).
         #[cfg(target_os = "linux")]
-        if let Some(text) = display_warning {
-            notice::open(text, cx);
+        if let Some(warning) = display_warning {
+            notice::open(warning, cx);
         }
         // Closing the main window ends the app, even with the chart or Sobre still open.
         cx.on_window_closed(|cx| {
