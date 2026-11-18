@@ -208,15 +208,7 @@ impl Render for ChartView {
         for (x, y, ma, eng) in labeled {
             area = area
                 .child(label(plot.x(x) - 50., H - BOTTOM + 6., 100., format!("{}", x as i64)).text_color(rgb(TEXT)))
-                .child(
-                    label(
-                        plot.x(x) - 50.,
-                        H - BOTTOM + 24.,
-                        100.,
-                        analog::fmt_num(ma),
-                    )
-                    .text_color(rgb(MUTED)),
-                )
+                .child(label(plot.x(x) - 50., H - BOTTOM + 24., 100., analog::fmt_num(ma)).text_color(rgb(MUTED)))
                 .child(label(0., plot.y(y) - 9., LEFT - 8., analog::fmt_num(eng)).text_right());
         }
         let summary = format!(
