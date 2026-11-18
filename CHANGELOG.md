@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.4.0 - 2026-11-18
+
+Rodada 3 das 5 versoes (Web 0.4.0, Python 1.6.0, Java 7.7.0, C++ 1.6.0 e Rust 0.4.0), com os mesmos textos e
+vetores de teste.
+
+- SCALE agora e o Range sup direto (corrige perda de precisao com faixas extremas). Ate a 0.3.0 o SCALE era
+  recomposto como BIAS + inclinacao: 4-20 mA com faixa -10000000000000000..0.1 dava SCALE 0; agora da 0.1, no
+  Unipolar e no Bipolar. Os vetores de antes nao mudam (4-20 mA 0..100 continua BIAS -25, SCALE 100).
+- Conversor BITBYT/PNTNO (SOSTAT): nota "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a
+  referencia."; no "?": "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo e 4WAY de CD01, ECCANDE e 765kV.
+  Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1)."; PNTNO 0-2047 (PNTNO → BITBYT) mostra "Bloco 2WAY
+  sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO.".
+- Guia NMR5 revisado (tom formal, explicacoes mais completas, pontos fora da regra em UTRs padrao e a ambiguidade
+  do PNTNO 0-2047), com as figuras regeneradas.
+- Retoques: grafico com "ENG (SCADA)" no eixo vertical e as linhas "INT16" e "mA" no eixo horizontal, resumo na
+  fonte base e janela um pouco menor; o "?" do conversor na fonte base.
+
 ## 0.3.0 - 2026-11-17
 
 Correcao do conversor digital (SOSTAT), agora aba "Conversor BITBYT/PNTNO". A mesma correcao, com os mesmos textos e

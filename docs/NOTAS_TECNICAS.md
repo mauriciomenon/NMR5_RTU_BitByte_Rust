@@ -26,8 +26,10 @@ Fonte: planilha "Escala de conversao entre a UTR e o SCADA - Alexandre.xls" (Pla
     mA = (eng - min) * (20 - lim_inf) / (max - min) + lim_inf     lim_inf = 4, 0 ou -20 (bipolar)
     INT16: positivo INT(mA/20*32767); bipolar negativo ROUNDDOWN(mA/20*32768); unipolar negativo usa 32767
 
-Regra canonica das 5 versoes: a da versao Web 0.2.0 (logic.js, tests/calculadora_v2.mjs); as formulas acima sao as
-mesmas termo a termo, e os vetores de la estao nos testes daqui. Escolher Bipolar seleciona 0-20 mA; escolher 4-20
+Regra canonica das 5 versoes: a da versao Web 0.4.0 (logic.js, tests/calculadora_v2.mjs, tests/scale_scada.mjs); as
+formulas acima sao as mesmas termo a termo, e os vetores de la estao nos testes daqui. Desde a 0.4.0 o SCALE e o
+maximo (Range sup) direto, como no Java; ate a 0.3.0 era recomposto como BIAS + inclinacao e perdia precisao em
+faixas extremas (4-20 mA, -10000000000000000..0.1 dava SCALE 0; teste `extreme_range_scale_is_range_sup_exactly`). Escolher Bipolar seleciona 0-20 mA; escolher 4-20
 mA com Bipolar volta para Unipolar. Campos em "%.6g" (como Python) e HEX16 em minusculas.
 
 Caminhos inversos so onde a resposta e unica e exata:
@@ -40,8 +42,8 @@ Caminhos inversos so onde a resposta e unica e exata:
 
 ## Conversor BITBYT/PNTNO (SOSTAT, desde a 0.3.0)
 
-Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado), igual nas 5 versoes (canonica: Web 0.3.0, textos de
-TEXTOS_sostat.md). x = BITBYT (endereco IEC), n = PNTNO (ponto NM); ate a 0.2.0 a tela os chamava de "PTNO" e
+Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado), igual nas 5 versoes (canonica: Web 0.4.0, textos de
+TEXTOS_sostat.md e da rodada 3). x = BITBYT (endereco IEC), n = PNTNO (ponto NM); ate a 0.2.0 a tela os chamava de "PTNO" e
 "BitByte" (no codigo as funcoes guardam os nomes antigos: bitbyte_from_ptno = BITBYT -> PNTNO).
 
     1 bit:  10000-11023 -> (x - 10000) * 2          15000-16023 -> (x - 15000) * 2 + 2048

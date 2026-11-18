@@ -3283,7 +3283,7 @@ dependencies = [
 
 [[package]]
 name = "nmr5-rtu-bitbyte-rust"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "embed-resource",
  "gpui",
