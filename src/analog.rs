@@ -4,7 +4,7 @@
 //!   eng = BIAS + (SCALE - BIAS) * INT16 / 32767, SCALE = engineering value at INT16 32767.
 //!   4-20 mA: BIAS = (5*min - max) / 4, SCALE = max.   0-20 mA: BIAS = min, SCALE = max.
 //!   Bipolar (always 0-20 type, -20..+20 mA): min = value at -20 mA, BIAS = value at 0 mA, SCALE = max.
-//! Same formulas, term by term, as the Web version 0.2.0 (logic.js), so the 5 apps give the same numbers.
+//! Same formulas, term by term, as the Web version 0.4.0 (logic.js), so the 5 apps give the same numbers.
 
 pub const RAW_MIN: i64 = -32768;
 pub const RAW_MAX: i64 = 32767;
@@ -67,10 +67,10 @@ impl Scaling {
     }
 
     /// (BIAS, SCALE): BIAS is the value at INT16 0 (0 mA), SCALE the value at INT16 32767 (20 mA).
+    /// SCALE is Range sup itself (as the Java app): BIAS + slope lost it on extreme ranges (-1e16..0.1 gave 0).
     pub fn bias_scale(&self) -> (f64, f64) {
         let slope = self.hi * (self.max - self.min) / (self.hi - self.lo);
-        let bias = self.max - slope;
-        (bias, bias + slope)
+        (self.max - slope, self.max)
     }
 
     pub fn ma_from_eng(&self, eng: f64) -> f64 {
@@ -508,6 +508,17 @@ mod tests {
         assert_eq!(bias_scale(Ma4To20, Unipolar, -10., 10.), (-15., 10.));
         assert_eq!(bias_scale(Ma0To20, Unipolar, -36., 36.), (-36., 36.));
         assert_eq!(eng_from_int16(-25., 100., 32767), 100.);
+    }
+
+    #[test]
+    fn extreme_range_scale_is_range_sup_exactly() {
+        // 0.3.0 rebuilt SCALE as BIAS + slope and showed 0 here.
+        assert_eq!(bias_scale(Ma4To20, Unipolar, -1e16, 0.1).1, 0.1);
+        assert_eq!(bias_scale(Ma0To20, Bipolar, -1e16, 0.1).1, 0.1);
+        let c = calc(Ma4To20, Unipolar, "-10000000000000000", "0.1");
+        assert_eq!(c.text(Field::Scale), "0.1");
+        let c = calc(Ma0To20, Bipolar, "-10000000000000000", "0.1");
+        assert_eq!(c.text(Field::Scale), "0.1");
     }
 
     #[test]
