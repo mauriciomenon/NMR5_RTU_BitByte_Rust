@@ -8,15 +8,15 @@ use crate::analog::trim_py;
 
 pub const INVALID_INPUT: &str = "Entrada invalida ou fora das faixas do SDRM.";
 pub const ANALOG: &str = "Faixa 0-2047: mesmo numero (analogico, SOANLG).";
-pub const TWO_WAY: &str = "Bloco 2WAY sem timestamp (Secao 21).";
+pub const TWO_WAY: &str = "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO.";
 pub const PSEUDO: &str = "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui.";
 
 // Visible texts of the converter tab (TEXTOS_sostat.md sections 1, 2 and 4).
 pub const TAB: &str = "Conversor BITBYT/PNTNO";
 pub const TITLE: &str = "Conversao de Pontos SCADA";
-pub const SCOPE_LINE: &str = "Regra do SDRM Secao 21, valida para as UTRs padrao.";
-pub const SCOPE_TIP: &str =
-    "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria.";
+pub const SCOPE_LINE: &str = "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia.";
+pub const SCOPE_TIP: &str = "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo e 4WAY de CD01, ECCANDE e 765kV. \
+Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1).";
 pub const FIELD_LABEL: &str = "BITBYT (endereco IEC) ou PNTNO (ponto NM)";
 pub const TO_PNTNO: &str = "BITBYT \u{2192} PNTNO";
 pub const TO_PNTNO_TIP: &str = "Numero digitado = BITBYT (endereco IEC). Atalho: Enter";
@@ -500,14 +500,23 @@ mod tests {
     fn spec_texts() {
         assert_eq!(INVALID_INPUT, "Entrada invalida ou fora das faixas do SDRM.");
         assert_eq!(ANALOG, "Faixa 0-2047: mesmo numero (analogico, SOANLG).");
-        assert_eq!(TWO_WAY, "Bloco 2WAY sem timestamp (Secao 21).");
+        assert_eq!(
+            TWO_WAY,
+            "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
+        );
+        assert_eq!(ptno_from_bitbyte_result("2"), (10001, TWO_WAY, "Resultado"));
         assert_eq!(
             PSEUDO,
             "Faixa de pseudo ponto: BITBYT 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
         );
         assert_eq!(
+            SCOPE_LINE,
+            "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia."
+        );
+        assert_eq!(
             SCOPE_TIP,
-            "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP e UTRs pseudo. 4WAY de CD01, ECCANDE e 765kV: numeracao propria."
+            "Excecoes: SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo e 4WAY de CD01, ECCANDE e 765kV. \
+             Ha pontos divergentes tambem em UTRs padrao (ex.: UTR670-1)."
         );
         assert_eq!(TO_PNTNO, "BITBYT → PNTNO");
         assert_eq!(TO_BITBYT, "PNTNO → BITBYT");
