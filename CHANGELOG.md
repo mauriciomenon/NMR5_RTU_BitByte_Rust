@@ -16,6 +16,8 @@ vetores de teste.
   do PNTNO 0-2047), com as figuras regeneradas.
 - Retoques: grafico com "ENG (SCADA)" no eixo vertical e as linhas "INT16" e "mA" no eixo horizontal, resumo na
   fonte base e janela um pouco menor; o "?" do conversor na fonte base.
+- Registro de erro: se o app fechar por falha interna, hora, mensagem, local e backtrace vao para
+  `nmr5-rtu-bitbyte-rust-erro.log` (Windows `%LOCALAPPDATA%\NMR5`, Linux `~/.local/state/nmr5`).
 
 ## 0.3.0 - 2026-11-17
 

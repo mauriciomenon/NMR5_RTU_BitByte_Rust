@@ -31,6 +31,37 @@ pub fn rust_version() -> &'static str {
     option_env!("NMR5_RUSTC_VERSION").unwrap_or("(build dev)")
 }
 
+pub const PANIC_LOG: &str = "nmr5-rtu-bitbyte-rust-erro.log";
+
+/// Folder of the panic log: Windows %LOCALAPPDATA%\NMR5, Linux $XDG_STATE_HOME/nmr5 or ~/.local/state/nmr5.
+pub fn log_dir() -> Option<std::path::PathBuf> {
+    let var = |k| {
+        std::env::var_os(k)
+            .filter(|v| !v.is_empty())
+            .map(std::path::PathBuf::from)
+    };
+    if cfg!(windows) {
+        var("LOCALAPPDATA").map(|d| d.join("NMR5"))
+    } else {
+        var("XDG_STATE_HOME")
+            .map(|d| d.join("nmr5"))
+            .or_else(|| var("HOME").map(|h| h.join(".local/state/nmr5")))
+    }
+}
+
+/// Appends one report to the panic log. Called from the panic hook, so every IO error is ignored.
+pub fn append_panic_log(dir: &std::path::Path, report: &str) {
+    use std::io::Write;
+    let _ = std::fs::create_dir_all(dir);
+    let file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(dir.join(PANIC_LOG));
+    if let Ok(mut file) = file {
+        let _ = writeln!(file, "{report}");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]
@@ -52,5 +83,20 @@ mod tests {
         assert!(include_str!("../Cargo.toml").contains("license = \"GPL-2.0-or-later\""));
         assert!(include_str!("about.rs").contains("app::LICENSE_LINE"));
         assert_eq!(super::LICENSE_LINE, "Licenca: GPL v2 ou posterior");
+    }
+
+    #[test]
+    fn panic_log_creates_the_folder_and_appends() {
+        // Under target/ (git-ignored); the nested folder proves create_dir_all.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/panic-log-test/a/b");
+        let _ = std::fs::remove_dir_all(dir.parent().unwrap());
+        super::append_panic_log(&dir, "primeiro");
+        super::append_panic_log(&dir, "segundo");
+        let text = std::fs::read_to_string(dir.join(super::PANIC_LOG)).unwrap();
+        assert_eq!(text.lines().collect::<Vec<_>>(), ["primeiro", "segundo"]);
+        // A folder that cannot be created (a file is in the way) is ignored, no panic.
+        super::append_panic_log(&dir.join(super::PANIC_LOG).join("x"), "nada");
+        std::fs::remove_dir_all(dir.parent().unwrap()).unwrap();
+        assert!(super::log_dir().is_some_and(|d| d.ends_with("NMR5") || d.ends_with("nmr5")));
     }
 }

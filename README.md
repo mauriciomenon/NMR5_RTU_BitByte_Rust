@@ -117,6 +117,12 @@ clique numa linha Laranja/Violeta abre os 9 condutores). Canais: tipo como na ba
 de rede); Baud so em canal serial, IP e porta so em canal TCP. Os dados sao os mesmos arquivos `data/*.csv` da versao
 Python, embutidos no exe.
 
+## Registro de erro
+
+Se o app fechar por falha interna, o relatorio (hora, mensagem, local e backtrace) vai para
+`%LOCALAPPDATA%\NMR5\nmr5-rtu-bitbyte-rust-erro.log` (Windows) ou `$XDG_STATE_HOME/nmr5/` (sem a variavel:
+`~/.local/state/nmr5/`) no Linux.
+
 ## Build
 
 Ver `README-BUILD.txt`. Resumo: Rust (rustup, MSVC) + Windows SDK (fxc.exe), depois `.\build_w11_amd64.ps1`.
@@ -125,7 +131,7 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release --lib`: 40 testes (guia: JSON valido e toda figura citada embutida; vetores da planilha e do banco, SCALE = Range sup exato numa faixa extrema, bipolar, caminho inverso, campos que
+`cargo test --release --lib`: 41 testes (registro de erro; guia: JSON valido e toda figura citada embutida; vetores da planilha e do banco, SCALE = Range sup exato numa faixa extrema, bipolar, caminho inverso, campos que
 nao se apagam, gramatica de numeros, tabelas e cabos; no conversor: todos os vetores da auditoria do SOSTAT nos
 dois sentidos com titulo e mensagem, ida e volta dos 3072 enderecos, a varredura de -5 a 70000 contra a regra da
 0.2.0, que prova que nenhuma resposta que ja era numero mudou, so as 5 mensagens de -5 a 9000, nenhum texto da tela

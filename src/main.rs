@@ -697,7 +697,29 @@ fn plain_table(id: &'static str, headers: &[&str], rows: &data::Rows, note: &'st
         .into_any_element()
 }
 
+/// Panics also go to the log file (time, thread, message, location, backtrace); then the default hook runs.
+fn install_panic_log() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        if let Some(dir) = nmr5_rtu_bitbyte_rust::log_dir() {
+            // shortcut: Unix seconds (UTC) instead of a calendar date, std has no date formatting.
+            let time = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_secs());
+            let report = format!(
+                "---- unix {time}, versao {}, thread {}\n{info}\n{}",
+                nmr5_rtu_bitbyte_rust::APP_VERSION,
+                std::thread::current().name().unwrap_or("?"),
+                std::backtrace::Backtrace::force_capture()
+            );
+            nmr5_rtu_bitbyte_rust::append_panic_log(&dir, &report);
+        }
+        previous(info);
+    }));
+}
+
 fn main() {
+    install_panic_log();
     Application::new().run(|cx: &mut App| {
         input::bind_keys(cx);
         let bounds = Bounds::centered(None, size(px(1060.), px(760.)), cx);
