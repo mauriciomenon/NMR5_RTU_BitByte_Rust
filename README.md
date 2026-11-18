@@ -43,7 +43,7 @@ Funciona em X11 e Wayland (X11 preferido, ver abaixo).
 ## Linux: X11 e Wayland
 
 O programa abre em X11 sempre que houver servidor X (`DISPLAY`), inclusive num desktop Wayland (via XWayland).
-Sem servidor X, usa Wayland como reserva e mostra na abertura o aviso "Modo de exibicao" com o que falta e o comando
+Sem servidor X, usa Wayland como reserva e mostra na abertura o aviso "Modo de exibicao" com a causa e o comando
 de instalacao da distro (o mesmo texto vai para o terminal e para o registro de erro). Sem X11 e sem Wayland: mensagem
 no terminal e saida com codigo 2.
 

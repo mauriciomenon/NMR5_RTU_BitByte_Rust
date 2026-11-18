@@ -73,7 +73,7 @@ impl Render for NoticeView {
                     .text_color(rgb(WARN))
                     .child(WARNING_FIRST),
             )
-            .child(format!("Falta: {}", self.warning.missing))
+            .child(self.warning.cause.clone())
             .children(install.map(|((name, command), input)| {
                 let command = command.to_string();
                 div()

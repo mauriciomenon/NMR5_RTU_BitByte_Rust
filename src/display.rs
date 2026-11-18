@@ -22,14 +22,15 @@ pub enum Choice {
 /// Fallback warning (REGRA_X11.md): 3 short lines; the dialog adds a clickable "Ajuda" and "Copiar".
 #[derive(Debug, PartialEq, Eq)]
 pub struct Warning {
-    pub missing: String,
+    /// Line 2, the fact itself (no "Falta:" label): "Servidor X nao definido (DISPLAY)".
+    pub cause: String,
     /// PRETTY_NAME and the install command; None for a distro family not in the table.
     pub install: Option<(String, &'static str)>,
 }
 
 impl Warning {
     pub fn lines(&self) -> Vec<String> {
-        let mut lines = vec![WARNING_FIRST.to_string(), format!("Falta: {}", self.missing)];
+        let mut lines = vec![WARNING_FIRST.to_string(), self.cause.clone()];
         lines.extend(self.install.iter().map(|(name, command)| format!("{name}: {command}")));
         lines
     }
@@ -67,20 +68,20 @@ pub fn decide(var: impl Fn(&str) -> Option<String>, x_server: bool, os_release: 
         return Choice::Use(Backend::X11, None);
     }
     // WAYLAND_DISPLAY set but empty is also a user choice (X11 only): no fallback then.
-    let missing = match &display {
-        None => "servidor X (DISPLAY nao definido)".to_string(),
-        Some(d) => format!("servidor X (DISPLAY={d} sem resposta)"),
+    let cause = match &display {
+        None => "Servidor X nao definido (DISPLAY)".to_string(),
+        Some(d) => format!("Servidor X sem resposta (DISPLAY={d})"),
     };
     if wayland.is_none() {
         return Choice::Fail(format!(
-            "Sem X11 e sem Wayland: falta {missing} e WAYLAND_DISPLAY nao esta definido. Ajuda: {HELP_URL}"
+            "Sem X11 e sem Wayland. {cause}; WAYLAND_DISPLAY nao definido. Ajuda: {HELP_URL}"
         ));
     }
     let install = install_command(os_release).map(|command| {
         let name = os_field(os_release, "PRETTY_NAME").unwrap_or_else(|| "Linux".into());
         (name, command)
     });
-    Choice::Use(Backend::Wayland, Some(Warning { missing, install }))
+    Choice::Use(Backend::Wayland, Some(Warning { cause, install }))
 }
 
 fn os_field(os_release: &str, key: &str) -> Option<String> {
@@ -141,7 +142,7 @@ mod tests {
             warning(debian),
             [
                 "X11 indisponivel; usando Wayland.",
-                "Falta: servidor X (DISPLAY nao definido)",
+                "Servidor X nao definido (DISPLAY)",
                 "Debian GNU/Linux 13 (trixie): sudo apt install xwayland"
             ]
         );
@@ -174,7 +175,7 @@ mod tests {
         // DISPLAY set but no X server behind it.
         let dead = run(&WSL, false, "ID=debian");
         assert!(
-            matches!(dead, Choice::Use(Backend::Wayland, Some(w)) if w.missing == "servidor X (DISPLAY=:0 sem resposta)")
+            matches!(dead, Choice::Use(Backend::Wayland, Some(w)) if w.cause == "Servidor X sem resposta (DISPLAY=:0)")
         );
     }
 
@@ -197,6 +198,6 @@ mod tests {
         let Choice::Fail(message) = run(&[], false, "ID=debian") else {
             panic!()
         };
-        assert!(message.starts_with("Sem X11 e sem Wayland: falta servidor X (DISPLAY nao definido)"));
+        assert!(message.starts_with("Sem X11 e sem Wayland. Servidor X nao definido (DISPLAY)"));
     }
 }
