@@ -9,9 +9,9 @@ mod input;
 mod notice;
 
 use gpui::{
-    App, Application, Bounds, ClipboardItem, Context, Entity, FocusHandle, FontWeight, KeyBinding, MouseButton,
-    MouseDownEvent, Pixels, Point, SharedString, Stateful, TitlebarOptions, Window, WindowBounds, WindowHandle,
-    WindowOptions, actions, div, prelude::*, px, rgb, size,
+    App, Application, Bounds, ClipboardItem, Context, Entity, FocusHandle, FontStyle, FontWeight, HighlightStyle,
+    KeyBinding, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Stateful, StyledText, TitlebarOptions,
+    Window, WindowBounds, WindowHandle, WindowOptions, actions, div, prelude::*, px, rgb, size,
 };
 use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
@@ -515,14 +515,20 @@ impl MainView {
             .child(section(bitbyte::TITLE))
             .child(self.render_converter_line(true, cx))
             .child(self.render_converter_line(false, cx))
-            // The ranges and the reference sit at the bottom, apart from the converter.
+            // Owner 19/11: the ranges sit halfway between the converter and the reference, which is at the bottom.
             .child(div().flex_1())
-            .child(section(bitbyte::RANGE_TITLE).mt_2())
-            // A row parent: the table takes its content width, not the window's.
-            .child(div().flex().child(self.table_view(T_RANGES, false, cx).flex_none()))
+            .child(section(bitbyte::RANGE_TITLE))
+            .child(self.table_view(T_RANGES, false, cx))
+            .child(div().flex_1())
             .child(section(bitbyte::REFERENCE_TITLE))
-            .child(div().child(bitbyte::SCOPE_LINE))
-            .child(div().text_color(rgb(MUTED)).child(bitbyte::EXCEPTIONS))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .text_size(px(11.))
+                    .child(bitbyte::SCOPE_LINE)
+                    .child(bitbyte::EXCEPTIONS),
+            )
     }
 
     /// Show the computed texts; the field being typed already holds its own text.
@@ -672,6 +678,15 @@ impl MainView {
             widths[2].0 += 16.;
         }
         let formula = headers.iter().position(|h| h == "Regra");
+        // A rule is shown one equation per line: the column is as wide as its longest equation.
+        if let Some(f) = formula {
+            let longest = rows
+                .iter()
+                .flat_map(|r| r[f].split("; "))
+                .map(|l| l.chars().count())
+                .max();
+            widths[f].0 = widths[f].0.min(longest.unwrap_or(0) as f32 * 8. + 20.);
+        }
         let all = self.selection.is_some_and(|s| s.table == id && s.row.is_none());
         let body = shown.into_iter().enumerate().map(|(n, cells)| {
             let picked = self
@@ -1085,16 +1100,49 @@ fn cell(text: &str, (w, align): Col, formula: bool) -> gpui::Div {
         .min_w_0()
         .px_2()
         .py_1()
-        .whitespace_nowrap()
-        // Formula font for the rules (− · ⌊ ⌋); elsewhere the font falls back to the default.
-        .when(formula, |d| d.font_family("Cambria Math"))
-        .child(text.to_string());
+        .whitespace_nowrap();
+    let cell = if formula {
+        cell.child(equations(text))
+    } else {
+        cell.child(text.to_string())
+    };
     // The header follows its column (REGRA_VISUAL.md).
     match align {
         data::Align::Left => cell,
         data::Align::Center => cell.text_center(),
         data::Align::Right => cell.text_right(),
     }
+}
+
+/// A rule typeset as equations: one per line ("; " separates them), every "=" in the column at the same place
+/// (the left sides are right aligned in a fixed width), and the variable d in italics, as in a math text.
+fn equations(rule: &str) -> gpui::Div {
+    div().flex().flex_col().children(rule.split("; ").map(|line| {
+        let Some((left, right)) = line.split_once(" = ") else {
+            return div().child(line.to_string());
+        };
+        let italic = HighlightStyle {
+            font_style: Some(FontStyle::Italic),
+            ..Default::default()
+        };
+        let d = right
+            .char_indices()
+            .filter(|&(i, c)| c == 'd' && !is_word(right, i, 1))
+            .map(move |(i, _)| (i..i + 1, italic));
+        let left_text = StyledText::new(left.to_string()).with_highlights((left == "d").then_some((0..1, italic)));
+        div()
+            .flex()
+            // shortcut: "PNTNO" in 14 px Segoe UI is about 48 px; a longer left side would need a measured width.
+            .child(div().w(px(50.)).flex_none().text_right().child(left_text))
+            .child(div().px_1().child("="))
+            .child(StyledText::new(right.to_string()).with_highlights(d.collect::<Vec<_>>()))
+    }))
+}
+
+/// True when the `len` bytes at `i` of `text` touch a letter on either side (part of a word, as in "mod").
+fn is_word(text: &str, i: usize, len: usize) -> bool {
+    let letter = |c: Option<char>| c.is_some_and(char::is_alphanumeric);
+    letter(text[..i].chars().next_back()) || letter(text[i + len..].chars().next())
 }
 
 /// Panics also go to the log file (time, thread, message, location, backtrace); then the default hook runs.

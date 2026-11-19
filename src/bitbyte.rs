@@ -16,9 +16,9 @@ pub const PSEUDO: &str =
 pub const TAB: &str = "Conversor BITBYTE/PNTNO";
 pub const TITLE: &str = "Conversao de Pontos SCADA";
 pub const REFERENCE_TITLE: &str = "Referencia";
-pub const SCOPE_LINE: &str = "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia.";
+pub const SCOPE_LINE: &str = "SDRM Secao 21 e banco de dados do SCADA NMR5.";
 pub const EXCEPTIONS: &str =
-    "Excecoes (nao sao UTRs): SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo, 4WAY de CD01, ECCANDE e 765kV.";
+    "SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao seguem a regra acima.";
 pub const TO_PNTNO: &str = "BITBYTE \u{2192} PNTNO";
 pub const TO_BITBYT: &str = "PNTNO \u{2192} BITBYTE";
 pub const CONVERT: &str = "Converter";
@@ -26,7 +26,8 @@ pub const RESULT: &str = "Resultado";
 pub const NO_NUMBER: &str = "--";
 pub const RANGE_TITLE: &str = "Faixas aceitas pelo conversor";
 pub const RANGE_HEADERS: [&str; 4] = ["Tipo", "BITBYTE", "PNTNO", "Regra"];
-// Rules in formula notation: U+2212 minus, U+00B7 product, U+230A/U+230B floor.
+// Rules in formula notation: U+2212 minus, U+00B7 product; "div" (integer division) pairs with "mod" (the floor
+// brackets fell back to a font where they read as L and J).
 pub const RANGES: [[&str; 4]; 8] = [
     ["Analogico", "0-2047", "0-2047", "PNTNO = BITBYTE"],
     [
@@ -48,10 +49,10 @@ pub const RANGES: [[&str; 4]; 8] = [
     ["Pseudo ponto", "-", "7000-8192", "PNTNO \u{2192} BITBYTE da 0"],
 ];
 const BLOCK_RULES: [&str; 4] = [
-    "d = BITBYTE \u{2212} 20000; PNTNO = 16\u{b7}\u{230a}d/8\u{230b} + (d mod 8) + 4096",
-    "d = BITBYTE \u{2212} 25000; PNTNO = 16\u{b7}\u{230a}d/8\u{230b} + (d mod 8) + 4608",
-    "d = BITBYTE \u{2212} 33000; PNTNO = 16\u{b7}\u{230a}d/8\u{230b} + (d mod 8) + 5120",
-    "d = BITBYTE \u{2212} 36000; PNTNO = 16\u{b7}\u{230a}d/8\u{230b} + (d mod 8) + 5632",
+    "d = BITBYTE \u{2212} 20000; PNTNO = 16\u{b7}(d div 8) + (d mod 8) + 4096",
+    "d = BITBYTE \u{2212} 25000; PNTNO = 16\u{b7}(d div 8) + (d mod 8) + 4608",
+    "d = BITBYTE \u{2212} 33000; PNTNO = 16\u{b7}(d div 8) + (d mod 8) + 5120",
+    "d = BITBYTE \u{2212} 36000; PNTNO = 16\u{b7}(d div 8) + (d mod 8) + 5632",
 ];
 
 /// Optional sign and ASCII digits after trimming; -1 for anything else (and for negatives' callers).
@@ -474,18 +475,18 @@ mod tests {
             PSEUDO,
             "Faixa de pseudo ponto: BITBYTE 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
         );
-        assert_eq!(
-            SCOPE_LINE,
-            "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a referencia."
-        );
-        // Owner 2026-11-18: written under the rule (no tooltip), no UTR670-1 divergence.
+        // Owner 2026-11-19: the reference says only these two lines (written, no tooltip).
+        assert_eq!(SCOPE_LINE, "SDRM Secao 21 e banco de dados do SCADA NMR5.");
         assert_eq!(
             EXCEPTIONS,
-            "Excecoes (nao sao UTRs): SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs pseudo, 4WAY de CD01, ECCANDE e 765kV."
+            "SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao seguem a regra acima."
         );
         assert_eq!(TO_PNTNO, "BITBYTE → PNTNO");
         assert_eq!(TO_BITBYT, "PNTNO → BITBYTE");
-        assert_eq!(RANGES[3][3], "d = BITBYTE − 20000; PNTNO = 16·⌊d/8⌋ + (d mod 8) + 4096");
+        assert_eq!(
+            RANGES[3][3],
+            "d = BITBYTE − 20000; PNTNO = 16·(d div 8) + (d mod 8) + 4096"
+        );
     }
 
     // Each written rule gives the converter's answer at both ends of its range.
