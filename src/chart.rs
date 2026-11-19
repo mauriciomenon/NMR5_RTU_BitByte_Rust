@@ -1,6 +1,6 @@
 //! Scale chart, like "Grafico 1" of the spreadsheet: SCADA engineering value against INT16 (and mA), with the
-//! 5 table points and the current value. It follows the calculator live, in its own window (Exibir > Grafico) and,
-//! when the main window has the height, under the 5-point table.
+//! 5 table points and the current value. It follows the calculator live, small beside the calculator fields and
+//! large in its own window (Grafico button, Exibir > Grafico).
 
 use gpui::{
     App, Bounds, Context, Entity, FontWeight, PathBuilder, Pixels, Window, WindowBounds, WindowHandle, WindowOptions,
@@ -17,8 +17,6 @@ const LEFT: f32 = 90.;
 const RIGHT: f32 = 30.;
 const TOP: f32 = 34.;
 const BOTTOM: f32 = 60.;
-/// Height of the summary and "Valor atual" lines around the plot, with their gaps.
-pub const TEXT_HEIGHT: f32 = 80.;
 
 #[derive(Clone, Copy)]
 struct Plot {
@@ -92,12 +90,12 @@ impl Render for ChartView {
             .text_color(rgb(TEXT))
             .font_family("Segoe UI")
             .text_size(px(14.))
-            .child(body(&calc, W, H))
+            .child(body(&calc, W, H, false))
     }
 }
 
-/// Summary line, plot of w x h pixels and current value line.
-pub fn body(calc: &Calc, w: f32, h: f32) -> gpui::Div {
+/// Summary line, plot of w x h pixels and current value line; `small` (beside the calculator fields): the plot only.
+pub fn body(calc: &Calc, w: f32, h: f32, small: bool) -> gpui::Div {
     let root = div().flex().flex_col().gap_2();
     let (Ok((min, max, bias, scale)), Some(rows)) = (calc.range(), calc.table()) else {
         return root.child("Escala invalida.");
@@ -221,6 +219,9 @@ pub fn body(calc: &Calc, w: f32, h: f32) -> gpui::Div {
             .child(label(plot.x(x) - 50., h - BOTTOM + 6., 100., format!("{}", x as i64)).text_color(rgb(TEXT)))
             .child(label(plot.x(x) - 50., h - BOTTOM + 24., 100., analog::fmt_num(ma)).text_color(rgb(MUTED)))
             .child(label(0., plot.y(y) - 9., LEFT - 8., analog::fmt_num(eng)).text_right());
+    }
+    if small {
+        return root.child(area);
     }
     let summary = format!(
         "{} {}   min {}   max {}   BIAS {}   SCALE {}",

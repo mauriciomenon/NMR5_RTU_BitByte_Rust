@@ -15,8 +15,11 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao seguem a regra acima."
 - Canais e protocolos: IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
 - Cabos: marcas ▸/▾ no numero do par; linhas de grupo e condutores abertos com o visual das linhas comuns.
-- Calculadora: com altura (ex.: maximizada) o grafico aparece abaixo da tabela de 5 pontos; o botao Grafico continua
-  na linha do transdutor e abre a janela separada.
+- Calculadora: campos mais estreitos e um grafico pequeno a direita deles, que acompanha o calculo; o botao Grafico
+  continua na linha do transdutor e abre o grande. Mais espaco entre as secoes. "Tabela de 5 pontos" virou
+  "Tabela", com a coluna Ponto (0% a 100%), a linha "Atual" com o valor calculado e os valores centralizados como
+  na tabela de faixas do Conversor.
+- Todas as abas: espaco entre a barra de abas e o primeiro conteudo.
 - Guia NMR5: figuras e tabelas cabem na largura da janela (a linha "4-20 mA a partir de 0 ..." passava da borda
   direita; agora o texto quebra dentro da celula), mais espaco em volta das caixas, botao "Abrir no navegador"
   (Ajuda > Guia no navegador) com a versao web, de texto selecionavel.

@@ -162,7 +162,8 @@ fn tab_table(tab: Tab) -> &'static str {
     }
 }
 
-const ANALOG_HEADERS: [&str; 5] = [
+const ANALOG_HEADERS: [&str; 6] = [
+    "Ponto",
     "Valor de engenharia",
     "Corrente (mA)",
     "INT16",
@@ -555,7 +556,7 @@ impl MainView {
             .flex()
             .flex_col()
             .gap_1()
-            .w(px(190.))
+            .w(px(FIELD_W))
             .child(
                 div()
                     .id(field_label(f))
@@ -596,11 +597,16 @@ impl MainView {
         } else {
             c.status.clone()
         };
-        let embedded = embedded_chart_size(window.viewport_size());
+        let fields =
+            |list: [Field; 4], cx: &mut Context<Self>| div().flex().gap_3().children(list.map(|f| self.labeled(f, cx)));
+        // Owner 19/11: narrower fields, and a small chart beside them that follows the calculation.
+        let left = 4. * FIELD_W + 3. * 12.;
+        let chart_w = (f32::from(window.viewport_size().width) - 2. * 16. - left - 24.).min(chart::W);
+        // One block per section, with room between blocks.
         div()
             .flex()
             .flex_col()
-            .gap_3()
+            .gap_6()
             .child(
                 div()
                     .flex()
@@ -622,27 +628,48 @@ impl MainView {
                             .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
                     ),
             )
-            .child(section("Escala (UTR → SCADA)"))
             .child(
                 div()
                     .flex()
-                    .gap_3()
-                    .children([Field::Min, Field::Max, Field::Bias, Field::Scale].map(|f| self.labeled(f, cx))),
+                    .justify_between()
+                    .gap_6()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .flex_none()
+                            .w(px(left))
+                            .gap_6()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .child(section("Escala (UTR → SCADA)"))
+                                    .child(fields([Field::Min, Field::Max, Field::Bias, Field::Scale], cx)),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_2()
+                                    .child(section("Valor"))
+                                    .child(fields([Field::Eng, Field::Ma, Field::Int16, Field::Hex16], cx))
+                                    .child(div().text_color(rgb(status_color)).child(status)),
+                            ),
+                    )
+                    .when(chart_w >= 240., |d| {
+                        d.child(chart::body(&self.calc, chart_w, SMALL_CHART_H, true))
+                    }),
             )
-            .child(section("Valor"))
             .child(
                 div()
                     .flex()
-                    .gap_3()
-                    .children([Field::Eng, Field::Ma, Field::Int16, Field::Hex16].map(|f| self.labeled(f, cx))),
+                    .flex_col()
+                    .gap_2()
+                    .child(section("Tabela"))
+                    .child(self.table_view(T_ANALOG, false, cx)),
             )
-            .child(div().text_color(rgb(status_color)).child(status))
-            .child(section("Tabela de 5 pontos"))
-            .child(self.table_view(T_ANALOG, false, cx))
-            .when_some(embedded, |d, (w, h)| {
-                d.child(section("Grafico da escala"))
-                    .child(chart::body(&self.calc, w, h))
-            })
     }
 
     /// A table whose cells can be selected (click) and copied (right click, Editar menu). Scrolling tables fill
@@ -676,6 +703,10 @@ impl MainView {
         let mut widths = column_widths(&header_refs, rows.iter());
         if groups.iter().any(Option::is_some) {
             widths[2].0 += 16.;
+        }
+        // Owner 19/11: the calculator table follows the converter's ranges table (label left, values centered).
+        if id == T_ANALOG {
+            widths.iter_mut().skip(1).for_each(|w| w.1 = data::Align::Center);
         }
         let formula = headers.iter().position(|h| h == "Regra");
         // A rule is shown one equation per line: the column is as wide as its longest equation.
@@ -812,29 +843,61 @@ impl MainView {
     }
 }
 
-/// Plot size of the chart under the 5-point table, when the window has the height for it (e.g. maximized).
-fn embedded_chart_size(viewport: gpui::Size<Pixels>) -> Option<(f32, f32)> {
-    // Menu, tabs, fields and the 5-point table take about this much; 0.4.0 maximized capture: table ends at 627.
-    const ABOVE: f32 = 660.;
-    let h = f32::from(viewport.height) - ABOVE - chart::TEXT_HEIGHT - 40.;
-    let w = (f32::from(viewport.width) - 40.).min(1400.);
-    (h >= 240.).then_some((w, h.min(chart::H + 60.)))
-}
+/// Width of a calculator field; height of the small chart beside the Escala and Valor fields (about their height).
+const FIELD_W: f32 = 140.;
+const SMALL_CHART_H: f32 = 210.;
 
+/// The 5 points (0% to 100% of the range) and the value of the calculator ("Atual"), in INT16 order. A current value
+/// on one of the points marks that row instead of repeating it.
 fn analog_rows(c: &Calc) -> data::Rows {
-    c.table()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| {
-            vec![
-                analog::fmt_num(r.eng),
-                analog::fmt_num(r.ma),
-                r.int16.map_or("--".into(), |v| v.to_string()),
-                r.int16.map_or("--".into(), analog::hex16),
-                r.scada_eng.map_or("--".into(), analog::fmt_num),
-            ]
+    let points = c.table().unwrap_or_default();
+    let mut rows: Vec<(Option<i64>, Vec<String>)> = points
+        .iter()
+        .enumerate()
+        .map(|(k, r)| {
+            (
+                r.int16,
+                vec![
+                    format!("{}%", k * 25),
+                    analog::fmt_num(r.eng),
+                    analog::fmt_num(r.ma),
+                    r.int16.map_or("--".into(), |v| v.to_string()),
+                    r.int16.map_or("--".into(), analog::hex16),
+                    r.scada_eng.map_or("--".into(), analog::fmt_num),
+                ],
+            )
         })
-        .collect()
+        .collect();
+    let current = analog::parse_int16(c.text(Field::Int16))
+        .ok()
+        .filter(|_| c.status.is_empty());
+    if let (Some(raw), Ok((_, _, bias, scale))) = (current, c.range()) {
+        match rows.iter_mut().find(|(int16, _)| *int16 == Some(raw)) {
+            Some((_, row)) => row[0] = format!("Atual ({})", row[0]),
+            None => {
+                let at = rows
+                    .iter()
+                    .take_while(|(int16, _)| int16.is_some_and(|v| v < raw))
+                    .count();
+                let text = |f: Field| c.text(f).to_string();
+                rows.insert(
+                    at,
+                    (
+                        Some(raw),
+                        vec![
+                            "Atual".into(),
+                            text(Field::Eng),
+                            text(Field::Ma),
+                            text(Field::Int16),
+                            text(Field::Hex16),
+                            analog::fmt_num(analog::eng_from_int16(bias, scale, raw)),
+                        ],
+                    ),
+                );
+            }
+        }
+    }
+    rows.into_iter().map(|(_, row)| row).collect()
 }
 
 /// Hover text of a button, row or label (GPUI shows it after a short delay).
@@ -995,16 +1058,22 @@ impl Render for MainView {
                 .on_mouse_down(MouseButton::Left, cx.listener(close))
                 .on_mouse_down(MouseButton::Right, cx.listener(close))
         });
-        let content =
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_h_0()
-                .gap_3()
-                .p_4()
-                .child(div().flex().gap_1().border_b_1().border_color(rgb(BORDER)).children(
-                    TABS.iter().enumerate().map(|(i, &(tab, label))| {
+        let content = div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .gap_3()
+            .p_4()
+            // mb_3: room between the tabs and the first content of every tab (owner 19/11).
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .mb_3()
+                    .border_b_1()
+                    .border_color(rgb(BORDER))
+                    .children(TABS.iter().enumerate().map(|(i, &(tab, label))| {
                         let active = self.tab == tab;
                         div()
                             .id(label)
@@ -1016,24 +1085,24 @@ impl Render for MainView {
                             .when(active, |d| d.font_weight(FontWeight::BOLD))
                             .child(label)
                             .on_click(cx.listener(move |this, _, window, cx| this.show_tab(i, window, cx)))
-                    }),
-                ))
-                .map(|d| match self.tab {
-                    Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
-                    Tab::BitByte => d.child(self.render_bitbyte(cx).into_any_element()),
-                    Tab::Rtu => d.child(
-                        self.render_plain(T_RTU, None, Some(data::RTU_NOTE), cx)
-                            .into_any_element(),
-                    ),
-                    Tab::Channels => d.child(
-                        self.render_plain(T_CHANNELS, None, Some(data::CHANNEL_NOTE), cx)
-                            .into_any_element(),
-                    ),
-                    Tab::Cables => d.child(
-                        self.render_plain(T_CABLES, Some(data::CABLE_TITLE), None, cx)
-                            .into_any_element(),
-                    ),
-                });
+                    })),
+            )
+            .map(|d| match self.tab {
+                Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
+                Tab::BitByte => d.child(self.render_bitbyte(cx).into_any_element()),
+                Tab::Rtu => d.child(
+                    self.render_plain(T_RTU, None, Some(data::RTU_NOTE), cx)
+                        .into_any_element(),
+                ),
+                Tab::Channels => d.child(
+                    self.render_plain(T_CHANNELS, None, Some(data::CHANNEL_NOTE), cx)
+                        .into_any_element(),
+                ),
+                Tab::Cables => d.child(
+                    self.render_plain(T_CABLES, Some(data::CABLE_TITLE), None, cx)
+                        .into_any_element(),
+                ),
+            });
         div()
             .relative()
             .size_full()
@@ -1256,6 +1325,11 @@ fn main() {
                     c.input.update(cx, |input, cx| input.set_text(&text, cx));
                     view.convert(to_pntno, cx);
                 }
+            }
+            // "--eng X" types X in Valor de engenharia (the current value off the 5 points, for captures).
+            if let Some(text) = value("--eng") {
+                view.calc.edit(Field::Eng, &text);
+                view.sync_fields(cx);
             }
             view.open_menu = value("--menu")
                 .and_then(|m| m.parse().ok())

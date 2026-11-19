@@ -90,8 +90,12 @@ Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banc
 
 Exibir > Grafico da escala (ou o botao Grafico na linha do transdutor, a direita) abre uma janela como o grafico da planilha:
 ENG (valor de engenharia do SCADA) x INT16 (com a corrente em mA embaixo), a reta da regra, os 5 pontos da
-tabela e, em vermelho, o valor atual da calculadora. Acompanha a calculadora ao vivo. Com altura (ex.: janela
-maximizada) o grafico aparece tambem abaixo da tabela de 5 pontos; o botao Grafico continua abrindo a janela.
+tabela e, em vermelho, o valor atual da calculadora. Acompanha a calculadora ao vivo. Desde a 0.5.0 um grafico
+pequeno fica a direita dos campos Escala e Valor; o botao Grafico abre o grande.
+
+A "Tabela" abaixo tem a coluna Ponto (0%, 25%, 50%, 75%, 100% da faixa) e a linha "Atual", com o valor da
+calculadora na ordem do INT16 (sobre um dos pontos, a linha do ponto vira "Atual (0%)", por exemplo). Valores
+centralizados, como na tabela de faixas do Conversor.
 
 ## Conversor BITBYTE/PNTNO
 
