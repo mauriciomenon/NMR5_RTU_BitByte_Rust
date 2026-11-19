@@ -8,13 +8,15 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   Ctrl+A); clique seleciona a celula; clique direito em celulas (Copiar valor / linha / tabela), cabecalhos
   (Copiar cabecalho / tabela) e campos (Copiar valor). Duplo clique num campo seleciona o texto.
 - Menus Arquivo / Editar / Exibir / Ajuda com atalhos (Ctrl+1..5 abas, Ctrl+G grafico, F1 guia, Ctrl+Q sair).
-- Conversor: BITBYTE na tela; uma linha por sentido com Converter e resultado selecionavel; sem Limpar; tabela de
-  faixas na largura do conteudo, regras em notacao de formula (−, ·, ⌊ ⌋); bloco "Referencia" embaixo com as
-  excecoes escritas (sem tooltip, sem citar UTR670-1).
+- Conversor: BITBYTE na tela; uma linha por sentido com Converter (azul, como na 0.4.0) e resultado selecionavel;
+  sem Limpar. Embaixo, separados do conversor: a tabela de faixas, na largura do conteudo, com as regras em notacao
+  de formula (−, ·, ⌊ ⌋), e o bloco "Referencia" com as excecoes escritas (sem tooltip, sem citar UTR670-1).
 - Canais e protocolos: IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
 - Cabos: marcas ▸/▾ no numero do par; linhas de grupo e condutores abertos com o visual das linhas comuns.
-- Calculadora: com altura (ex.: maximizada) o grafico aparece abaixo da tabela, com "Abrir em janela".
-- Guia NMR5: figuras encolhem para caber na janela, mais espaco em volta das caixas, botao "Abrir no navegador"
+- Calculadora: com altura (ex.: maximizada) o grafico aparece abaixo da tabela de 5 pontos; o botao Grafico continua
+  na linha do transdutor e abre a janela separada.
+- Guia NMR5: figuras e tabelas cabem na largura da janela (a linha "4-20 mA a partir de 0 ..." passava da borda
+  direita; agora o texto quebra dentro da celula), mais espaco em volta das caixas, botao "Abrir no navegador"
   (Ajuda > Guia no navegador) com a versao web, de texto selecionavel.
 
 ## 0.4.0 - 2026-11-18

@@ -4,7 +4,7 @@ Ferramenta do SCADA NMR5 em Rust com GPUI (a biblioteca de interface do editor Z
 Web, Java, C++ e Python: calculadora analogica, conversor BITBYT/PNTNO e as tabelas de UTRs, canais/protocolos e
 cabos.
 
-Versao 0.4.0. Titulo da janela: "NMR5 RTU BitByte 0.4.0 - Rust". Ajuda > Sobre mostra versao, numero e
+Versao 0.5.0. Titulo da janela: "NMR5 RTU BitByte 0.5.0 - Rust". Ajuda > Sobre mostra versao, numero e
 data do build, versoes de Rust e GPUI, a licenca e os links (clicaveis) dos repositorios GitHub e GitLab
 (github.com/mauriciomenon/NMR5_RTU_BitByte_Rust e gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust).
 Historico de versoes: CHANGELOG.md.
@@ -15,9 +15,9 @@ Em `dist\w11\amd64\` (gerado por `.\build_w11_amd64.ps1`):
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-0.4.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
-| `nmr5-rtu-bitbyte-rust-0.4.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
-| `nmr5-rtu-bitbyte-rust-0.4.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
+| `nmr5-rtu-bitbyte-rust-0.5.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
+| `nmr5-rtu-bitbyte-rust-0.5.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-0.5.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 Nao precisa de runtime: o exe e estatico em relacao ao Rust e usa so DLLs do proprio Windows (DirectX 11,
@@ -30,9 +30,9 @@ Em `dist/debian/amd64/` (gerado por `./build_debian_amd64.sh`; do Windows, pelo 
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-0.4.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-0.4.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
-| `nmr5-rtu-bitbyte-rust-0.4.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
-| `nmr5-rtu-bitbyte-rust-0.4.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-0.5.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-0.5.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
+| `nmr5-rtu-bitbyte-rust-0.5.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
+| `nmr5-rtu-bitbyte-rust-0.5.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 O GPUI desenha com Vulkan: precisa de `libvulkan1` e de um driver Vulkan (o da placa de video, ou
@@ -90,13 +90,15 @@ Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banc
 
 Exibir > Grafico da escala (ou o botao Grafico na linha do transdutor, a direita) abre uma janela como o grafico da planilha:
 ENG (valor de engenharia do SCADA) x INT16 (com a corrente em mA embaixo), a reta da regra, os 5 pontos da
-tabela e, em vermelho, o valor atual da calculadora. Acompanha a calculadora ao vivo.
+tabela e, em vermelho, o valor atual da calculadora. Acompanha a calculadora ao vivo. Com altura (ex.: janela
+maximizada) o grafico aparece tambem abaixo da tabela de 5 pontos; o botao Grafico continua abrindo a janela.
 
 ## Conversor BITBYTE/PNTNO
 
 Conversor de pontos digitais (SOSTAT). Desde a 0.5.0, uma linha por sentido: "BITBYTE → PNTNO" e "PNTNO → BITBYTE",
 cada uma com campo, botao Converter (ou Enter) e o resultado ao lado, num campo so leitura que se seleciona e copia.
-Embaixo, o bloco "Referencia" com a regra e as excecoes escritas. Na tela o nome e BITBYTE (nome historico); a
+Embaixo, separados do conversor, a tabela "Faixas aceitas pelo conversor" e o bloco "Referencia" com a regra e as
+excecoes escritas. Na tela o nome e BITBYTE (nome historico); a
 coluna do banco continua BITBYT. Ate a 0.2.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros
 sao os mesmos.
 
@@ -105,8 +107,9 @@ CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR
 UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY
 usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudo ponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com
 BITBYT preenchido: so o banco responde. Ha tambem pontos divergentes em UTRs padrao (ex.: UTR670-1): para um ponto
-especifico, o banco e a referencia. Na tela: nota "Regra do SDRM Secao 21. Para um ponto especifico, o banco e a
-referencia." com as excecoes no "?".
+especifico, o banco e a referencia. Na tela, no bloco Referencia: "Regra do SDRM Secao 21. Para um ponto
+especifico, o banco e a referencia." e, embaixo, "Excecoes (nao sao UTRs): SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, UTRs
+pseudo, 4WAY de CD01, ECCANDE e 765kV."
 
 PNTNO 0-2047 (PNTNO → BITBYT) da o BITBYT do bloco 2WAY sem timestamp, com a mensagem "Bloco 2WAY sem timestamp
 (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
@@ -154,7 +157,7 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release --lib`: 46 testes (alinhamento das colunas; registro de erro; escolha X11/Wayland em debian, fedora, arch, opensuse, outra distro e escolha do usuario; guia: JSON valido e toda figura citada embutida; vetores da planilha e do banco, SCALE = Range sup exato numa faixa extrema, bipolar, caminho inverso, campos que
+`cargo test --release --lib`: 50 testes (alinhamento das colunas; registro de erro; escolha X11/Wayland em debian, fedora, arch, opensuse, outra distro e escolha do usuario; guia: JSON valido, toda figura citada embutida, versao web com as figuras e tabelas largas dentro da borda direita; vetores da planilha e do banco, SCALE = Range sup exato numa faixa extrema, bipolar, caminho inverso, campos que
 nao se apagam, gramatica de numeros, tabelas e cabos; no conversor: todos os vetores da auditoria do SOSTAT nos
 dois sentidos com titulo e mensagem, ida e volta dos 3072 enderecos, a varredura de -5 a 70000 contra a regra da
 0.2.0, que prova que nenhuma resposta que ja era numero mudou, so as 5 mensagens de -5 a 9000, nenhum texto da tela

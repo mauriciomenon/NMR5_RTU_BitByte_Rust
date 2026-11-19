@@ -490,7 +490,7 @@ impl MainView {
                     .child(div().w(px(150.)).font_weight(FontWeight::SEMIBOLD).child(label))
                     .child(self.copyable(&c.input, cx).w(px(170.)))
                     .child(
-                        segment(id.into(), bitbyte::CONVERT, false)
+                        segment(id.into(), bitbyte::CONVERT, true)
                             .on_click(cx.listener(move |this, _, _, cx| this.convert(to_pntno, cx))),
                     )
                     .child(self.copyable(&c.output, cx).w(px(170.)).font_weight(FontWeight::BOLD)),
@@ -515,10 +515,11 @@ impl MainView {
             .child(section(bitbyte::TITLE))
             .child(self.render_converter_line(true, cx))
             .child(self.render_converter_line(false, cx))
+            // The ranges and the reference sit at the bottom, apart from the converter.
+            .child(div().flex_1())
             .child(section(bitbyte::RANGE_TITLE).mt_2())
             // A row parent: the table takes its content width, not the window's.
             .child(div().flex().child(self.table_view(T_RANGES, false, cx).flex_none()))
-            .child(div().flex_1())
             .child(section(bitbyte::REFERENCE_TITLE))
             .child(div().child(bitbyte::SCOPE_LINE))
             .child(div().text_color(rgb(MUTED)).child(bitbyte::EXCEPTIONS))
@@ -608,15 +609,12 @@ impl MainView {
                             .children(transducers),
                     )
                     .child(div().flex().gap_2().items_center().child("Faixa").children(polarities))
-                    // Right edge of the row, aligned with the table below.
+                    // Right edge of the row, aligned with the table below; opens the chart in its own window.
                     .child(div().flex_1())
-                    // With the chart on screen, its own "Abrir em janela" replaces this button.
-                    .when(embedded.is_none(), |d| {
-                        d.child(
-                            segment("open-chart".into(), "Grafico", false)
-                                .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
-                        )
-                    }),
+                    .child(
+                        segment("open-chart".into(), "Grafico", false)
+                            .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
+                    ),
             )
             .child(section("Escala (UTR → SCADA)"))
             .child(
@@ -636,20 +634,8 @@ impl MainView {
             .child(section("Tabela de 5 pontos"))
             .child(self.table_view(T_ANALOG, false, cx))
             .when_some(embedded, |d, (w, h)| {
-                d.child(
-                    div()
-                        .flex()
-                        .items_end()
-                        .border_b_1()
-                        .border_color(rgb(BORDER))
-                        .child(div().flex_1().font_weight(FontWeight::BOLD).child("Grafico da escala"))
-                        .child(
-                            segment("chart-window".into(), "Abrir em janela", false)
-                                .mb_1()
-                                .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
-                        ),
-                )
-                .child(chart::body(&self.calc, w, h))
+                d.child(section("Grafico da escala"))
+                    .child(chart::body(&self.calc, w, h))
             })
     }
 
