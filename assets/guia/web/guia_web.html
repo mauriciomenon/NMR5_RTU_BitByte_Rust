@@ -18,9 +18,10 @@
   --bug:#f28b82; --bug-soft:#3a1c1a; --ok:#7fd09a; --ok-soft:#173022; --iec:#c9a6f2; --iec-soft:#2a2038; color-scheme: dark; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.55 var(--sans); }
-header { background: var(--accent); color: #fff; padding: 22px 16px; }
-:root[data-theme="dark"] header { color: #0d1620; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) header { color: #0d1620; } }
+header { padding: 22px 16px 0; }
+header .wrap { max-width: 888px; background: var(--accent); color: #fff; padding: 20px 24px; border-radius: 8px; }
+:root[data-theme="dark"] header .wrap { color: #0d1620; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) header .wrap { color: #0d1620; } }
 header h1 { margin: 0 0 4px; font-size: 26px; }
 header p { margin: 2px 0; opacity: .92; }
 .wrap { max-width: 920px; margin: 0 auto; padding: 0 16px 48px; }
@@ -50,7 +51,7 @@ figure { margin: 14px 0; text-align: center; } figure img { max-width: 100%; hei
 figcaption { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
 footer.end { color: var(--muted); font-size: 13px; text-align: center; margin-top: 24px; }
 </style></head><body>
-<header><div class="wrap" style="padding-bottom:0"><h1>Guia NMR5</h1><p>Pontos analogicos e digitais: do transdutor ao SCADA NMR5 (Network Manager) da Itaipu</p><p>Versao 1.0, 2026-11-17.</p></div></header>
+<header><div class="wrap"><h1>Guia NMR5</h1><p>Pontos analogicos e digitais: do transdutor ao SCADA NMR5 (Network Manager) da Itaipu</p><p>Versao 1.0, 2026-11-17.</p></div></header>
 <div class="wrap">
 <p>Este guia resume as regras do SDRM NMR5 (ABB, atual Hitachi Energy) para pontos analogicos e digitais, a conversao executada pelo SCADA e a aplicacao dessas regras ao banco de dados da Itaipu. Cada numero citado provem do manual, do banco DB4 (copia de 2026-07-14) ou da planilha original &quot;Escala de conversao entre a UTR e o SCADA&quot;. As fontes estao listadas na secao 5.</p>
 <nav class="toc"><b>Conteudo</b><ol><li><a href="#visao">Visao geral</a></li><li><a href="#analogicos">Pontos analogicos (SOANLG)</a></li><li><a href="#digitais">Pontos digitais (SOSTAT)</a></li><li><a href="#exemplos">Exemplos resolvidos</a></li><li><a href="#glossario">Glossario e fontes</a></li></ol></nav>
