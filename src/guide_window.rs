@@ -15,7 +15,7 @@ const MAX_COLUMN: f32 = 1100.;
 pub struct GuideView {
     doc: Value,
     figures: Vec<(&'static str, Arc<Image>)>,
-    /// Width of the text column in the last render: figures shrink to it instead of passing the right edge.
+    /// Width of the text column in the last render: figures and tables fit it instead of passing the right edge.
     column: f32,
 }
 
@@ -234,25 +234,29 @@ impl GuideView {
             .flatten()
             .map(|r| r.as_array().cloned().unwrap_or_default())
             .collect();
-        let cell_text = |cell: &Value| -> usize {
+        let cell_text = |cell: &Value| -> String {
             cell["spans"]
                 .as_array()
                 .into_iter()
                 .flatten()
-                .map(|s| s["text"].as_str().unwrap_or("").chars().count())
-                .sum()
+                .filter_map(|s| s["text"].as_str())
+                .collect()
         };
-        // Each column starts at the width of its longest text and shares the extra width of the window; only
-        // columns of long text (notes) give width back and wrap when the window is narrow.
-        let longest: Vec<usize> = (0..header.len())
+        let longest_word = |s: &str| s.split_whitespace().map(|w| w.chars().count()).max().unwrap_or(0);
+        // Per column, chars of its longest text and longest word; headers are bold, about 10% wider.
+        let longest: Vec<(usize, usize)> = (0..header.len())
             .map(|c| {
-                let header_chars = header.get(c).map(cell_text).unwrap_or(0) * 11 / 10 + 1;
-                rows.iter()
-                    .filter_map(|r| r.get(c))
-                    .map(cell_text)
-                    .fold(header_chars, usize::max)
+                let head = header.get(c).map(cell_text).unwrap_or_default();
+                let bold = |n: usize| n * 11 / 10 + 1;
+                rows.iter().filter_map(|r| r.get(c)).map(cell_text).fold(
+                    (bold(head.chars().count()), bold(longest_word(&head))),
+                    |(text, word), s| (text.max(s.chars().count()), word.max(longest_word(&s))),
+                )
             })
             .collect();
+        // Fitting tables share the extra width; the others get fixed widths (2 px of border), because GPUI does
+        // not wrap the text of a shrunk flex cell and it ran past the right edge.
+        let (widths, grow) = guide::table_widths(&longest, self.column - 2.);
         let line = self.color("line");
         let row = |cells: &[Value], head: bool| {
             div()
@@ -260,18 +264,17 @@ impl GuideView {
                 .border_b_1()
                 .border_color(rgb(line))
                 .when(head, |d| d.font_weight(FontWeight::BOLD).bg(rgb(self.pair("gray").1)))
-                .children(cells.iter().zip(&longest).map(|(cell, &chars)| {
+                .children(cells.iter().zip(&widths).map(|(cell, &w)| {
                     let mark = self.doc["palette"]["mark_color"][cell["mark"].as_str().unwrap_or("")].as_str();
                     div()
-                        .flex_basis(px(chars.min(60) as f32 * 8. + 16.))
-                        .flex_grow()
                         .map(|d| {
-                            if chars <= 28 {
-                                d.flex_shrink_0()
+                            if grow {
+                                d.flex_basis(px(w)).flex_grow()
                             } else {
-                                d.min_w(px(140.))
+                                d.w(px(w))
                             }
                         })
+                        .flex_shrink_0()
                         .px_2()
                         .py_1()
                         .when_some(mark.map(|m| self.pair(m)), |d, (strong, soft)| {
@@ -315,8 +318,8 @@ fn figure_size(w: f32, h: f32, column: f32) -> (f32, f32) {
 
 impl Render for GuideView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        // px_6 on both sides and the scroll bar.
-        self.column = (f32::from(window.viewport_size().width) - 2. * 24. - 16.).clamp(200., MAX_COLUMN);
+        // px_6 on both sides (GPUI draws no scroll bar).
+        self.column = (f32::from(window.viewport_size().width) - 2. * 24.).clamp(200., MAX_COLUMN);
         let doc = &self.doc;
         let line = self.color("line");
         let mut column = div()

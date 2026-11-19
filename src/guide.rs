@@ -79,6 +79,29 @@ pub fn figure(png2x: &str) -> Option<&'static [u8]> {
     FIGURES.iter().find(|(path, _)| *path == png2x).map(|(_, bytes)| *bytes)
 }
 
+/// Column widths (px) of a guide table `width` px wide, from each column's (longest text, longest word) in chars,
+/// and whether the table may grow to the full width. Natural widths that do not fit give width back in proportion
+/// to their slack, down to the longest word, so long text wraps before the right edge instead of running past it.
+pub fn table_widths(columns: &[(usize, usize)], width: f32) -> (Vec<f32>, bool) {
+    let px = |chars: usize| chars as f32 * 8. + 16.;
+    let natural: Vec<f32> = columns.iter().map(|&(text, _)| px(text.min(60))).collect();
+    let excess = natural.iter().sum::<f32>() - width;
+    if excess <= 0. {
+        return (natural, true);
+    }
+    let least: Vec<f32> = columns
+        .iter()
+        .zip(&natural)
+        .map(|(&(_, word), &n)| px(word).min(n))
+        .collect();
+    let slack: f32 = natural.iter().zip(&least).map(|(n, l)| n - l).sum();
+    let give = if slack > 0. { (excess / slack).min(1.) } else { 0. };
+    (
+        natural.iter().zip(&least).map(|(n, l)| n - (n - l) * give).collect(),
+        false,
+    )
+}
+
 /// "#1d232b" -> 0x1d232b (black for anything else).
 pub fn hex_color(value: &Value) -> u32 {
     value
@@ -98,6 +121,22 @@ mod tests {
                 all_blocks(&block["blocks"], out);
             }
         }
+    }
+
+    // The "4-20 mA a partir de 0 (...)" table at the default guide window ran past the right edge (owner, 18/11).
+    #[test]
+    fn wide_tables_fit_the_column() {
+        let razao = [(20, 7), (7, 7), (6, 6), (72, 15)];
+        // Maximized: natural widths, growing to the full width.
+        assert_eq!(table_widths(&razao, 1098.), (vec![176., 72., 64., 496.], true));
+        // Default window (column 792 - 2 px of border): exactly the column; numbers keep their width, text wraps.
+        let (w, grow) = table_widths(&razao, 790.);
+        assert!(!grow);
+        assert!((w.iter().sum::<f32>() - 790.).abs() < 0.01, "{w:?}");
+        assert_eq!((w[1], w[2]), (72., 64.));
+        assert!(w[3] < 496. && w[0] < 176.);
+        // Narrower than the longest words: each column at its longest word.
+        assert_eq!(table_widths(&razao, 100.), (vec![72., 72., 64., 136.], false));
     }
 
     // Every figure the web page uses is written next to it, and the text is the same guide.
