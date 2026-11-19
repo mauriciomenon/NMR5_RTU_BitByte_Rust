@@ -723,7 +723,6 @@ impl MainView {
                     } else {
                         "Abrir os 9 condutores do grupo"
                     }))
-                    .when(!all, |d| d.bg(rgb(0xeef2f8)))
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.open_groups.remove(&i) {

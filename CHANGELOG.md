@@ -12,7 +12,7 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   faixas na largura do conteudo, regras em notacao de formula (−, ·, ⌊ ⌋); bloco "Referencia" embaixo com as
   excecoes escritas (sem tooltip, sem citar UTR670-1).
 - Canais e protocolos: IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
-- Cabos: marcas ▸/▾ no numero do par; linhas de grupo sem negrito.
+- Cabos: marcas ▸/▾ no numero do par; linhas de grupo e condutores abertos com o visual das linhas comuns.
 - Calculadora: com altura (ex.: maximizada) o grafico aparece abaixo da tabela, com "Abrir em janela".
 - Guia NMR5: figuras encolhem para caber na janela, mais espaco em volta das caixas, botao "Abrir no navegador"
   (Ajuda > Guia no navegador) com a versao web, de texto selecionavel.
