@@ -377,8 +377,10 @@ impl MainView {
         }
     }
 
-    fn show_tab(&mut self, i: usize, cx: &mut Context<Self>) {
+    /// A field of the old tab may hold the focus; once it is off screen, keys would reach nothing (Ctrl+3 then F1).
+    fn show_tab(&mut self, i: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.tab = TABS[i].0;
+        window.focus(&self.focus);
         cx.notify();
     }
 
@@ -391,7 +393,7 @@ impl MainView {
             MenuAction::Copy => self.copy_selection(window, cx),
             MenuAction::CopyTable => self.copy_table(cx),
             MenuAction::SelectAll => self.select_all(window, cx),
-            MenuAction::Tab(i) => self.show_tab(i, cx),
+            MenuAction::Tab(i) => self.show_tab(i, window, cx),
             MenuAction::Chart => self.open_chart(cx),
             MenuAction::Guide => self.open_guide(cx),
             MenuAction::GuideBrowser => guide_window::open_in_browser(cx),
@@ -993,20 +995,16 @@ impl Render for MainView {
                 .on_mouse_down(MouseButton::Left, cx.listener(close))
                 .on_mouse_down(MouseButton::Right, cx.listener(close))
         });
-        let content = div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .gap_3()
-            .p_4()
-            .child(
-                div()
-                    .flex()
-                    .gap_1()
-                    .border_b_1()
-                    .border_color(rgb(BORDER))
-                    .children(TABS.map(|(tab, label)| {
+        let content =
+            div()
+                .flex()
+                .flex_col()
+                .flex_1()
+                .min_h_0()
+                .gap_3()
+                .p_4()
+                .child(div().flex().gap_1().border_b_1().border_color(rgb(BORDER)).children(
+                    TABS.iter().enumerate().map(|(i, &(tab, label))| {
                         let active = self.tab == tab;
                         div()
                             .id(label)
@@ -1017,28 +1015,25 @@ impl Render for MainView {
                             .border_color(rgb(if active { ACCENT } else { BACKGROUND }))
                             .when(active, |d| d.font_weight(FontWeight::BOLD))
                             .child(label)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.tab = tab;
-                                cx.notify();
-                            }))
-                    })),
-            )
-            .map(|d| match self.tab {
-                Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
-                Tab::BitByte => d.child(self.render_bitbyte(cx).into_any_element()),
-                Tab::Rtu => d.child(
-                    self.render_plain(T_RTU, None, Some(data::RTU_NOTE), cx)
-                        .into_any_element(),
-                ),
-                Tab::Channels => d.child(
-                    self.render_plain(T_CHANNELS, None, Some(data::CHANNEL_NOTE), cx)
-                        .into_any_element(),
-                ),
-                Tab::Cables => d.child(
-                    self.render_plain(T_CABLES, Some(data::CABLE_TITLE), None, cx)
-                        .into_any_element(),
-                ),
-            });
+                            .on_click(cx.listener(move |this, _, window, cx| this.show_tab(i, window, cx)))
+                    }),
+                ))
+                .map(|d| match self.tab {
+                    Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
+                    Tab::BitByte => d.child(self.render_bitbyte(cx).into_any_element()),
+                    Tab::Rtu => d.child(
+                        self.render_plain(T_RTU, None, Some(data::RTU_NOTE), cx)
+                            .into_any_element(),
+                    ),
+                    Tab::Channels => d.child(
+                        self.render_plain(T_CHANNELS, None, Some(data::CHANNEL_NOTE), cx)
+                            .into_any_element(),
+                    ),
+                    Tab::Cables => d.child(
+                        self.render_plain(T_CABLES, Some(data::CABLE_TITLE), None, cx)
+                            .into_any_element(),
+                    ),
+                });
         div()
             .relative()
             .size_full()
@@ -1050,11 +1045,11 @@ impl Render for MainView {
             .on_action(cx.listener(|this, _: &CopyTable, _, cx| this.copy_table(cx)))
             .on_action(cx.listener(|this, _: &SelectAll, window, cx| this.select_all(window, cx)))
             .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
-            .on_action(cx.listener(|this, _: &ShowTab1, _, cx| this.show_tab(0, cx)))
-            .on_action(cx.listener(|this, _: &ShowTab2, _, cx| this.show_tab(1, cx)))
-            .on_action(cx.listener(|this, _: &ShowTab3, _, cx| this.show_tab(2, cx)))
-            .on_action(cx.listener(|this, _: &ShowTab4, _, cx| this.show_tab(3, cx)))
-            .on_action(cx.listener(|this, _: &ShowTab5, _, cx| this.show_tab(4, cx)))
+            .on_action(cx.listener(|this, _: &ShowTab1, window, cx| this.show_tab(0, window, cx)))
+            .on_action(cx.listener(|this, _: &ShowTab2, window, cx| this.show_tab(1, window, cx)))
+            .on_action(cx.listener(|this, _: &ShowTab3, window, cx| this.show_tab(2, window, cx)))
+            .on_action(cx.listener(|this, _: &ShowTab4, window, cx| this.show_tab(3, window, cx)))
+            .on_action(cx.listener(|this, _: &ShowTab5, window, cx| this.show_tab(4, window, cx)))
             .on_action(cx.listener(|this, _: &OpenChart, _, cx| this.open_chart(cx)))
             .on_action(cx.listener(|this, _: &OpenGuide, _, cx| this.open_guide(cx)))
             .on_action(cx.listener(|this, _: &CloseMenus, _, cx| {
