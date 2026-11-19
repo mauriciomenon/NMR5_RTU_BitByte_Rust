@@ -490,7 +490,7 @@ impl MainView {
                     .child(div().w(px(150.)).font_weight(FontWeight::SEMIBOLD).child(label))
                     .child(self.copyable(&c.input, cx).w(px(170.)))
                     .child(
-                        segment(id.into(), bitbyte::CONVERT, true)
+                        segment(id.into(), bitbyte::CONVERT, false)
                             .on_click(cx.listener(move |this, _, _, cx| this.convert(to_pntno, cx))),
                     )
                     .child(self.copyable(&c.output, cx).w(px(170.)).font_weight(FontWeight::BOLD)),
