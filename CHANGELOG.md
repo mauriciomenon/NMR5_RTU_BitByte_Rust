@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.5.0 - 2026-11-18
+
+Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai para Python, C++, Java e Web.
+
+- Copiar em tudo: menu Editar (Copiar Ctrl+C, Copiar tabela Ctrl+Shift+C em TSV que cola no Excel, Selecionar tudo
+  Ctrl+A); clique seleciona a celula; clique direito em celulas (Copiar valor / linha / tabela), cabecalhos
+  (Copiar cabecalho / tabela) e campos (Copiar valor). Duplo clique num campo seleciona o texto.
+- Menus Arquivo / Editar / Exibir / Ajuda com atalhos (Ctrl+1..5 abas, Ctrl+G grafico, F1 guia, Ctrl+Q sair).
+- Conversor: BITBYTE na tela; uma linha por sentido com Converter e resultado selecionavel; sem Limpar; tabela de
+  faixas na largura do conteudo, regras em notacao de formula (−, ·, ⌊ ⌋); bloco "Referencia" embaixo com as
+  excecoes escritas (sem tooltip, sem citar UTR670-1).
+- Canais e protocolos: IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
+- Cabos: marcas ▸/▾ no numero do par; linhas de grupo sem negrito.
+- Calculadora: com altura (ex.: maximizada) o grafico aparece abaixo da tabela, com "Abrir em janela".
+- Guia NMR5: figuras encolhem para caber na janela, mais espaco em volta das caixas, botao "Abrir no navegador"
+  (Ajuda > Guia no navegador) com a versao web, de texto selecionavel.
+
 ## 0.4.0 - 2026-11-18
 
 Rodada 3 das 5 versoes (Web 0.4.0, Python 1.6.0, Java 7.7.0, C++ 1.6.0 e Rust 0.4.0), com os mesmos textos e

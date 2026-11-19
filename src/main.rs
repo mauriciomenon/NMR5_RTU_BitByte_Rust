@@ -9,8 +9,9 @@ mod input;
 mod notice;
 
 use gpui::{
-    App, Application, Bounds, Context, Entity, FontWeight, SharedString, Stateful, TitlebarOptions, Window,
-    WindowBounds, WindowHandle, WindowOptions, div, prelude::*, px, rgb, size,
+    App, Application, Bounds, ClipboardItem, Context, Entity, FocusHandle, FontWeight, KeyBinding, MouseButton,
+    MouseDownEvent, Pixels, Point, SharedString, Stateful, TitlebarOptions, Window, WindowBounds, WindowHandle,
+    WindowOptions, actions, div, prelude::*, px, rgb, size,
 };
 use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
@@ -23,26 +24,96 @@ const BORDER: u32 = 0xc5ccd5;
 const ACCENT: u32 = 0x2563eb;
 const ERROR: u32 = 0xb91c1c;
 const WARN: u32 = 0x92400e;
+const SELECTED: u32 = 0xdbe4f0;
+const HOVER: u32 = 0xe8edf3;
 /// Hover text of every "ENG" (engineering units) label.
 const ENG_TIP: &str = "Unidades de Engenharia";
 const BACKGROUND: u32 = 0xf2f3f7;
 
-#[derive(Clone, Copy)]
+actions!(
+    nmr5,
+    [
+        CopySelection,
+        CopyTable,
+        SelectAll,
+        Quit,
+        ShowTab1,
+        ShowTab2,
+        ShowTab3,
+        ShowTab4,
+        ShowTab5,
+        OpenChart,
+        OpenGuide,
+        CloseMenus
+    ]
+);
+
+#[derive(Clone, Copy, PartialEq)]
 enum MenuAction {
+    Quit,
+    Copy,
+    CopyTable,
+    SelectAll,
+    Tab(usize),
     Chart,
     Guide,
+    GuideBrowser,
     About,
 }
 
 // GPUI on Windows draws no native menu bar (set_menus only stores the menus), so the app draws its own.
-const MENUS: [(&str, &[(&str, MenuAction)]); 2] = [
-    ("Exibir", &[("Grafico da escala", MenuAction::Chart)]),
+// (label, shortcut, action); Exibir's tab entries take their labels from TABS. Each command is in one menu only.
+type MenuItem = (&'static str, &'static str, MenuAction);
+const MENUS: [(&str, &[MenuItem]); 4] = [
+    ("Arquivo", &[("Sair", "Ctrl+Q", MenuAction::Quit)]),
+    (
+        "Editar",
+        &[
+            ("Copiar", "Ctrl+C", MenuAction::Copy),
+            ("Copiar tabela", "Ctrl+Shift+C", MenuAction::CopyTable),
+            ("Selecionar tudo", "Ctrl+A", MenuAction::SelectAll),
+        ],
+    ),
+    (
+        "Exibir",
+        &[
+            ("", "Ctrl+1", MenuAction::Tab(0)),
+            ("", "Ctrl+2", MenuAction::Tab(1)),
+            ("", "Ctrl+3", MenuAction::Tab(2)),
+            ("", "Ctrl+4", MenuAction::Tab(3)),
+            ("", "Ctrl+5", MenuAction::Tab(4)),
+            ("Grafico da escala", "Ctrl+G", MenuAction::Chart),
+        ],
+    ),
     (
         "Ajuda",
-        &[("Guia NMR5", MenuAction::Guide), ("Sobre", MenuAction::About)],
+        &[
+            ("Guia NMR5", "F1", MenuAction::Guide),
+            ("Guia no navegador", "", MenuAction::GuideBrowser),
+            ("Sobre", "", MenuAction::About),
+        ],
     ),
 ];
-const MENU_WIDTH: f32 = 72.;
+const MENU_WIDTH: f32 = 80.;
+const MENU_BAR_HEIGHT: f32 = 29.;
+
+fn bind_keys(cx: &mut App) {
+    let ctx = Some("MainView");
+    cx.bind_keys([
+        KeyBinding::new("ctrl-c", CopySelection, ctx),
+        KeyBinding::new("ctrl-shift-c", CopyTable, ctx),
+        KeyBinding::new("ctrl-a", SelectAll, ctx),
+        KeyBinding::new("ctrl-q", Quit, ctx),
+        KeyBinding::new("ctrl-1", ShowTab1, ctx),
+        KeyBinding::new("ctrl-2", ShowTab2, ctx),
+        KeyBinding::new("ctrl-3", ShowTab3, ctx),
+        KeyBinding::new("ctrl-4", ShowTab4, ctx),
+        KeyBinding::new("ctrl-5", ShowTab5, ctx),
+        KeyBinding::new("ctrl-g", OpenChart, ctx),
+        KeyBinding::new("f1", OpenGuide, ctx),
+        KeyBinding::new("escape", CloseMenus, ctx),
+    ]);
+}
 
 fn field_label(f: Field) -> &'static str {
     match f {
@@ -74,19 +145,66 @@ const TABS: [(Tab, &str); 5] = [
     (Tab::Cables, "Cabos"),
 ];
 
+// Table ids: selection, context menu and Editar > Copiar tabela find the data by them.
+const T_ANALOG: &str = "t-analog";
+const T_RANGES: &str = "t-ranges";
+const T_RTU: &str = "t-rtu";
+const T_CHANNELS: &str = "t-channels";
+const T_CABLES: &str = "t-cables";
+
+fn tab_table(tab: Tab) -> &'static str {
+    match tab {
+        Tab::Analog => T_ANALOG,
+        Tab::BitByte => T_RANGES,
+        Tab::Rtu => T_RTU,
+        Tab::Channels => T_CHANNELS,
+        Tab::Cables => T_CABLES,
+    }
+}
+
+const ANALOG_HEADERS: [&str; 5] = [
+    "Valor de engenharia",
+    "Corrente (mA)",
+    "INT16",
+    "HEX16",
+    "SCADA (INT16 → ENG)",
+];
+
+/// (label, text copied) of a right-click menu entry.
+type CopyItem = (&'static str, String);
+
+/// Selected cell (row None: the whole table, after Selecionar tudo).
+#[derive(Clone, Copy, PartialEq)]
+struct Selection {
+    table: &'static str,
+    row: Option<usize>,
+    col: usize,
+}
+
+/// One direction of the converter: typed number, read-only result and the message of the last conversion.
+struct Converter {
+    input: Entity<TextInput>,
+    output: Entity<TextInput>,
+    /// (title, message): "Erro"/"Aviso"/"Resultado" and one of the 5 texts of TEXTOS_sostat.md.
+    message: (&'static str, &'static str),
+}
+
 struct MainView {
+    focus: FocusHandle,
     tab: Tab,
     calc: Calc,
     fields: Vec<(Field, Entity<TextInput>)>,
-    point_input: Entity<TextInput>,
-    /// (label, number, title, message) of the last BITBYT/PNTNO conversion.
-    point_result: (String, String, &'static str, &'static str),
+    /// [BITBYTE → PNTNO, PNTNO → BITBYTE].
+    converters: [Converter; 2],
     rtu: data::Rows,
     channels: data::Rows,
     cables: data::Rows,
     /// Indexes of the Laranja/Violeta cable rows shown open (9 conductors).
     open_groups: HashSet<usize>,
+    selection: Option<Selection>,
     open_menu: Option<usize>,
+    /// Right-click menu: position and (label, text copied).
+    context: Option<(Point<Pixels>, Vec<CopyItem>)>,
     chart_window: Option<WindowHandle<chart::ChartView>>,
     about_window: Option<WindowHandle<about::AboutView>>,
     guide_window: Option<WindowHandle<guide_window::GuideView>>,
@@ -94,11 +212,18 @@ struct MainView {
 
 impl MainView {
     fn new(cx: &mut Context<Self>) -> Self {
-        let point_input = cx.new(|cx| TextInput::new("", cx));
-        cx.subscribe(&point_input, |this: &mut MainView, _, _: &input::Submitted, cx| {
-            this.convert_point(true, cx)
-        })
-        .detach();
+        let converters = [true, false].map(|to_pntno| {
+            let input = cx.new(|cx| TextInput::new("", cx));
+            cx.subscribe(&input, move |this: &mut MainView, _, _: &input::Submitted, cx| {
+                this.convert(to_pntno, cx)
+            })
+            .detach();
+            Converter {
+                input,
+                output: cx.new(|cx| TextInput::read_only("", cx)),
+                message: ("", ""),
+            }
+        });
         let calc = Calc::default();
         let fields = FIELDS
             .iter()
@@ -122,16 +247,18 @@ impl MainView {
             .and_then(|i| TABS.get(i))
             .map_or(Tab::Analog, |t| t.0);
         MainView {
+            focus: cx.focus_handle(),
             tab,
             calc,
             fields,
-            point_input,
-            point_result: empty_point_result(),
+            converters,
             rtu: data::rtu_rows(),
             channels: data::channel_rows(),
             cables: data::cable_rows(),
             open_groups: HashSet::new(),
+            selection: None,
             open_menu: None,
+            context: None,
             chart_window: None,
             about_window: None,
             guide_window: None,
@@ -156,8 +283,21 @@ impl MainView {
         self.about_window = Some(about::open(self.about_window, cx));
     }
 
-    fn render_cables(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let mut shown: Vec<(Option<usize>, Vec<String>)> = Vec::new();
+    /// Every text field, editable or not.
+    fn inputs(&self) -> impl Iterator<Item = &Entity<TextInput>> {
+        self.fields
+            .iter()
+            .map(|(_, e)| e)
+            .chain(self.converters.iter().flat_map(|c| [&c.input, &c.output]))
+    }
+
+    fn focused_input(&self, window: &Window, cx: &App) -> Option<Entity<TextInput>> {
+        self.inputs().find(|e| e.read(cx).is_focused(window)).cloned()
+    }
+
+    /// Cable rows as shown: group rows (with their index) and, under an open group, its 9 conductors.
+    fn cable_shown(&self) -> Vec<(Option<usize>, Vec<String>)> {
+        let mut shown = Vec::new();
         for (i, row) in self.cables.iter().enumerate() {
             if data::is_cable_group(row) {
                 shown.push((Some(i), row.clone()));
@@ -168,89 +308,170 @@ impl MainView {
                 shown.push((None, row.clone()));
             }
         }
-        let widths = column_widths(&data::CABLE_HEADERS, shown.iter().map(|(_, r)| r));
-        let rows = shown.into_iter().enumerate().map(|(n, (group, cells))| match group {
-            Some(i) => {
-                let open = self.open_groups.contains(&i);
-                let mark = if open { "- " } else { "+ " };
-                let mut cells = cells;
-                cells[0] = format!("{mark}{}", cells[0]);
-                table_row(&cells, &widths, false)
-                    .id(("cable", n))
-                    .tooltip(tip(if open {
-                        "Fechar o grupo"
-                    } else {
-                        "Abrir os 9 condutores do grupo"
-                    }))
-                    .font_weight(FontWeight::BOLD)
-                    .bg(rgb(0xeef2f8))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if !this.open_groups.remove(&i) {
-                            this.open_groups.insert(i);
-                        }
-                        cx.notify();
-                    }))
-            }
-            None => table_row(&cells, &widths, false).id(("cable", n)),
-        });
-        div()
-            .flex()
-            .flex_col()
-            .flex_1()
-            .min_h_0()
-            .gap_2()
-            .child(section(data::CABLE_TITLE))
-            .child(scroll_table("cables", &data::CABLE_HEADERS, &widths, rows))
+        shown
     }
 
-    /// Button 1 (and Enter): typed number is a BITBYT, shows its PNTNO. Button 2: the inverse.
-    fn convert_point(&mut self, to_pntno: bool, cx: &mut Context<Self>) {
-        let text = self.point_input.read(cx).content.to_string();
+    /// (headers, rows) of a table as copied: the values on screen, without the open/close marks.
+    fn table_data(&self, id: &str) -> (Vec<String>, data::Rows) {
+        let strings = |h: &[&str]| h.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        match id {
+            T_ANALOG => (strings(&ANALOG_HEADERS), analog_rows(&self.calc)),
+            T_RANGES => (
+                strings(&bitbyte::RANGE_HEADERS),
+                bitbyte::RANGES.iter().map(|r| strings(r)).collect(),
+            ),
+            T_RTU => (strings(&data::RTU_HEADERS), self.rtu.clone()),
+            T_CHANNELS => (
+                strings(&data::CHANNEL_HEADERS[..data::CHANNEL_SHOWN]),
+                self.channels
+                    .iter()
+                    .map(|r| r[..data::CHANNEL_SHOWN].to_vec())
+                    .collect(),
+            ),
+            _ => (
+                strings(&data::CABLE_HEADERS),
+                self.cable_shown().into_iter().map(|(_, r)| r).collect(),
+            ),
+        }
+    }
+
+    fn table_tsv(&self, id: &str) -> String {
+        let (headers, rows) = self.table_data(id);
+        data::tsv(std::iter::once(headers.as_slice()).chain(rows.iter().map(Vec::as_slice)))
+    }
+
+    /// Editar > Copiar (Ctrl+C outside a text field): the focused field's selection (or its whole text), else
+    /// the selected cell, else the selected table.
+    fn copy_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let text = if let Some(input) = self.focused_input(window, cx) {
+            Some(input.read(cx).copy_text())
+        } else {
+            self.selection.map(|s| match s.row {
+                None => self.table_tsv(s.table),
+                Some(r) => {
+                    let (_, rows) = self.table_data(s.table);
+                    rows.get(r).and_then(|row| row.get(s.col)).cloned().unwrap_or_default()
+                }
+            })
+        };
+        if let Some(text) = text {
+            cx.write_to_clipboard(ClipboardItem::new_string(text));
+        }
+    }
+
+    fn copy_table(&mut self, cx: &mut Context<Self>) {
+        cx.write_to_clipboard(ClipboardItem::new_string(self.table_tsv(tab_table(self.tab))));
+    }
+
+    /// Editar > Selecionar tudo: the focused field's text, else the table of the tab.
+    fn select_all(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(input) = self.focused_input(window, cx) {
+            input.update(cx, |i, cx| i.select_all_text(cx));
+        } else {
+            self.selection = Some(Selection {
+                table: tab_table(self.tab),
+                row: None,
+                col: 0,
+            });
+            cx.notify();
+        }
+    }
+
+    fn show_tab(&mut self, i: usize, cx: &mut Context<Self>) {
+        self.tab = TABS[i].0;
+        cx.notify();
+    }
+
+    fn run(&mut self, action: MenuAction, window: &mut Window, cx: &mut Context<Self>) {
+        self.open_menu = None;
+        self.context = None;
+        cx.notify();
+        match action {
+            MenuAction::Quit => cx.quit(),
+            MenuAction::Copy => self.copy_selection(window, cx),
+            MenuAction::CopyTable => self.copy_table(cx),
+            MenuAction::SelectAll => self.select_all(window, cx),
+            MenuAction::Tab(i) => self.show_tab(i, cx),
+            MenuAction::Chart => self.open_chart(cx),
+            MenuAction::Guide => self.open_guide(cx),
+            MenuAction::GuideBrowser => guide_window::open_in_browser(cx),
+            MenuAction::About => self.open_about(cx),
+        }
+    }
+
+    fn open_context(&mut self, position: Point<Pixels>, items: Vec<CopyItem>, cx: &mut Context<Self>) {
+        self.open_menu = None;
+        self.context = Some((position, items));
+        cx.notify();
+    }
+
+    /// Right click on a cell: the cell is selected and the menu copies it, its row or the table.
+    fn cell_context(&mut self, id: &'static str, row: usize, col: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let (_, rows) = self.table_data(id);
+        let Some(cells) = rows.get(row) else { return };
+        let mut items = vec![
+            ("Copiar valor", cells.get(col).cloned().unwrap_or_default()),
+            ("Copiar linha", data::tsv([cells.as_slice()])),
+            ("Copiar tabela", self.table_tsv(id)),
+        ];
+        if id == T_CHANNELS
+            && let Some(r) = self.channels.get(row)
+            && !r[8].is_empty()
+        {
+            items.push(("Copiar IP e porta", format!("{}:{}", r[8], r[9])));
+        }
+        self.open_context(at, items, cx);
+    }
+
+    fn header_context(&mut self, id: &'static str, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let (headers, _) = self.table_data(id);
+        let items = vec![
+            ("Copiar cabecalho", data::tsv([headers.as_slice()])),
+            ("Copiar tabela", self.table_tsv(id)),
+        ];
+        self.open_context(at, items, cx);
+    }
+
+    /// Typed BITBYTE gives its PNTNO (to_pntno), or the inverse; Enter in the field does the same.
+    fn convert(&mut self, to_pntno: bool, cx: &mut Context<Self>) {
+        let c = &mut self.converters[usize::from(!to_pntno)];
+        let text = c.input.read(cx).content.to_string();
         let (value, message, title) = if to_pntno {
             bitbyte::bitbyte_from_ptno_result(&text)
         } else {
             bitbyte::ptno_from_bitbyte_result(&text)
         };
         let number = if value < 0 {
-            bitbyte::NO_NUMBER.into()
+            bitbyte::NO_NUMBER.to_string()
         } else {
             value.to_string()
         };
-        self.point_result = (bitbyte::result_label(&text, to_pntno, value), number, title, message);
+        c.output.update(cx, |o, cx| o.set_text(&number, cx));
+        c.message = (title, message);
         cx.notify();
     }
 
-    fn clear_point(&mut self, cx: &mut Context<Self>) {
-        self.point_input.update(cx, |input, cx| input.set_text("", cx));
-        self.point_result = empty_point_result();
-        cx.notify();
+    /// Text field with "Copiar valor" on right click (selection, or all of it).
+    fn copyable(&self, input: &Entity<TextInput>, cx: &mut Context<Self>) -> gpui::Div {
+        let entity = input.clone();
+        div().child(input.clone()).on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |this, e: &MouseDownEvent, _, cx| {
+                let text = entity.read(cx).copy_text();
+                this.open_context(e.position, vec![("Copiar valor", text)], cx);
+            }),
+        )
     }
 
-    fn render_bitbyte(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let (label, number, title, message) = &self.point_result;
-        let convert = |id: &'static str, label: &'static str, tooltip: &'static str, to_pntno: bool| {
-            segment(id.into(), label, true)
-                .tooltip(tip(tooltip))
-                .on_click(cx.listener(move |this, _, _, cx| this.convert_point(to_pntno, cx)))
+    fn render_converter_line(&self, to_pntno: bool, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = &self.converters[usize::from(!to_pntno)];
+        let (label, id) = if to_pntno {
+            (bitbyte::TO_PNTNO, "convert-to-pntno")
+        } else {
+            (bitbyte::TO_BITBYT, "convert-to-bitbyte")
         };
-        let muted = |text: &'static str| div().text_color(rgb(MUTED)).child(text);
-        let rows: Vec<Vec<String>> = bitbyte::RANGES.iter().map(|r| r.map(String::from).to_vec()).collect();
-        let widths = column_widths(&bitbyte::RANGE_HEADERS, rows.iter());
-        let header = bitbyte::RANGE_HEADERS.map(String::from);
-        let help = div()
-            .id("scope-help")
-            .size(px(20.))
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .border_1()
-            .border_color(rgb(MUTED))
-            .font_weight(FontWeight::BOLD)
-            .child("?")
-            .tooltip(tip(bitbyte::SCOPE_TIP));
-        let message_color = match *title {
+        let (title, message) = c.message;
+        let color = match title {
             "Erro" => ERROR,
             "Aviso" => WARN,
             _ => MUTED,
@@ -258,56 +479,47 @@ impl MainView {
         div()
             .flex()
             .flex_col()
-            .gap_2()
-            .child(section(bitbyte::TITLE))
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .items_center()
-                    .text_color(rgb(MUTED))
-                    .child(bitbyte::SCOPE_LINE)
-                    .child(help),
-            )
-            .child(muted(bitbyte::FIELD_LABEL).mt_1())
+            .gap_1()
             .child(
                 div()
                     .flex()
                     .gap_3()
                     .items_center()
-                    .child(div().w(px(300.)).child(self.point_input.clone()))
-                    .child(convert("to-pntno", bitbyte::TO_PNTNO, bitbyte::TO_PNTNO_TIP, true))
-                    .child(convert("to-bitbyt", bitbyte::TO_BITBYT, bitbyte::TO_BITBYT_TIP, false))
+                    .child(div().w(px(150.)).font_weight(FontWeight::SEMIBOLD).child(label))
+                    .child(self.copyable(&c.input, cx).w(px(170.)))
                     .child(
-                        segment("clear-point".into(), bitbyte::CLEAR, false)
-                            .on_click(cx.listener(|this, _, _, cx| this.clear_point(cx))),
-                    ),
-            )
-            .child(div().mt_1().text_color(rgb(MUTED)).child(label.clone()))
-            .child(
-                div()
-                    .text_size(px(22.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(number.clone()),
+                        segment(id.into(), bitbyte::CONVERT, true)
+                            .on_click(cx.listener(move |this, _, _, cx| this.convert(to_pntno, cx))),
+                    )
+                    .child(self.copyable(&c.output, cx).w(px(170.)).font_weight(FontWeight::BOLD)),
             )
             .when(!message.is_empty(), |d| {
                 d.child(
                     div()
-                        .text_color(rgb(message_color))
+                        .ml(px(162.))
+                        .text_color(rgb(color))
                         .child(format!("{title}: {message}")),
                 )
             })
-            .child(section(bitbyte::RANGE_TITLE))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .border_1()
-                    .border_color(rgb(BORDER))
-                    .bg(rgb(0xffffff))
-                    .child(table_row(&header, &widths, true))
-                    .children(rows.iter().map(|row| table_row(row, &widths, false))),
-            )
+    }
+
+    fn render_bitbyte(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .gap_2()
+            .child(section(bitbyte::TITLE))
+            .child(self.render_converter_line(true, cx))
+            .child(self.render_converter_line(false, cx))
+            .child(section(bitbyte::RANGE_TITLE).mt_2())
+            // A row parent: the table takes its content width, not the window's.
+            .child(div().flex().child(self.table_view(T_RANGES, false, cx).flex_none()))
+            .child(div().flex_1())
+            .child(section(bitbyte::REFERENCE_TITLE))
+            .child(div().child(bitbyte::SCOPE_LINE))
+            .child(div().text_color(rgb(MUTED)).child(bitbyte::EXCEPTIONS))
     }
 
     /// Show the computed texts; the field being typed already holds its own text.
@@ -329,7 +541,7 @@ impl MainView {
             .expect("every field has an input")
     }
 
-    fn labeled(&self, f: Field) -> impl IntoElement {
+    fn labeled(&self, f: Field, cx: &mut Context<Self>) -> gpui::Div {
         div()
             .flex()
             .flex_col()
@@ -342,10 +554,10 @@ impl MainView {
                     .when(field_label(f).contains("ENG"), |d| d.tooltip(tip(ENG_TIP)))
                     .child(field_label(f)),
             )
-            .child(self.input(f))
+            .child(self.copyable(&self.input(f), cx))
     }
 
-    fn render_analog(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_analog(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = &self.calc;
         let transducers = [Transducer::Ma0To20, Transducer::Ma4To20].map(|t| {
             segment(
@@ -375,6 +587,7 @@ impl MainView {
         } else {
             c.status.clone()
         };
+        let embedded = embedded_chart_size(window.viewport_size());
         div()
             .flex()
             .flex_col()
@@ -395,37 +608,235 @@ impl MainView {
                     .child(div().flex().gap_2().items_center().child("Faixa").children(polarities))
                     // Right edge of the row, aligned with the table below.
                     .child(div().flex_1())
-                    .child(
-                        segment("open-chart".into(), "Grafico", false)
-                            .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
-                    ),
+                    // With the chart on screen, its own "Abrir em janela" replaces this button.
+                    .when(embedded.is_none(), |d| {
+                        d.child(
+                            segment("open-chart".into(), "Grafico", false)
+                                .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
+                        )
+                    }),
             )
             .child(section("Escala (UTR → SCADA)"))
             .child(
                 div()
                     .flex()
                     .gap_3()
-                    .children([Field::Min, Field::Max, Field::Bias, Field::Scale].map(|f| self.labeled(f))),
+                    .children([Field::Min, Field::Max, Field::Bias, Field::Scale].map(|f| self.labeled(f, cx))),
             )
             .child(section("Valor"))
             .child(
                 div()
                     .flex()
                     .gap_3()
-                    .children([Field::Eng, Field::Ma, Field::Int16, Field::Hex16].map(|f| self.labeled(f))),
+                    .children([Field::Eng, Field::Ma, Field::Int16, Field::Hex16].map(|f| self.labeled(f, cx))),
             )
             .child(div().text_color(rgb(status_color)).child(status))
             .child(section("Tabela de 5 pontos"))
-            .child(render_table(c))
+            .child(self.table_view(T_ANALOG, false, cx))
+            .when_some(embedded, |d, (w, h)| {
+                d.child(
+                    div()
+                        .flex()
+                        .items_end()
+                        .border_b_1()
+                        .border_color(rgb(BORDER))
+                        .child(div().flex_1().font_weight(FontWeight::BOLD).child("Grafico da escala"))
+                        .child(
+                            segment("chart-window".into(), "Abrir em janela", false)
+                                .mb_1()
+                                .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
+                        ),
+                )
+                .child(chart::body(&self.calc, w, h))
+            })
+    }
+
+    /// A table whose cells can be selected (click) and copied (right click, Editar menu). Scrolling tables fill
+    /// the height left; the others take their rows' height.
+    fn table_view(&self, id: &'static str, scroll: bool, cx: &mut Context<Self>) -> gpui::Div {
+        let (headers, rows) = self.table_data(id);
+        let groups: Vec<Option<usize>> = if id == T_CABLES {
+            self.cable_shown().into_iter().map(|(g, _)| g).collect()
+        } else {
+            vec![None; rows.len()]
+        };
+        // Open/close mark on the pair number of a Laranja/Violeta group (owner: "expandir em cima do numero").
+        let shown: data::Rows = rows
+            .iter()
+            .zip(&groups)
+            .map(|(row, group)| {
+                let mut row = row.clone();
+                if let Some(i) = group {
+                    let mark = if self.open_groups.contains(i) {
+                        "\u{25be}"
+                    } else {
+                        "\u{25b8}"
+                    };
+                    row[2] = format!("{mark} {}", row[2]);
+                }
+                row
+            })
+            .collect();
+        let header_refs: Vec<&str> = headers.iter().map(String::as_str).collect();
+        // Alignment from the values without marks (Par stays a centered range column), width with the mark.
+        let mut widths = column_widths(&header_refs, rows.iter());
+        if groups.iter().any(Option::is_some) {
+            widths[2].0 += 16.;
+        }
+        let formula = headers.iter().position(|h| h == "Regra");
+        let all = self.selection.is_some_and(|s| s.table == id && s.row.is_none());
+        let body = shown.into_iter().enumerate().map(|(n, cells)| {
+            let picked = self
+                .selection
+                .and_then(|s| (s.table == id && s.row == Some(n)).then_some(s.col));
+            let row = div()
+                .id((id, n))
+                .flex()
+                .flex_none()
+                .border_b_1()
+                .border_color(rgb(BORDER))
+                .when(all, |d| d.bg(rgb(SELECTED)))
+                .children(cells.iter().zip(&widths).enumerate().map(|(c, (text, col))| {
+                    cell(text, *col, Some(c) == formula)
+                        .when(picked == Some(c), |d| d.bg(rgb(SELECTED)))
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, window, cx| {
+                                this.select_cell(id, n, c, window, cx);
+                            }),
+                        )
+                        .on_mouse_down(
+                            MouseButton::Right,
+                            cx.listener(move |this, e: &MouseDownEvent, window, cx| {
+                                this.select_cell(id, n, c, window, cx);
+                                this.cell_context(id, n, c, e.position, cx);
+                            }),
+                        )
+                }));
+            match groups[n] {
+                Some(i) => {
+                    let open = self.open_groups.contains(&i);
+                    row.tooltip(tip(if open {
+                        "Fechar o grupo"
+                    } else {
+                        "Abrir os 9 condutores do grupo"
+                    }))
+                    .when(!all, |d| d.bg(rgb(0xeef2f8)))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if !this.open_groups.remove(&i) {
+                            this.open_groups.insert(i);
+                        }
+                        // Rows below move: a selected row index would now point elsewhere.
+                        this.selection = None;
+                        cx.notify();
+                    }))
+                }
+                None => match (id == T_CHANNELS).then(|| self.channels.get(n).and_then(|r| data::channel_tip(r))) {
+                    Some(Some(text)) => row.tooltip(tip(text)),
+                    _ => row,
+                },
+            }
+        });
+        let header = div()
+            .flex()
+            .flex_none()
+            .border_b_1()
+            .border_color(rgb(BORDER))
+            .font_weight(FontWeight::BOLD)
+            .bg(rgb(HOVER))
+            .children(headers.iter().zip(&widths).enumerate().map(|(i, (text, col))| {
+                let c = cell(text, *col, false);
+                if text.contains("ENG") {
+                    c.id(("eng-head", i)).tooltip(tip(ENG_TIP)).into_any_element()
+                } else {
+                    c.into_any_element()
+                }
+            }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.header_context(id, e.position, cx)),
+            );
+        let table = div()
+            .flex()
+            .flex_col()
+            .border_1()
+            .border_color(rgb(BORDER))
+            .bg(rgb(0xffffff))
+            .child(header);
+        if scroll {
+            table.flex_1().min_h_0().child(
+                div()
+                    .id(SharedString::from(format!("{id}-scroll")))
+                    .flex()
+                    .flex_col()
+                    .flex_1()
+                    .min_h_0()
+                    .overflow_y_scroll()
+                    .children(body),
+            )
+        } else {
+            table.children(body)
+        }
+    }
+
+    fn select_cell(&mut self, id: &'static str, row: usize, col: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.selection = Some(Selection {
+            table: id,
+            row: Some(row),
+            col,
+        });
+        // Out of any text field, so Ctrl+C copies the cell.
+        window.focus(&self.focus);
+        cx.notify();
+    }
+
+    fn render_plain(
+        &self,
+        id: &'static str,
+        title: Option<&'static str>,
+        note: Option<&'static str>,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        div()
+            .flex()
+            .flex_col()
+            .flex_1()
+            .min_h_0()
+            .gap_2()
+            .children(title.map(section))
+            .child(self.table_view(id, true, cx))
+            .children(note.map(|n| div().text_color(rgb(MUTED)).child(n)))
     }
 }
 
-fn empty_point_result() -> (String, String, &'static str, &'static str) {
-    (bitbyte::RESULT.into(), bitbyte::NO_NUMBER.into(), "", "")
+/// Plot size of the chart under the 5-point table, when the window has the height for it (e.g. maximized).
+fn embedded_chart_size(viewport: gpui::Size<Pixels>) -> Option<(f32, f32)> {
+    // Menu, tabs, fields and the 5-point table take about this much; 0.4.0 maximized capture: table ends at 627.
+    const ABOVE: f32 = 660.;
+    let h = f32::from(viewport.height) - ABOVE - chart::TEXT_HEIGHT - 40.;
+    let w = (f32::from(viewport.width) - 40.).min(1400.);
+    (h >= 240.).then_some((w, h.min(chart::H + 60.)))
 }
 
-/// Hover text of a button or of the "?" (GPUI shows it after a short delay).
-struct Tip(&'static str);
+fn analog_rows(c: &Calc) -> data::Rows {
+    c.table()
+        .unwrap_or_default()
+        .into_iter()
+        .map(|r| {
+            vec![
+                analog::fmt_num(r.eng),
+                analog::fmt_num(r.ma),
+                r.int16.map_or("--".into(), |v| v.to_string()),
+                r.int16.map_or("--".into(), analog::hex16),
+                r.scada_eng.map_or("--".into(), analog::fmt_num),
+            ]
+        })
+        .collect()
+}
+
+/// Hover text of a button, row or label (GPUI shows it after a short delay).
+struct Tip(SharedString);
 
 impl Render for Tip {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
@@ -441,15 +852,19 @@ impl Render for Tip {
             .text_color(rgb(TEXT))
             .font_family("Segoe UI")
             .text_size(px(14.))
-            .child(self.0)
+            .child(self.0.clone())
     }
 }
 
-fn tip(text: &'static str) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView {
-    move |_, cx| cx.new(|_| Tip(text)).into()
+fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> gpui::AnyView {
+    let text = text.into();
+    move |_, cx| {
+        let text = text.clone();
+        cx.new(|_| Tip(text)).into()
+    }
 }
 
-fn section(title: &'static str) -> impl IntoElement {
+fn section(title: &'static str) -> gpui::Div {
     div()
         .mt_1()
         .font_weight(FontWeight::BOLD)
@@ -472,46 +887,14 @@ fn segment(id: SharedString, label: &'static str, active: bool) -> Stateful<gpui
         .child(label)
 }
 
-fn render_table(c: &Calc) -> impl IntoElement {
-    const HEADERS: [&str; 5] = [
-        "Valor de engenharia",
-        "Corrente (mA)",
-        "INT16",
-        "HEX16",
-        "SCADA (INT16 → ENG)",
-    ];
-    let rows: Vec<Vec<String>> = c
-        .table()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|r| {
-            vec![
-                analog::fmt_num(r.eng),
-                analog::fmt_num(r.ma),
-                r.int16.map_or("--".into(), |v| v.to_string()),
-                r.int16.map_or("--".into(), analog::hex16),
-                r.scada_eng.map_or("--".into(), analog::fmt_num),
-            ]
-        })
-        .collect();
-    let widths = column_widths(&HEADERS, rows.iter());
-    div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .border_1()
-        .border_color(rgb(BORDER))
-        .bg(rgb(0xffffff))
-        .child(table_row(&HEADERS.map(String::from), &widths, true))
-        .children(rows.iter().map(|r| table_row(r, &widths, false)))
-}
-
 impl Render for MainView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // GPUI on Windows draws no native menu bar, so the menu is drawn here.
         let menu_bar = div()
             .flex()
             .px_2()
+            .h(px(MENU_BAR_HEIGHT))
+            .items_center()
             .bg(rgb(0xffffff))
             .border_b_1()
             .border_color(rgb(BORDER))
@@ -522,43 +905,93 @@ impl Render for MainView {
                     .px_3()
                     .py_1()
                     .cursor_pointer()
-                    .when(self.open_menu == Some(i), |d| d.bg(rgb(0xdbe4f0)))
-                    .hover(|s| s.bg(rgb(0xe8edf3)))
+                    .when(self.open_menu == Some(i), |d| d.bg(rgb(SELECTED)))
+                    .hover(|s| s.bg(rgb(HOVER)))
                     .child(*title)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.open_menu = if this.open_menu == Some(i) { None } else { Some(i) };
+                        this.context = None;
                         cx.notify();
                     }))
             }));
         let dropdown = self.open_menu.map(|i| {
             div()
                 .absolute()
-                .top(px(29.))
+                .top(px(MENU_BAR_HEIGHT))
                 .left(px(8. + i as f32 * MENU_WIDTH))
-                .w(px(190.))
+                .w(px(290.))
                 .py_1()
                 .bg(rgb(0xffffff))
                 .border_1()
                 .border_color(rgb(BORDER))
                 .shadow_md()
-                .children(MENUS[i].1.iter().map(|&(label, action)| {
+                .occlude()
+                .children(MENUS[i].1.iter().map(|&(label, keys, action)| {
+                    let label = match action {
+                        MenuAction::Tab(t) => TABS[t].1,
+                        _ => label,
+                    };
                     div()
                         .id(label)
+                        .flex()
                         .px_3()
                         .py_1()
                         .cursor_pointer()
-                        .hover(|s| s.bg(rgb(0xe8edf3)))
-                        .child(label)
+                        .hover(|s| s.bg(rgb(HOVER)))
+                        .child(div().flex_1().child(label))
+                        .child(div().text_color(rgb(MUTED)).child(keys))
+                        .on_click(cx.listener(move |this, _, window, cx| this.run(action, window, cx)))
+                }))
+        });
+        let viewport = window.viewport_size();
+        let context = self.context.as_ref().map(|(at, items)| {
+            // Kept inside the window near the right and bottom edges.
+            let w = 200.;
+            let h = items.len() as f32 * 28. + 10.;
+            let left = f32::from(at.x).min(f32::from(viewport.width) - w - 4.).max(0.);
+            let top = f32::from(at.y).min(f32::from(viewport.height) - h - 4.).max(0.);
+            div()
+                .absolute()
+                .left(px(left))
+                .top(px(top))
+                .w(px(w))
+                .py_1()
+                .bg(rgb(0xffffff))
+                .border_1()
+                .border_color(rgb(BORDER))
+                .shadow_md()
+                .occlude()
+                .children(items.iter().enumerate().map(|(n, (label, text))| {
+                    let text = text.clone();
+                    div()
+                        .id(("context", n))
+                        .px_3()
+                        .py_1()
+                        .cursor_pointer()
+                        .hover(|s| s.bg(rgb(HOVER)))
+                        .child(*label)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.open_menu = None;
+                            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                            this.context = None;
                             cx.notify();
-                            match action {
-                                MenuAction::Chart => this.open_chart(cx),
-                                MenuAction::Guide => this.open_guide(cx),
-                                MenuAction::About => this.open_about(cx),
-                            }
                         }))
                 }))
+        });
+        // Any click outside an open menu closes it (and does nothing else).
+        let backdrop = (self.open_menu.is_some() || self.context.is_some()).then(|| {
+            let close = |this: &mut MainView, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<MainView>| {
+                this.open_menu = None;
+                this.context = None;
+                cx.notify();
+            };
+            div()
+                .absolute()
+                .top(px(MENU_BAR_HEIGHT))
+                .left_0()
+                .size_full()
+                .occlude()
+                .on_mouse_down(MouseButton::Left, cx.listener(close))
+                .on_mouse_down(MouseButton::Right, cx.listener(close))
         });
         let content = div()
             .flex()
@@ -581,7 +1014,7 @@ impl Render for MainView {
                             .py_1()
                             .cursor_pointer()
                             .border_b_2()
-                            .border_color(rgb(if active { ACCENT } else { 0xf2f3f7 }))
+                            .border_color(rgb(if active { ACCENT } else { BACKGROUND }))
                             .when(active, |d| d.font_weight(FontWeight::BOLD))
                             .child(label)
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -591,30 +1024,54 @@ impl Render for MainView {
                     })),
             )
             .map(|d| match self.tab {
-                Tab::Analog => d.child(self.render_analog(cx).into_any_element()),
+                Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
                 Tab::BitByte => d.child(self.render_bitbyte(cx).into_any_element()),
-                Tab::Rtu => d.child(plain_table("rtu", &data::RTU_HEADERS, &self.rtu, data::RTU_NOTE)),
-                Tab::Channels => d.child(plain_table(
-                    "channels",
-                    &data::CHANNEL_HEADERS,
-                    &self.channels,
-                    data::CHANNEL_NOTE,
-                )),
-                Tab::Cables => d.child(self.render_cables(cx).into_any_element()),
+                Tab::Rtu => d.child(
+                    self.render_plain(T_RTU, None, Some(data::RTU_NOTE), cx)
+                        .into_any_element(),
+                ),
+                Tab::Channels => d.child(
+                    self.render_plain(T_CHANNELS, None, Some(data::CHANNEL_NOTE), cx)
+                        .into_any_element(),
+                ),
+                Tab::Cables => d.child(
+                    self.render_plain(T_CABLES, Some(data::CABLE_TITLE), None, cx)
+                        .into_any_element(),
+                ),
             });
         div()
             .relative()
             .size_full()
             .flex()
             .flex_col()
+            .key_context("MainView")
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &CopySelection, window, cx| this.copy_selection(window, cx)))
+            .on_action(cx.listener(|this, _: &CopyTable, _, cx| this.copy_table(cx)))
+            .on_action(cx.listener(|this, _: &SelectAll, window, cx| this.select_all(window, cx)))
+            .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
+            .on_action(cx.listener(|this, _: &ShowTab1, _, cx| this.show_tab(0, cx)))
+            .on_action(cx.listener(|this, _: &ShowTab2, _, cx| this.show_tab(1, cx)))
+            .on_action(cx.listener(|this, _: &ShowTab3, _, cx| this.show_tab(2, cx)))
+            .on_action(cx.listener(|this, _: &ShowTab4, _, cx| this.show_tab(3, cx)))
+            .on_action(cx.listener(|this, _: &ShowTab5, _, cx| this.show_tab(4, cx)))
+            .on_action(cx.listener(|this, _: &OpenChart, _, cx| this.open_chart(cx)))
+            .on_action(cx.listener(|this, _: &OpenGuide, _, cx| this.open_guide(cx)))
+            .on_action(cx.listener(|this, _: &CloseMenus, _, cx| {
+                this.open_menu = None;
+                this.context = None;
+                cx.notify();
+            }))
             .bg(rgb(BACKGROUND))
             .text_color(rgb(TEXT))
             .font_family("Segoe UI")
             .text_size(px(14.))
             .child(menu_bar)
             .child(content)
-            // Last child, so it paints over the content.
+            // Last children, so they paint over the content.
+            .children(backdrop)
             .children(dropdown)
+            .children(context)
     }
 }
 
@@ -639,80 +1096,25 @@ fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String
         .collect()
 }
 
-fn table_row(cells: &[String], widths: &[Col], header: bool) -> gpui::Div {
-    div()
-        .flex()
-        .flex_none()
-        .border_b_1()
-        .border_color(rgb(BORDER))
-        .when(header, |d| d.font_weight(FontWeight::BOLD).bg(rgb(0xe8edf3)))
-        .children(cells.iter().zip(widths).enumerate().map(|(i, (text, (w, align)))| {
-            // Starts at the (generous) content width and shares the extra width of the window; in a narrow window
-            // the columns give back that slack instead of pushing the last one out. Values never wrap.
-            let cell = div()
-                .flex_basis(px(*w))
-                .flex_grow()
-                .min_w_0()
-                .px_2()
-                .py_1()
-                .whitespace_nowrap();
-            // The header follows its column (REGRA_VISUAL.md).
-            let cell = match align {
-                data::Align::Left => cell,
-                data::Align::Center => cell.text_center(),
-                data::Align::Right => cell.text_right(),
-            };
-            if header && text.contains("ENG") {
-                cell.id(("eng-head", i))
-                    .tooltip(tip(ENG_TIP))
-                    .child(text.clone())
-                    .into_any_element()
-            } else {
-                cell.child(text.clone()).into_any_element()
-            }
-        }))
-}
-
-fn scroll_table(
-    id: &'static str,
-    headers: &[&str],
-    widths: &[Col],
-    rows: impl Iterator<Item = impl IntoElement>,
-) -> impl IntoElement {
-    let header: Vec<String> = headers.iter().map(|h| h.to_string()).collect();
-    div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .min_h_0()
-        .border_1()
-        .border_color(rgb(BORDER))
-        .bg(rgb(0xffffff))
-        .child(table_row(&header, widths, true))
-        .child(
-            div()
-                .id(id)
-                .flex()
-                .flex_col()
-                .flex_1()
-                .min_h_0()
-                .overflow_y_scroll()
-                .children(rows),
-        )
-}
-
-fn plain_table(id: &'static str, headers: &[&str], rows: &data::Rows, note: &'static str) -> gpui::AnyElement {
-    let widths = column_widths(headers, rows.iter());
-    let body = rows.iter().map(|r| table_row(r, &widths, false));
-    div()
-        .flex()
-        .flex_col()
-        .flex_1()
-        .min_h_0()
-        .gap_2()
-        .child(scroll_table(id, headers, &widths, body))
-        .child(div().text_color(rgb(MUTED)).child(note))
-        .into_any_element()
+fn cell(text: &str, (w, align): Col, formula: bool) -> gpui::Div {
+    // Starts at the (generous) content width and shares the extra width of the window; in a narrow window the
+    // columns give back that slack instead of pushing the last one out. Values never wrap.
+    let cell = div()
+        .flex_basis(px(w))
+        .flex_grow()
+        .min_w_0()
+        .px_2()
+        .py_1()
+        .whitespace_nowrap()
+        // Formula font for the rules (− · ⌊ ⌋); elsewhere the font falls back to the default.
+        .when(formula, |d| d.font_family("Cambria Math"))
+        .child(text.to_string());
+    // The header follows its column (REGRA_VISUAL.md).
+    match align {
+        data::Align::Left => cell,
+        data::Align::Center => cell.text_center(),
+        data::Align::Right => cell.text_right(),
+    }
 }
 
 /// Panics also go to the log file (time, thread, message, location, backtrace); then the default hook runs.
@@ -790,6 +1192,7 @@ fn main() {
     let display_warning = choose_display();
     Application::new().run(move |cx: &mut App| {
         input::bind_keys(cx);
+        bind_keys(cx);
         let bounds = Bounds::centered(None, size(px(1060.), px(760.)), cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
@@ -802,20 +1205,33 @@ fn main() {
             ..Default::default()
         };
         let main = cx
-            .open_window(options, |_, cx| cx.new(MainView::new))
+            .open_window(options, |window, cx| {
+                let view = cx.new(MainView::new);
+                // Keys (Ctrl+C, Ctrl+1...) work from the start, before any click.
+                window.focus(&view.read(cx).focus.clone());
+                view
+            })
             .expect("open the main window");
-        // "--chart" / "--guide" / "--about" open Exibir > Grafico / Ajuda > Guia NMR5 / Ajuda > Sobre at start (capture scripts, no clicking).
+        // Capture scripts, no clicking: "--chart" / "--guide" / "--about" open Exibir > Grafico / Ajuda > Guia NMR5 /
+        // Ajuda > Sobre; "--menu N" opens menu N (0-3) of the bar.
         let args: Vec<String> = std::env::args().collect();
-        // "--bitbyt N" / "--pntno N" fill the converter field and press button 1 / 2 (capture scripts, no typing).
-        let point = args
-            .iter()
-            .position(|a| a == "--bitbyt" || a == "--pntno")
-            .and_then(|i| Some((args[i] == "--bitbyt", args.get(i + 1)?.clone())));
+        let value = |name: &str| {
+            args.iter()
+                .position(|a| a == name)
+                .and_then(|i| args.get(i + 1).cloned())
+        };
         main.update(cx, |view, _, cx| {
-            if let Some((to_pntno, text)) = point {
-                view.point_input.update(cx, |input, cx| input.set_text(&text, cx));
-                view.convert_point(to_pntno, cx);
+            // "--bitbyt N" / "--pntno N" fill the BITBYTE → PNTNO / PNTNO → BITBYTE field and convert (no typing).
+            for (name, to_pntno) in [("--bitbyt", true), ("--pntno", false)] {
+                if let Some(text) = value(name) {
+                    let c = &view.converters[usize::from(!to_pntno)];
+                    c.input.update(cx, |input, cx| input.set_text(&text, cx));
+                    view.convert(to_pntno, cx);
+                }
             }
+            view.open_menu = value("--menu")
+                .and_then(|m| m.parse().ok())
+                .filter(|&m| m < MENUS.len());
             if args.iter().any(|a| a == "--chart") {
                 view.open_chart(cx);
             }

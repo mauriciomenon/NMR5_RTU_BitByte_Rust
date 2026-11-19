@@ -15,6 +15,22 @@ const MAX_COLUMN: f32 = 1100.;
 pub struct GuideView {
     doc: Value,
     figures: Vec<(&'static str, Arc<Image>)>,
+    /// Width of the text column in the last render: figures shrink to it instead of passing the right edge.
+    column: f32,
+}
+
+/// Ajuda > Guia no navegador: the web copy of the guide (selectable text), written to the temp folder.
+pub fn open_in_browser(cx: &mut App) {
+    let dir = std::env::temp_dir().join("nmr5-rtu-bitbyte-guia");
+    match guide::write_web(&dir) {
+        Ok(page) => cx.open_url(&guide::file_url(&page)),
+        // Rare (temp folder not writable): the native guide still works, so only the log records it.
+        Err(e) => {
+            if let Some(log) = nmr5_rtu_bitbyte_rust::log_dir() {
+                nmr5_rtu_bitbyte_rust::append_log(&log, &format!("---- guia no navegador: {}: {e}", dir.display()));
+            }
+        }
+    }
 }
 
 /// Opens the guide, or brings the open one to the front.
@@ -41,6 +57,7 @@ pub fn open(existing: Option<WindowHandle<GuideView>>, cx: &mut App) -> WindowHa
                 .iter()
                 .map(|(path, bytes)| (*path, Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))))
                 .collect(),
+            column: MAX_COLUMN,
         })
     })
     .expect("open the guide window")
@@ -162,6 +179,8 @@ impl GuideView {
                     .flex()
                     .flex_col()
                     .gap_2()
+                    // Air before and after the box, on top of the column gap.
+                    .my_2()
                     .px_3()
                     .py_2()
                     .bg(rgb(soft))
@@ -189,9 +208,12 @@ impl GuideView {
                     .items_center()
                     .gap_1()
                     .children(figure.map(|(_, image)| {
-                        img(image.clone())
-                            .w(px(block["width"].as_f64().unwrap_or(720.) as f32))
-                            .h(px(block["height"].as_f64().unwrap_or(400.) as f32))
+                        let (w, h) = figure_size(
+                            block["width"].as_f64().unwrap_or(720.) as f32,
+                            block["height"].as_f64().unwrap_or(400.) as f32,
+                            self.column,
+                        );
+                        img(image.clone()).w(px(w)).h(px(h))
                     }))
                     .child(
                         div()
@@ -285,8 +307,16 @@ impl GuideView {
     }
 }
 
+/// Figure size that fits the column, keeping its proportions.
+fn figure_size(w: f32, h: f32, column: f32) -> (f32, f32) {
+    let scale = (column / w).min(1.);
+    (w * scale, h * scale)
+}
+
 impl Render for GuideView {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // px_6 on both sides and the scroll bar.
+        self.column = (f32::from(window.viewport_size().width) - 2. * 24. - 16.).clamp(200., MAX_COLUMN);
         let doc = &self.doc;
         let line = self.color("line");
         let mut column = div()
@@ -297,9 +327,20 @@ impl Render for GuideView {
             .max_w(px(MAX_COLUMN))
             .child(
                 div()
-                    .text_size(px(20.))
-                    .font_weight(FontWeight::BOLD)
-                    .child(doc["title"].as_str().unwrap_or("").to_string()),
+                    .flex()
+                    .items_center()
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(20.))
+                            .font_weight(FontWeight::BOLD)
+                            .child(doc["title"].as_str().unwrap_or("").to_string()),
+                    )
+                    // GPUI text cannot be selected: the browser copy can (and prints).
+                    .child(
+                        crate::segment("guide-browser".into(), "Abrir no navegador", false)
+                            .on_click(cx.listener(|_, _, _, cx| open_in_browser(cx))),
+                    ),
             )
             .child(
                 div()

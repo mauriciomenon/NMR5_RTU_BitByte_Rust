@@ -77,6 +77,28 @@ pub fn cable_rows() -> Rows {
     parse_csv(CABLE_CSV)
 }
 
+/// Channel columns on screen: IP and Porta leave the table and become the hover text of their rows.
+pub const CHANNEL_SHOWN: usize = 8;
+
+/// Hover text of a channel row with an IEC 104 address (UTR506, UTR506-1), None for serial rows.
+pub fn channel_tip(row: &[String]) -> Option<String> {
+    let (ip, port) = (row.get(8)?, row.get(9)?);
+    (!ip.is_empty()).then(|| format!("IEC 104 (TCP): IP {ip}, porta {port}"))
+}
+
+/// Tab-separated lines (Excel pastes them as cells). Tabs and line breaks inside a cell become spaces.
+pub fn tsv<'a>(rows: impl IntoIterator<Item = &'a [String]>) -> String {
+    rows.into_iter()
+        .map(|row| {
+            row.iter()
+                .map(|c| c.replace(['\t', '\r', '\n'], " "))
+                .collect::<Vec<_>>()
+                .join("\t")
+        })
+        .collect::<Vec<_>>()
+        .join("\r\n")
+}
+
 pub fn is_cable_group(row: &[String]) -> bool {
     CABLE_GROUP_RINGS.contains(&row[5].as_str())
 }
@@ -159,6 +181,26 @@ mod tests {
 
     fn row(cells: &[&str]) -> Vec<String> {
         cells.iter().map(|s| s.to_string()).collect()
+    }
+
+    #[test]
+    fn tsv_pastes_as_cells() {
+        let rows = [row(&["UTR501", "1"]), row(&["a\tb", "c\nd"])];
+        assert_eq!(tsv(rows.iter().map(Vec::as_slice)), "UTR501\t1\r\na b\tc d");
+    }
+
+    #[test]
+    fn only_the_iec_104_rows_get_an_address_tip() {
+        let rows = channel_rows();
+        let tips: Vec<String> = rows.iter().filter_map(|r| channel_tip(r)).collect();
+        assert_eq!(
+            tips,
+            [
+                "IEC 104 (TCP): IP 172.31.93.14, porta 2404",
+                "IEC 104 (TCP): IP 172.31.93.56, porta 2404"
+            ]
+        );
+        assert_eq!(CHANNEL_HEADERS[CHANNEL_SHOWN..], ["IP", "Porta"]);
     }
 
     #[test]

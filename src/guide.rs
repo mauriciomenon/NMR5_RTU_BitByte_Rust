@@ -26,6 +26,51 @@ pub const FIGURES: [(&str, &[u8]); 11] = figures!(
     "fig11_ex4",
 );
 
+/// The same guide as a web page (copied from NMR5_RTU_BitByte_Web tools/guia): selectable text, SVG figures.
+const WEB_HTML: &str = include_str!("../assets/guia/web/guia_web.html");
+
+macro_rules! svgs {
+    ($($name:literal),* $(,)?) => {
+        [$((concat!($name, ".svg"), include_str!(concat!("../assets/guia/web/img/", $name, ".svg")))),*]
+    };
+}
+
+const WEB_FIGURES: [(&str, &str); 11] = svgs!(
+    "fig01_fluxo",
+    "fig02_reta_4a20",
+    "fig03_reta_bipolar",
+    "fig04_erro_scale",
+    "fig05_bias_scale",
+    "fig06_grupo16",
+    "fig07_mapa_blocos",
+    "fig08_ex1",
+    "fig09_ex2",
+    "fig10_ex3",
+    "fig11_ex4",
+);
+
+/// Writes guia_web.html and img/*.svg into `dir` (rewritten every time, so a newer app version replaces them) and
+/// returns the page path, for Ajuda > Guia no navegador.
+pub fn write_web(dir: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    std::fs::create_dir_all(dir.join("img"))?;
+    for (name, svg) in WEB_FIGURES {
+        std::fs::write(dir.join("img").join(name), svg)?;
+    }
+    let page = dir.join("guia_web.html");
+    std::fs::write(&page, WEB_HTML)?;
+    Ok(page)
+}
+
+/// file:// URL of a local page (forward slashes, also on Windows).
+pub fn file_url(path: &std::path::Path) -> String {
+    let p = path.to_string_lossy().replace('\\', "/").replace(' ', "%20");
+    if p.starts_with('/') {
+        format!("file://{p}")
+    } else {
+        format!("file:///{p}")
+    }
+}
+
 pub fn guide() -> Value {
     serde_json::from_str(GUIDE_JSON).expect("guia.json is valid JSON (tested)")
 }
@@ -53,6 +98,30 @@ mod tests {
                 all_blocks(&block["blocks"], out);
             }
         }
+    }
+
+    // Every figure the web page uses is written next to it, and the text is the same guide.
+    #[test]
+    fn web_guide_is_written_with_its_figures() {
+        let dir = std::env::temp_dir().join(format!("nmr5-guia-test-{}", std::process::id()));
+        let page = write_web(&dir).unwrap();
+        let html = std::fs::read_to_string(&page).unwrap();
+        let used: Vec<&str> = html
+            .split("src=\"img/")
+            .skip(1)
+            .map(|s| &s[..s.find('"').unwrap()])
+            .collect();
+        assert_eq!(used.len(), 11);
+        for name in used {
+            assert!(dir.join("img").join(name).is_file(), "{name}");
+        }
+        assert!(html.contains(guide()["title"].as_str().unwrap()));
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(
+            file_url(std::path::Path::new(r"C:\a b\g.html")),
+            "file:///C:/a%20b/g.html"
+        );
+        assert_eq!(file_url(std::path::Path::new("/tmp/g.html")), "file:///tmp/g.html");
     }
 
     #[test]

@@ -8,7 +8,7 @@ pub mod guide;
 
 pub const APP_TITLE: &str = "NMR5 RTU BitByte (Rust)";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const APP_FUNCTION: &str = "Conversao BITBYT/PNTNO, calculadora analogica, UTRs e cabos do SCADA NMR5.";
+pub const APP_FUNCTION: &str = "Conversao BITBYTE/PNTNO, calculadora analogica, UTRs e cabos do SCADA NMR5.";
 pub const APP_AUTHOR: &str = "Mauricio Menon";
 pub const LICENSE_LINE: &str = "Licenca: GPL v2 ou posterior";
 pub const GPUI_VERSION: &str = "0.2.2";
@@ -72,7 +72,7 @@ mod tests {
             include_str!("../Cargo.toml").contains(&pin),
             "Cargo.toml must pin {pin}"
         );
-        assert_eq!(super::window_title(), "NMR5 RTU BitByte 0.4.0 - Rust");
+        assert_eq!(super::window_title(), "NMR5 RTU BitByte 0.5.0 - Rust");
         assert!(super::build_label().starts_with("build "));
     }
 

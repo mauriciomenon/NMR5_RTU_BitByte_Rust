@@ -64,6 +64,8 @@ pub struct TextInput {
     last_layout: Option<ShapedLine>,
     last_bounds: Option<Bounds<Pixels>>,
     is_selecting: bool,
+    /// Results: text can be selected and copied, not changed.
+    read_only: bool,
 }
 
 impl EventEmitter<Changed> for TextInput {}
@@ -80,7 +82,35 @@ impl TextInput {
             last_layout: None,
             last_bounds: None,
             is_selecting: false,
+            read_only: false,
         }
+    }
+
+    /// A result field: selectable and copyable (Ctrl+A, Ctrl+C), never edited.
+    pub fn read_only(text: &str, cx: &mut Context<Self>) -> Self {
+        TextInput {
+            read_only: true,
+            ..Self::new(text, cx)
+        }
+    }
+
+    /// The selected text, or all of it when nothing is selected.
+    pub fn copy_text(&self) -> String {
+        if self.selected_range.is_empty() {
+            self.content.to_string()
+        } else {
+            self.content[self.selected_range.clone()].to_string()
+        }
+    }
+
+    pub fn is_focused(&self, window: &Window) -> bool {
+        self.focus_handle.is_focused(window)
+    }
+
+    pub fn select_all_text(&mut self, cx: &mut Context<Self>) {
+        self.selection_reversed = false;
+        self.selected_range = 0..self.content.len();
+        cx.notify();
     }
 
     /// Replace the text without emitting Changed (results computed from another field).
@@ -145,7 +175,10 @@ impl TextInput {
     fn on_mouse_down(&mut self, event: &MouseDownEvent, window: &mut Window, cx: &mut Context<Self>) {
         window.focus(&self.focus_handle);
         self.is_selecting = true;
-        if event.modifiers.shift {
+        if event.click_count >= 2 {
+            self.is_selecting = false;
+            self.select_all_text(cx);
+        } else if event.modifiers.shift {
             self.select_to(self.index_for_mouse_position(event.position), cx);
         } else {
             self.move_to(self.index_for_mouse_position(event.position), cx)
@@ -321,6 +354,10 @@ impl EntityInputHandler for TextInput {
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        // Typing, paste, cut, Backspace and Delete all end here.
+        if self.read_only {
+            return;
+        }
         let range = range_utf16
             .as_ref()
             .map(|range_utf16| self.range_from_utf16(range_utf16))
@@ -341,6 +378,9 @@ impl EntityInputHandler for TextInput {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.read_only {
+            return;
+        }
         let range = range_utf16
             .as_ref()
             .map(|range_utf16| self.range_from_utf16(range_utf16))
@@ -528,6 +568,7 @@ impl Element for TextElement {
         // A failed paint only loses this frame's text; the next frame repaints it.
         line.paint(bounds.origin, window.line_height(), window, cx).ok();
         if focus_handle.is_focused(window)
+            && !self.input.read(cx).read_only
             && let Some(cursor) = prepaint.cursor.take()
         {
             window.paint_quad(cursor);
@@ -567,7 +608,7 @@ impl Render for TextInput {
             .w_full()
             .px_2()
             .py_1()
-            .bg(rgb(0xffffff))
+            .bg(rgb(if self.read_only { 0xf6f7f9 } else { 0xffffff }))
             .border_1()
             .border_color(if focused { rgb(0x2563eb) } else { rgb(0xb8c0cc) })
             .rounded_sm()

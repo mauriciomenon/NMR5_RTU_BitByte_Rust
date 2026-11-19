@@ -1,23 +1,29 @@
 //! Scale chart, like "Grafico 1" of the spreadsheet: SCADA engineering value against INT16 (and mA), with the
-//! 5 table points and the current value. It follows the calculator live.
+//! 5 table points and the current value. It follows the calculator live, in its own window (Exibir > Grafico) and,
+//! when the main window has the height, under the 5-point table.
 
 use gpui::{
     App, Bounds, Context, Entity, FontWeight, PathBuilder, Pixels, Window, WindowBounds, WindowHandle, WindowOptions,
     canvas, div, fill, point, prelude::*, px, rgb, size,
 };
-use nmr5_rtu_bitbyte_rust::analog::{self, Field, Polarity};
+use nmr5_rtu_bitbyte_rust::analog::{self, Calc, Field, Polarity};
 
 use crate::{ACCENT, BORDER, ERROR, MUTED, MainView, TEXT};
 
-const W: f32 = 760.;
-const H: f32 = 400.;
+/// Plot size in the chart window.
+pub const W: f32 = 760.;
+pub const H: f32 = 400.;
 const LEFT: f32 = 90.;
 const RIGHT: f32 = 30.;
 const TOP: f32 = 34.;
 const BOTTOM: f32 = 60.;
+/// Height of the summary and "Valor atual" lines around the plot, with their gaps.
+pub const TEXT_HEIGHT: f32 = 80.;
 
 #[derive(Clone, Copy)]
 struct Plot {
+    w: f32,
+    h: f32,
     xmin: f64,
     xmax: f64,
     ymin: f64,
@@ -26,10 +32,10 @@ struct Plot {
 
 impl Plot {
     fn x(&self, raw: f64) -> f32 {
-        LEFT + ((raw - self.xmin) / (self.xmax - self.xmin)) as f32 * (W - LEFT - RIGHT)
+        LEFT + ((raw - self.xmin) / (self.xmax - self.xmin)) as f32 * (self.w - LEFT - RIGHT)
     }
     fn y(&self, eng: f64) -> f32 {
-        TOP + ((self.ymax - eng) / (self.ymax - self.ymin)) as f32 * (H - TOP - BOTTOM)
+        TOP + ((self.ymax - eng) / (self.ymax - self.ymin)) as f32 * (self.h - TOP - BOTTOM)
     }
 }
 
@@ -79,164 +85,168 @@ fn label(x: f32, y: f32, w: f32, text: String) -> gpui::Div {
 impl Render for ChartView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let calc = self.main.read(cx).calc.clone();
-        let root = div()
+        div()
             .size_full()
-            .flex()
-            .flex_col()
-            .gap_2()
             .p_5()
             .bg(rgb(0xffffff))
             .text_color(rgb(TEXT))
             .font_family("Segoe UI")
-            .text_size(px(14.));
-        let (Ok((min, max, bias, scale)), Some(rows)) = (calc.range(), calc.table()) else {
-            return root.child("Escala invalida.");
-        };
-        let (xmin, xmax) = match calc.polarity {
-            Polarity::Unipolar => (0.0, analog::RAW_MAX as f64),
-            Polarity::Bipolar => (analog::RAW_MIN as f64, analog::RAW_MAX as f64),
-        };
-        let line = [xmin, xmax].map(|x| (x, analog::eng_from_int16(bias, scale, x as i64)));
-        let points: Vec<(f64, f64, f64)> = rows
-            .iter()
-            .filter_map(|r| Some((r.int16? as f64, r.scada_eng?, r.ma)))
-            .collect();
-        let current = analog::parse_int16(calc.text(Field::Int16))
-            .ok()
-            .map(|raw| (raw as f64, analog::eng_from_int16(bias, scale, raw)));
-        let ys = line
-            .iter()
-            .map(|p| p.1)
-            .chain(points.iter().map(|p| p.1))
-            .chain(current.map(|c| c.1));
-        let (lo, hi) = ys.fold((f64::MAX, f64::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
-        let pad = (hi - lo).abs().max(1e-9) * 0.06;
-        let plot = Plot {
-            xmin,
-            xmax,
-            ymin: lo - pad,
-            ymax: hi + pad,
-        };
-
-        let painted_points = points.clone();
-        let chart = canvas(
-            |_, _, _| {},
-            move |bounds: Bounds<Pixels>, _, window, _| {
-                let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
-                let stroke =
-                    |width: f32, dashed: bool, from: (f32, f32), to: (f32, f32), color: u32, w: &mut Window| {
-                        let mut b = PathBuilder::stroke(px(width));
-                        if dashed {
-                            b = b.dash_array(&[px(4.), px(3.)]);
-                        }
-                        b.move_to(at(from.0, from.1));
-                        b.line_to(at(to.0, to.1));
-                        if let Ok(path) = b.build() {
-                            w.paint_path(path, rgb(color));
-                        }
-                    };
-                let (x0, x1, y0, y1) = (LEFT, W - RIGHT, TOP, H - BOTTOM);
-                for &(x, y, _) in &painted_points {
-                    stroke(1., false, (plot.x(x), y0), (plot.x(x), y1), 0xe3e8ef, window);
-                    stroke(1., false, (x0, plot.y(y)), (x1, plot.y(y)), 0xe3e8ef, window);
-                }
-                if plot.ymin < 0.0 && plot.ymax > 0.0 {
-                    stroke(1., true, (x0, plot.y(0.0)), (x1, plot.y(0.0)), MUTED, window);
-                }
-                if plot.xmin < 0.0 {
-                    stroke(1., true, (plot.x(0.0), y0), (plot.x(0.0), y1), MUTED, window);
-                }
-                stroke(1.5, false, (x0, y1), (x1, y1), TEXT, window);
-                stroke(1.5, false, (x0, y0), (x0, y1), TEXT, window);
-                let [(ax, ay), (bx, by)] = line;
-                stroke(
-                    2.5,
-                    false,
-                    (plot.x(ax), plot.y(ay)),
-                    (plot.x(bx), plot.y(by)),
-                    ACCENT,
-                    window,
-                );
-                let square = |x: f32, y: f32, half: f32, color: u32, w: &mut Window| {
-                    w.paint_quad(fill(
-                        Bounds::new(at(x - half, y - half), size(px(2. * half), px(2. * half))),
-                        rgb(color),
-                    ));
-                };
-                for &(x, y, _) in &painted_points {
-                    square(plot.x(x), plot.y(y), 4.5, 0x1e3a8a, window);
-                }
-                if let Some((x, y)) = current {
-                    square(plot.x(x), plot.y(y), 6., ERROR, window);
-                }
-            },
-        )
-        .size_full();
-
-        // Axis titles: ENG over the vertical axis; INT16 and mA rows left of the first tick label (as the C++ app).
-        let mut area = div()
-            .relative()
-            .w(px(W))
-            .h(px(H))
-            .flex_none()
-            .child(chart)
-            .child(
-                div()
-                    .id("eng-axis")
-                    .absolute()
-                    .left(px(LEFT))
-                    .top(px(6.))
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .tooltip(crate::tip(crate::ENG_TIP))
-                    .child("ENG (SCADA)"),
-            )
-            .child(label(0., H - BOTTOM + 6., LEFT - 32., "INT16".into()).text_right())
-            .child(
-                label(0., H - BOTTOM + 24., LEFT - 32., "mA".into())
-                    .text_right()
-                    .text_color(rgb(MUTED)),
-            );
-        // Labels: start of the line (INT16 0 = BIAS when unipolar) and the 5 points with their table eng values.
-        let start_ma = calc.scaling().map_or(0.0, |s| s.ma_from_int16(xmin as i64));
-        let start = (xmin, line[0].1, start_ma, line[0].1);
-        // Bipolar: the first table point is already at -32768, so no extra start label over it.
-        let start = (rows.iter().all(|r| r.int16 != Some(xmin as i64))).then_some(start);
-        let labeled = start.into_iter().chain(
-            rows.iter()
-                .filter_map(|r| Some((r.int16? as f64, r.scada_eng?, r.ma, r.eng))),
-        );
-        for (x, y, ma, eng) in labeled {
-            area = area
-                .child(label(plot.x(x) - 50., H - BOTTOM + 6., 100., format!("{}", x as i64)).text_color(rgb(TEXT)))
-                .child(label(plot.x(x) - 50., H - BOTTOM + 24., 100., analog::fmt_num(ma)).text_color(rgb(MUTED)))
-                .child(label(0., plot.y(y) - 9., LEFT - 8., analog::fmt_num(eng)).text_right());
-        }
-        let summary = format!(
-            "{} {}   min {}   max {}   BIAS {}   SCALE {}",
-            calc.transducer.label(),
-            calc.polarity.label(),
-            analog::fmt_num(min),
-            analog::fmt_num(max),
-            analog::fmt_num(bias),
-            analog::fmt_num(scale)
-        );
-        let now = current.map_or("Valor atual: INT16 invalido na calculadora".to_string(), |(x, y)| {
-            format!(
-                "Valor atual (vermelho): INT16 {} → ENG {}",
-                x as i64,
-                analog::fmt_num(y)
-            )
-        });
-        root.child(div().font_weight(FontWeight::BOLD).child(summary))
-            .child(area)
-            .child(
-                div()
-                    .id("now")
-                    .border_t_1()
-                    .border_color(rgb(BORDER))
-                    .pt_2()
-                    .tooltip(crate::tip(crate::ENG_TIP))
-                    .child(now),
-            )
+            .text_size(px(14.))
+            .child(body(&calc, W, H))
     }
+}
+
+/// Summary line, plot of w x h pixels and current value line.
+pub fn body(calc: &Calc, w: f32, h: f32) -> gpui::Div {
+    let root = div().flex().flex_col().gap_2();
+    let (Ok((min, max, bias, scale)), Some(rows)) = (calc.range(), calc.table()) else {
+        return root.child("Escala invalida.");
+    };
+    let (xmin, xmax) = match calc.polarity {
+        Polarity::Unipolar => (0.0, analog::RAW_MAX as f64),
+        Polarity::Bipolar => (analog::RAW_MIN as f64, analog::RAW_MAX as f64),
+    };
+    let line = [xmin, xmax].map(|x| (x, analog::eng_from_int16(bias, scale, x as i64)));
+    let points: Vec<(f64, f64, f64)> = rows
+        .iter()
+        .filter_map(|r| Some((r.int16? as f64, r.scada_eng?, r.ma)))
+        .collect();
+    let current = analog::parse_int16(calc.text(Field::Int16))
+        .ok()
+        .map(|raw| (raw as f64, analog::eng_from_int16(bias, scale, raw)));
+    let ys = line
+        .iter()
+        .map(|p| p.1)
+        .chain(points.iter().map(|p| p.1))
+        .chain(current.map(|c| c.1));
+    let (lo, hi) = ys.fold((f64::MAX, f64::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
+    let pad = (hi - lo).abs().max(1e-9) * 0.06;
+    let plot = Plot {
+        w,
+        h,
+        xmin,
+        xmax,
+        ymin: lo - pad,
+        ymax: hi + pad,
+    };
+
+    let painted_points = points.clone();
+    let chart = canvas(
+        |_, _, _| {},
+        move |bounds: Bounds<Pixels>, _, window, _| {
+            let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
+            let stroke = |width: f32, dashed: bool, from: (f32, f32), to: (f32, f32), color: u32, w: &mut Window| {
+                let mut b = PathBuilder::stroke(px(width));
+                if dashed {
+                    b = b.dash_array(&[px(4.), px(3.)]);
+                }
+                b.move_to(at(from.0, from.1));
+                b.line_to(at(to.0, to.1));
+                if let Ok(path) = b.build() {
+                    w.paint_path(path, rgb(color));
+                }
+            };
+            let (x0, x1, y0, y1) = (LEFT, plot.w - RIGHT, TOP, plot.h - BOTTOM);
+            for &(x, y, _) in &painted_points {
+                stroke(1., false, (plot.x(x), y0), (plot.x(x), y1), 0xe3e8ef, window);
+                stroke(1., false, (x0, plot.y(y)), (x1, plot.y(y)), 0xe3e8ef, window);
+            }
+            if plot.ymin < 0.0 && plot.ymax > 0.0 {
+                stroke(1., true, (x0, plot.y(0.0)), (x1, plot.y(0.0)), MUTED, window);
+            }
+            if plot.xmin < 0.0 {
+                stroke(1., true, (plot.x(0.0), y0), (plot.x(0.0), y1), MUTED, window);
+            }
+            stroke(1.5, false, (x0, y1), (x1, y1), TEXT, window);
+            stroke(1.5, false, (x0, y0), (x0, y1), TEXT, window);
+            let [(ax, ay), (bx, by)] = line;
+            stroke(
+                2.5,
+                false,
+                (plot.x(ax), plot.y(ay)),
+                (plot.x(bx), plot.y(by)),
+                ACCENT,
+                window,
+            );
+            let square = |x: f32, y: f32, half: f32, color: u32, w: &mut Window| {
+                w.paint_quad(fill(
+                    Bounds::new(at(x - half, y - half), size(px(2. * half), px(2. * half))),
+                    rgb(color),
+                ));
+            };
+            for &(x, y, _) in &painted_points {
+                square(plot.x(x), plot.y(y), 4.5, 0x1e3a8a, window);
+            }
+            if let Some((x, y)) = current {
+                square(plot.x(x), plot.y(y), 6., ERROR, window);
+            }
+        },
+    )
+    .size_full();
+
+    // Axis titles: ENG over the vertical axis; INT16 and mA rows left of the first tick label (as the C++ app).
+    let mut area = div()
+        .relative()
+        .w(px(w))
+        .h(px(h))
+        .flex_none()
+        .child(chart)
+        .child(
+            div()
+                .id("eng-axis")
+                .absolute()
+                .left(px(LEFT))
+                .top(px(6.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .tooltip(crate::tip(crate::ENG_TIP))
+                .child("ENG (SCADA)"),
+        )
+        .child(label(0., h - BOTTOM + 6., LEFT - 32., "INT16".into()).text_right())
+        .child(
+            label(0., h - BOTTOM + 24., LEFT - 32., "mA".into())
+                .text_right()
+                .text_color(rgb(MUTED)),
+        );
+    // Labels: start of the line (INT16 0 = BIAS when unipolar) and the 5 points with their table eng values.
+    let start_ma = calc.scaling().map_or(0.0, |s| s.ma_from_int16(xmin as i64));
+    let start = (xmin, line[0].1, start_ma, line[0].1);
+    // Bipolar: the first table point is already at -32768, so no extra start label over it.
+    let start = (rows.iter().all(|r| r.int16 != Some(xmin as i64))).then_some(start);
+    let labeled = start.into_iter().chain(
+        rows.iter()
+            .filter_map(|r| Some((r.int16? as f64, r.scada_eng?, r.ma, r.eng))),
+    );
+    for (x, y, ma, eng) in labeled {
+        area = area
+            .child(label(plot.x(x) - 50., h - BOTTOM + 6., 100., format!("{}", x as i64)).text_color(rgb(TEXT)))
+            .child(label(plot.x(x) - 50., h - BOTTOM + 24., 100., analog::fmt_num(ma)).text_color(rgb(MUTED)))
+            .child(label(0., plot.y(y) - 9., LEFT - 8., analog::fmt_num(eng)).text_right());
+    }
+    let summary = format!(
+        "{} {}   min {}   max {}   BIAS {}   SCALE {}",
+        calc.transducer.label(),
+        calc.polarity.label(),
+        analog::fmt_num(min),
+        analog::fmt_num(max),
+        analog::fmt_num(bias),
+        analog::fmt_num(scale)
+    );
+    let now = current.map_or("Valor atual: INT16 invalido na calculadora".to_string(), |(x, y)| {
+        format!(
+            "Valor atual (vermelho): INT16 {} → ENG {}",
+            x as i64,
+            analog::fmt_num(y)
+        )
+    });
+    root.child(div().font_weight(FontWeight::BOLD).child(summary))
+        .child(area)
+        .child(
+            div()
+                .id("now")
+                .border_t_1()
+                .border_color(rgb(BORDER))
+                .pt_2()
+                .tooltip(crate::tip(crate::ENG_TIP))
+                .child(now),
+        )
 }

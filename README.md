@@ -92,11 +92,13 @@ Exibir > Grafico da escala (ou o botao Grafico na linha do transdutor, a direita
 ENG (valor de engenharia do SCADA) x INT16 (com a corrente em mA embaixo), a reta da regra, os 5 pontos da
 tabela e, em vermelho, o valor atual da calculadora. Acompanha a calculadora ao vivo.
 
-## Conversor BITBYT/PNTNO
+## Conversor BITBYTE/PNTNO
 
-Conversor de pontos digitais (SOSTAT). Um campo, "BITBYT (endereco IEC) ou PNTNO (ponto NM)", e os botoes
-"BITBYT → PNTNO" (tambem Enter), "PNTNO → BITBYT" e "Limpar". BITBYT e PNTNO sao as colunas do banco e os nomes do
-SDRM. Ate a 0.2.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros sao os mesmos.
+Conversor de pontos digitais (SOSTAT). Desde a 0.5.0, uma linha por sentido: "BITBYTE → PNTNO" e "PNTNO → BITBYTE",
+cada uma com campo, botao Converter (ou Enter) e o resultado ao lado, num campo so leitura que se seleciona e copia.
+Embaixo, o bloco "Referencia" com a regra e as excecoes escritas. Na tela o nome e BITBYTE (nome historico); a
+coluna do banco continua BITBYT. Ate a 0.2.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros
+sao os mesmos.
 
 Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado). Vale para as UTRs padrao. Nao vale para SEMD1, SEMD3, SEMD4,
 CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR*, UTRRTC*, UTRDTS*, UTRCMD, UTRDUP,
