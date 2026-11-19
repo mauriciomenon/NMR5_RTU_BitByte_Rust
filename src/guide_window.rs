@@ -257,7 +257,8 @@ impl GuideView {
         // Fitting tables share the extra width; the others get fixed widths (2 px of border), because GPUI does
         // not wrap the text of a shrunk flex cell and it ran past the right edge.
         let (widths, grow) = guide::table_widths(&longest, self.column - 2.);
-        let line = self.color("line");
+        // Owner 19/11: the app's (stronger) line color, also inside the guide's tables.
+        let line = crate::BORDER;
         let row = |cells: &[Value], head: bool| {
             div()
                 .flex()
@@ -275,13 +276,10 @@ impl GuideView {
                             }
                         })
                         .flex_shrink_0()
-                        .px_2()
+                        .px_3()
                         .py_1()
-                        .when_some(mark.map(|m| self.pair(m)), |d, (strong, soft)| {
-                            d.bg(rgb(soft))
-                                .text_color(rgb(strong))
-                                .font_weight(FontWeight::SEMIBOLD)
-                        })
+                        // Owner 19/11: a marked cell is only colored text (no bold, no tinted background).
+                        .when_some(mark.map(|m| self.pair(m).0), |d, strong| d.text_color(rgb(strong)))
                         .child(self.spans(&cell["spans"]))
                 }))
         };
@@ -289,10 +287,12 @@ impl GuideView {
             .flex()
             .flex_col()
             .gap_1()
+            // Owner 19/11: the caption is the table's title, above the bold of the header row.
             .when(block["caption"].is_array(), |d| {
                 d.child(
                     div()
-                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_size(px(16.))
+                        .font_weight(FontWeight::BOLD)
                         .child(self.spans(&block["caption"])),
                 )
             })
@@ -300,6 +300,7 @@ impl GuideView {
                 div()
                     .flex()
                     .flex_col()
+                    .text_size(px(13.))
                     .border_1()
                     .border_color(rgb(line))
                     .bg(rgb(self.color("panel")))

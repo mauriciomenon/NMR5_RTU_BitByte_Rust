@@ -20,7 +20,8 @@ use std::collections::HashSet;
 
 const TEXT: u32 = 0x1f2a32;
 const MUTED: u32 = 0x5b6773;
-const BORDER: u32 = 0xc5ccd5;
+// Owner 19/11: stronger lines (was 0xc5ccd5).
+const BORDER: u32 = 0xa9b2bd;
 const ACCENT: u32 = 0x2563eb;
 const ERROR: u32 = 0xb91c1c;
 const WARN: u32 = 0x92400e;
@@ -520,13 +521,14 @@ impl MainView {
             .child(div().flex_1())
             .child(section(bitbyte::RANGE_TITLE))
             .child(self.table_view(T_RANGES, false, cx))
+            .child(div().text_size(px(12.)).child(bitbyte::RANGE_NOTE))
             .child(div().flex_1())
             .child(section(bitbyte::REFERENCE_TITLE))
             .child(
                 div()
                     .flex()
                     .flex_col()
-                    .text_size(px(11.))
+                    .text_size(px(12.))
                     .child(bitbyte::SCOPE_LINE)
                     .child(bitbyte::EXCEPTIONS),
             )
@@ -709,15 +711,6 @@ impl MainView {
             widths.iter_mut().skip(1).for_each(|w| w.1 = data::Align::Center);
         }
         let formula = headers.iter().position(|h| h == "Regra");
-        // A rule is shown one equation per line: the column is as wide as its longest equation.
-        if let Some(f) = formula {
-            let longest = rows
-                .iter()
-                .flat_map(|r| r[f].split("; "))
-                .map(|l| l.chars().count())
-                .max();
-            widths[f].0 = widths[f].0.min(longest.unwrap_or(0) as f32 * 8. + 20.);
-        }
         let all = self.selection.is_some_and(|s| s.table == id && s.row.is_none());
         let body = shown.into_iter().enumerate().map(|(n, cells)| {
             let picked = self
@@ -1156,7 +1149,7 @@ fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String
     chars
         .into_iter()
         .zip(kinds)
-        .map(|(c, k)| (c as f32 * 8. + 20., k.align()))
+        .map(|(c, k)| (c as f32 * 8. + 28., k.align()))
         .collect()
 }
 
@@ -1167,11 +1160,11 @@ fn cell(text: &str, (w, align): Col, formula: bool) -> gpui::Div {
         .flex_basis(px(w))
         .flex_grow()
         .min_w_0()
-        .px_2()
+        .px_3()
         .py_1()
         .whitespace_nowrap();
     let cell = if formula {
-        cell.child(equations(text))
+        cell.child(equation(text))
     } else {
         cell.child(text.to_string())
     };
@@ -1183,29 +1176,27 @@ fn cell(text: &str, (w, align): Col, formula: bool) -> gpui::Div {
     }
 }
 
-/// A rule typeset as equations: one per line ("; " separates them), every "=" in the column at the same place
-/// (the left sides are right aligned in a fixed width), and the variable d in italics, as in a math text.
-fn equations(rule: &str) -> gpui::Div {
-    div().flex().flex_col().children(rule.split("; ").map(|line| {
-        let Some((left, right)) = line.split_once(" = ") else {
-            return div().child(line.to_string());
-        };
-        let italic = HighlightStyle {
-            font_style: Some(FontStyle::Italic),
-            ..Default::default()
-        };
-        let d = right
-            .char_indices()
-            .filter(|&(i, c)| c == 'd' && !is_word(right, i, 1))
-            .map(move |(i, _)| (i..i + 1, italic));
-        let left_text = StyledText::new(left.to_string()).with_highlights((left == "d").then_some((0..1, italic)));
-        div()
-            .flex()
-            // shortcut: "PNTNO" in 14 px Segoe UI is about 48 px; a longer left side would need a measured width.
-            .child(div().w(px(50.)).flex_none().text_right().child(left_text))
-            .child(div().px_1().child("="))
-            .child(StyledText::new(right.to_string()).with_highlights(d.collect::<Vec<_>>()))
-    }))
+/// A rule typeset as an equation: every "=" in the column at the same place (the left sides are right aligned in a
+/// fixed width) and the variable d in italics, as in a math text.
+fn equation(rule: &str) -> gpui::Div {
+    let Some((left, right)) = rule.split_once(" = ") else {
+        return div().child(rule.to_string());
+    };
+    let italic = HighlightStyle {
+        font_style: Some(FontStyle::Italic),
+        ..Default::default()
+    };
+    let d: Vec<_> = right
+        .char_indices()
+        .filter(|&(i, c)| c == 'd' && !is_word(right, i, 1))
+        .map(|(i, _)| (i..i + 1, italic))
+        .collect();
+    div()
+        .flex()
+        // shortcut: "PNTNO" in 14 px Segoe UI is about 48 px; a longer left side would need a measured width.
+        .child(div().w(px(50.)).flex_none().text_right().child(left.to_string()))
+        .child(div().px_1().child("="))
+        .child(StyledText::new(right.to_string()).with_highlights(d))
 }
 
 /// True when the `len` bytes at `i` of `text` touch a letter on either side (part of a word, as in "mod").

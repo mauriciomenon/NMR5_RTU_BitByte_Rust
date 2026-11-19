@@ -101,8 +101,10 @@ centralizados, como na tabela de faixas do Conversor.
 
 Conversor de pontos digitais (SOSTAT). Desde a 0.5.0, uma linha por sentido: "BITBYTE → PNTNO" e "PNTNO → BITBYTE",
 cada uma com campo, botao Converter (ou Enter) e o resultado ao lado, num campo so leitura que se seleciona e copia.
-Abaixo, a tabela "Faixas aceitas pelo conversor" na largura da janela, a meia distancia entre o conversor e o bloco
-"Referencia", que fica no fim da aba. Na coluna Regra, uma equacao por linha, com os "=" alinhados e o d em italico.
+Abaixo, a tabela "Faixas definidas" na largura da janela, a meia distancia entre o conversor (secao "Conversao") e o
+bloco "Referencia", que fica no fim da aba. Numeros com ponto nos milhares (10.000-11.023). Cada regra numa linha,
+com os "=" alinhados e o d em italico; embaixo da tabela, a legenda: d = BITBYTE - inicio da faixa BITBYTE da linha;
+div e mod = quociente e resto da divisao inteira.
 Na tela o nome e BITBYTE (nome historico); a
 coluna do banco continua BITBYT. Ate a 0.2.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros
 sao os mesmos.
@@ -112,7 +114,7 @@ CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR
 UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY
 usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudo ponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com
 BITBYT preenchido: so o banco responde. Ha tambem pontos divergentes em UTRs padrao (ex.: UTR670-1): para um ponto
-especifico, o banco e a referencia. Na tela, no bloco Referencia, em fonte menor: "SDRM Secao 21 e banco de dados
+especifico, o banco e a referencia. Na tela, no bloco Referencia, em fonte de 12 px: "SDRM Secao 21 e banco de dados
 do SCADA NMR5." e, embaixo, "SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao
 seguem a regra acima."
 

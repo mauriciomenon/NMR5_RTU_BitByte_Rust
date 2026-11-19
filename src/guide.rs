@@ -83,7 +83,8 @@ pub fn figure(png2x: &str) -> Option<&'static [u8]> {
 /// and whether the table may grow to the full width. Natural widths that do not fit give width back in proportion
 /// to their slack, down to the longest word, so long text wraps before the right edge instead of running past it.
 pub fn table_widths(columns: &[(usize, usize)], width: f32) -> (Vec<f32>, bool) {
-    let px = |chars: usize| chars as f32 * 8. + 16.;
+    // 13 px table text; 12 px of padding on each side (owner 19/11: more room before and after the text).
+    let px = |chars: usize| chars as f32 * 7.5 + 24.;
     let natural: Vec<f32> = columns.iter().map(|&(text, _)| px(text.min(60))).collect();
     let excess = natural.iter().sum::<f32>() - width;
     if excess <= 0. {
@@ -128,15 +129,15 @@ mod tests {
     fn wide_tables_fit_the_column() {
         let razao = [(20, 7), (7, 7), (6, 6), (72, 15)];
         // Maximized: natural widths, growing to the full width.
-        assert_eq!(table_widths(&razao, 1098.), (vec![176., 72., 64., 496.], true));
-        // Default window (column 792 - 2 px of border): exactly the column; numbers keep their width, text wraps.
-        let (w, grow) = table_widths(&razao, 790.);
+        assert_eq!(table_widths(&razao, 1098.), (vec![174., 76.5, 69., 474.], true));
+        // A column narrower than the natural sum: exactly the column; numbers keep their width, text wraps.
+        let (w, grow) = table_widths(&razao, 700.);
         assert!(!grow);
-        assert!((w.iter().sum::<f32>() - 790.).abs() < 0.01, "{w:?}");
-        assert_eq!((w[1], w[2]), (72., 64.));
-        assert!(w[3] < 496. && w[0] < 176.);
+        assert!((w.iter().sum::<f32>() - 700.).abs() < 0.01, "{w:?}");
+        assert_eq!((w[1], w[2]), (76.5, 69.));
+        assert!(w[3] < 474. && w[0] < 174.);
         // Narrower than the longest words: each column at its longest word.
-        assert_eq!(table_widths(&razao, 100.), (vec![72., 72., 64., 136.], false));
+        assert_eq!(table_widths(&razao, 100.), (vec![76.5, 76.5, 69., 136.5], false));
     }
 
     // Every figure the web page uses is written next to it, and the text is the same guide.

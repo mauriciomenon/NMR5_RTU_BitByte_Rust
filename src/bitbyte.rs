@@ -14,7 +14,7 @@ pub const PSEUDO: &str =
 
 // Visible texts of the converter tab (TEXTOS_sostat.md sections 1, 2 and 4; 0.5.0: BITBYTE on screen).
 pub const TAB: &str = "Conversor BITBYTE/PNTNO";
-pub const TITLE: &str = "Conversao de Pontos SCADA";
+pub const TITLE: &str = "Conversao";
 pub const REFERENCE_TITLE: &str = "Referencia";
 pub const SCOPE_LINE: &str = "SDRM Secao 21 e banco de dados do SCADA NMR5.";
 pub const EXCEPTIONS: &str =
@@ -24,36 +24,47 @@ pub const TO_BITBYT: &str = "PNTNO \u{2192} BITBYTE";
 pub const CONVERT: &str = "Converter";
 pub const RESULT: &str = "Resultado";
 pub const NO_NUMBER: &str = "--";
-pub const RANGE_TITLE: &str = "Faixas aceitas pelo conversor";
+pub const RANGE_TITLE: &str = "Faixas definidas";
 pub const RANGE_HEADERS: [&str; 4] = ["Tipo", "BITBYTE", "PNTNO", "Regra"];
-// Rules in formula notation: U+2212 minus, U+00B7 product; "div" (integer division) pairs with "mod" (the floor
-// brackets fell back to a font where they read as L and J).
+// Owner 19/11: one short line per rule, all with the same d (RANGE_NOTE), and a dot for thousands. U+2212 minus,
+// U+00B7 product; "div" (integer division) pairs with "mod" (floor brackets fell back to a font that drew L and J).
 pub const RANGES: [[&str; 4]; 8] = [
-    ["Analogico", "0-2047", "0-2047", "PNTNO = BITBYTE"],
-    [
-        "2WAY sem timestamp",
-        "10000-11023",
-        "0-2046",
-        "PNTNO = 2\u{b7}(BITBYTE \u{2212} 10000)",
-    ],
+    ["Analogico", "0-2.047", "0-2.047", "PNTNO = BITBYTE"],
+    ["2WAY sem timestamp", "10.000-11.023", "0-2.046", "PNTNO = 2\u{b7}d"],
     [
         "2WAY com timestamp",
-        "15000-16023",
-        "2048-4094",
-        "PNTNO = 2\u{b7}(BITBYTE \u{2212} 15000) + 2048",
+        "15.000-16.023",
+        "2.048-4.094",
+        "PNTNO = 2.048 + 2\u{b7}d",
     ],
-    ["4WAY sem timestamp", "20000-20255", "4096-4599", BLOCK_RULES[0]],
-    ["4WAY com timestamp", "25000-25255", "4608-5111", BLOCK_RULES[1]],
-    ["LACH sem timestamp", "33000-33255", "5120-5623", BLOCK_RULES[2]],
-    ["LACH com timestamp", "36000-36255", "5632-6135", BLOCK_RULES[3]],
-    ["Pseudo ponto", "-", "7000-8192", "PNTNO \u{2192} BITBYTE da 0"],
+    [
+        "4WAY sem timestamp",
+        "20.000-20.255",
+        "4.096-4.599",
+        "PNTNO = 4.096 + 16\u{b7}(d div 8) + (d mod 8)",
+    ],
+    [
+        "4WAY com timestamp",
+        "25.000-25.255",
+        "4.608-5.111",
+        "PNTNO = 4.608 + 16\u{b7}(d div 8) + (d mod 8)",
+    ],
+    [
+        "LACH sem timestamp",
+        "33.000-33.255",
+        "5.120-5.623",
+        "PNTNO = 5.120 + 16\u{b7}(d div 8) + (d mod 8)",
+    ],
+    [
+        "LACH com timestamp",
+        "36.000-36.255",
+        "5.632-6.135",
+        "PNTNO = 5.632 + 16\u{b7}(d div 8) + (d mod 8)",
+    ],
+    ["Pseudo ponto", "-", "7.000-8.192", "PNTNO \u{2192} BITBYTE da 0"],
 ];
-const BLOCK_RULES: [&str; 4] = [
-    "d = BITBYTE \u{2212} 20000; PNTNO = 16\u{b7}(d div 8) + (d mod 8) + 4096",
-    "d = BITBYTE \u{2212} 25000; PNTNO = 16\u{b7}(d div 8) + (d mod 8) + 4608",
-    "d = BITBYTE \u{2212} 33000; PNTNO = 16\u{b7}(d div 8) + (d mod 8) + 5120",
-    "d = BITBYTE \u{2212} 36000; PNTNO = 16\u{b7}(d div 8) + (d mod 8) + 5632",
-];
+pub const RANGE_NOTE: &str = "d = BITBYTE \u{2212} inicio da faixa BITBYTE da linha (ex.: 4WAY sem timestamp, d = BITBYTE \
+                              \u{2212} 20.000). div e mod: quociente e resto da divisao inteira.";
 
 /// Optional sign and ASCII digits after trimming; -1 for anything else (and for negatives' callers).
 pub fn parse_input(text: &str) -> i64 {
@@ -483,33 +494,35 @@ mod tests {
         );
         assert_eq!(TO_PNTNO, "BITBYTE → PNTNO");
         assert_eq!(TO_BITBYT, "PNTNO → BITBYTE");
-        assert_eq!(
-            RANGES[3][3],
-            "d = BITBYTE − 20000; PNTNO = 16·(d div 8) + (d mod 8) + 4096"
-        );
+        assert_eq!(RANGES[3][3], "PNTNO = 4.096 + 16·(d div 8) + (d mod 8)");
     }
 
-    // Each written rule gives the converter's answer at both ends of its range.
+    // Each written rule, with d = BITBYTE - start of its range, gives the converter's answer at both ends; the
+    // PNTNO range written next to it is what those ends give.
     #[test]
     fn written_rules_match_the_converter() {
-        let eval = |rule: &str, b: i64| -> i64 {
+        let n = |s: &str| -> i64 { s.replace('.', "").parse().unwrap() };
+        let eval = |rule: &str, d: i64, b: i64| -> i64 {
             let nums: Vec<i64> = rule
+                .replace('.', "")
                 .split(|c: char| !c.is_ascii_digit())
                 .filter_map(|n| n.parse().ok())
                 .collect();
-            if rule.starts_with("d = ") {
-                let d = b - nums[0];
-                16 * (d / 8) + d % 8 + nums[4]
-            } else if rule.starts_with("PNTNO = 2") {
-                2 * (b - nums[1]) + nums.get(2).copied().unwrap_or(0)
+            if rule.contains("div") {
+                nums[0] + 16 * (d / 8) + d % 8
+            } else if rule.contains("2·d") {
+                2 * d + if nums.len() > 1 { nums[0] } else { 0 }
             } else {
                 b
             }
         };
         for row in &RANGES[..7] {
             let (lo, hi) = row[1].split_once('-').unwrap();
-            for b in [lo, hi] {
-                assert_eq!(eval(row[3], b.parse().unwrap()), bitbyte_from_ptno(b), "{} {b}", row[0]);
+            let (p_lo, p_hi) = row[2].split_once('-').unwrap();
+            for (b, p) in [(n(lo), n(p_lo)), (n(hi), n(p_hi))] {
+                let got = eval(row[3], b - n(lo), b);
+                assert_eq!(got, bitbyte_from_ptno(&b.to_string()), "{} {b}", row[0]);
+                assert_eq!(got, p, "{} {b}", row[0]);
             }
         }
     }
@@ -553,6 +566,7 @@ mod tests {
             CONVERT,
             RESULT,
             RANGE_TITLE,
+            RANGE_NOTE,
             crate::APP_FUNCTION,
         ];
         texts.extend(RANGE_HEADERS);

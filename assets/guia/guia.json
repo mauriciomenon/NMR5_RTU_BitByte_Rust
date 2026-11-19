@@ -808,7 +808,7 @@
     {
      "type": "callout",
      "kind": "warn",
-     "title": "Acumuladores usam outra definicao",
+     "title": "Acumuladores utilizam outra definicao",
      "blocks": [
       {
        "type": "paragraph",
@@ -860,7 +860,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "A coluna SCADA da planilha (celula I12) usa a mesma equacao: "
+       "text": "A coluna SCADA da planilha (celula I12) utiliza a mesma equacao: "
       },
       {
        "text": "=(SCALE-BIAS)/(2^15-1)*H12+BIAS",
@@ -1119,7 +1119,7 @@
        "type": "paragraph",
        "spans": [
         {
-         "text": "A coluna de corrente da planilha usa A/max, o que pressupoe min = 0. Os apps aceitam min diferente de 0 e produzem o mesmo resultado quando min = 0."
+         "text": "A coluna de corrente da planilha utiliza A/max, o que pressupoe min = 0. Os apps aceitam min diferente de 0 e produzem o mesmo resultado quando min = 0."
         }
        ]
       }
@@ -3828,7 +3828,7 @@
     {
      "type": "heading",
      "level": 3,
-     "text": "Blocos definidos e blocos usados no DB4"
+     "text": "Blocos definidos e blocos utilizados no DB4"
     },
     {
      "type": "paragraph",
@@ -3859,7 +3859,7 @@
       {
        "spans": [
         {
-         "text": "Bloco (BITBYT)"
+         "text": "Bloco (BITBYTE)"
         }
        ],
        "mark": null
@@ -3891,7 +3891,7 @@
       {
        "spans": [
         {
-         "text": "Conforme a formula"
+         "text": "Seguem a Secao 21"
         }
        ],
        "mark": null
@@ -3918,7 +3918,7 @@
        {
         "spans": [
          {
-          "text": "2WAY sem timestamp"
+          "text": "2WAY ST"
          }
         ],
         "mark": null
@@ -3950,7 +3950,7 @@
        {
         "spans": [
          {
-          "text": "usado (UTR509A, UTR618A, GTW-L50, GTW-L60)"
+          "text": "Utilizado (UTR509A, UTR618A, GTW-L50 e GTW-L60)"
          }
         ],
         "mark": "ok"
@@ -3968,7 +3968,7 @@
        {
         "spans": [
          {
-          "text": "2WAY com timestamp"
+          "text": "2WAY CT"
          }
         ],
         "mark": null
@@ -4000,7 +4000,7 @@
        {
         "spans": [
          {
-          "text": "usado"
+          "text": "Utilizado"
          }
         ],
         "mark": "ok"
@@ -4018,7 +4018,7 @@
        {
         "spans": [
          {
-          "text": "4WAY sem timestamp"
+          "text": "4WAY ST"
          }
         ],
         "mark": null
@@ -4050,7 +4050,7 @@
        {
         "spans": [
          {
-          "text": "definido, nao usado"
+          "text": "Definido, nao utilizado"
          }
         ],
         "mark": "no"
@@ -4068,7 +4068,7 @@
        {
         "spans": [
          {
-          "text": "4WAY com timestamp"
+          "text": "4WAY CT"
          }
         ],
         "mark": null
@@ -4100,7 +4100,7 @@
        {
         "spans": [
          {
-          "text": "usado"
+          "text": "Utilizado"
          }
         ],
         "mark": "ok"
@@ -4118,7 +4118,7 @@
        {
         "spans": [
          {
-          "text": "LACH sem timestamp"
+          "text": "LACH ST"
          }
         ],
         "mark": null
@@ -4150,7 +4150,7 @@
        {
         "spans": [
          {
-          "text": "definido, nao usado"
+          "text": "Definido, nao utilizado"
          }
         ],
         "mark": "no"
@@ -4168,7 +4168,7 @@
        {
         "spans": [
          {
-          "text": "LACH com timestamp"
+          "text": "LACH CT"
          }
         ],
         "mark": null
@@ -4200,7 +4200,7 @@
        {
         "spans": [
          {
-          "text": "usado (6 pontos sao 2WAY)"
+          "text": "Utilizado (6 pontos sao 2WAY)"
          }
         ],
         "mark": "ok"
@@ -4218,7 +4218,7 @@
        {
         "spans": [
          {
-          "text": "fora dos blocos"
+          "text": "Fora dos blocos"
          }
         ],
         "mark": null
@@ -4250,7 +4250,7 @@
        {
         "spans": [
          {
-          "text": "GTW-L50: formula de 1 bit estendida"
+          "text": "GTW-L50 utiliza formula de 1 bit estendida*"
          }
         ],
         "mark": "warn"
@@ -4268,7 +4268,7 @@
        {
         "spans": [
          {
-          "text": "pseudo (sem endereco)"
+          "text": "Pseudo (sem endereco)"
          }
         ],
         "mark": null
@@ -4300,12 +4300,42 @@
        {
         "spans": [
          {
-          "text": "usado, todos com BITBYT 0"
+          "text": "Utilizado (BITBYTE 0)"
          }
         ],
         "mark": "ok"
        }
       ]
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "Na tabela acima, ST indica sem timestamp e CT, com timestamp. Pontos e o numero de pontos reais do DB4 no bloco; UTRs, quantas das 75 UTRs padrao tem pontos no bloco; Seguem a Secao 21, quantos desses pontos tem o "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " dado pela formula do bloco."
+      }
+     ]
+    },
+    {
+     "type": "paragraph",
+     "spans": [
+      {
+       "text": "* GTW-L50: os enderecos 16024 a 16041 ficam depois do fim do bloco 2WAY CT (16023). O banco aplica a esses enderecos a mesma formula do bloco, PNTNO = (BITBYT - 15000) × 2 + 2048, estendida alem do limite, o que resulta em "
+      },
+      {
+       "text": "PNTNO",
+       "code": true
+      },
+      {
+       "text": " 4096 a 4130."
+      }
      ]
     },
     {
@@ -5934,7 +5964,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "O endereco vizinho 25007 corresponde a 4615, ultima posicao usada do grupo 288. Os "
+       "text": "O endereco vizinho 25007 corresponde a 4615, ultima posicao utilizada do grupo 288. Os "
       },
       {
        "text": "PNTNO",

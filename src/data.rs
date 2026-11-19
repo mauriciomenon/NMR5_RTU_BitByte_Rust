@@ -160,7 +160,10 @@ impl CellKind {
 
 pub fn cell_kind(cell: &str) -> CellKind {
     let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
-    let range = cell.split_once('-').is_some_and(|(a, b)| digits(a) && digits(b));
+    // A range may group thousands with a dot (10.000-11.023).
+    let range = cell
+        .split_once('-')
+        .is_some_and(|(a, b)| digits(&a.replace('.', "")) && digits(&b.replace('.', "")));
     let hex = cell
         .strip_prefix("0x")
         .is_some_and(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_hexdigit()));
@@ -227,6 +230,7 @@ mod tests {
         assert_eq!(CellKind::Text.align(), Align::Left);
         // A column of ranges with one "-" (pseudo point) stays a centered code column.
         assert_eq!(cell_kind("-").max(cell_kind("0-2047")), CellKind::Code);
+        assert_eq!(cell_kind("10.000-11.023"), CellKind::Code);
     }
 
     #[test]

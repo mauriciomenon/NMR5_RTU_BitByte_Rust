@@ -9,10 +9,12 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   (Copiar cabecalho / tabela) e campos (Copiar valor). Duplo clique num campo seleciona o texto.
 - Menus Arquivo / Editar / Exibir / Ajuda com atalhos (Ctrl+1..5 abas, Ctrl+G grafico, F1 guia, Ctrl+Q sair).
 - Conversor: BITBYTE na tela; uma linha por sentido com Converter (azul, como na 0.4.0) e resultado selecionavel;
-  sem Limpar. A tabela de faixas, na largura da janela, fica a meia distancia entre o conversor e o bloco
-  "Referencia", que vai para o fim da aba. Regras como equacoes: uma por linha, "=" alinhados, d em italico,
-  16·(d div 8) + (d mod 8). Referencia em fonte menor, so "SDRM Secao 21 e banco de dados do SCADA NMR5." e "SEMD1,
-  SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao seguem a regra acima."
+  sem Limpar. Secao "Conversao"; a tabela "Faixas definidas", na largura da janela, fica a meia distancia entre o
+  conversor e o bloco "Referencia", que vai para o fim da aba. Ponto nos milhares; regras curtas, uma linha cada,
+  com o mesmo d (legenda embaixo da tabela): PNTNO = 4.096 + 16·(d div 8) + (d mod 8), "=" alinhados, d em italico.
+  Referencia em 12 px, so "SDRM Secao 21 e banco de dados do SCADA NMR5." e "SEMD1, SEMD3, SEMD4, CAG60, UTRCLP,
+  pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao seguem a regra acima."
+- Todas as tabelas: linhas mais fortes e mais espaco antes e depois do texto de cada celula.
 - Canais e protocolos: IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
 - Cabos: marcas ▸/▾ no numero do par; linhas de grupo e condutores abertos com o visual das linhas comuns.
 - Calculadora: campos mais estreitos e um grafico pequeno a direita deles, que acompanha o calculo; o botao Grafico
@@ -22,7 +24,10 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
 - Todas as abas: espaco entre a barra de abas e o primeiro conteudo.
 - Guia NMR5: figuras e tabelas cabem na largura da janela (a linha "4-20 mA a partir de 0 ..." passava da borda
   direita; agora o texto quebra dentro da celula), mais espaco em volta das caixas, botao "Abrir no navegador"
-  (Ajuda > Guia no navegador) com a versao web, de texto selecionavel.
+  (Ajuda > Guia no navegador) com a versao web, de texto selecionavel. Tabelas com fonte menor, titulo em
+  destaque e celulas marcadas so com o texto colorido (sem fundo, sem negrito). Tabela de blocos: "Bloco
+  (BITBYTE)", tipos abreviados (ST/CT, com legenda), coluna "Seguem a Secao 21", situacao com maiuscula
+  ("Utilizado", "Definido, nao utilizado") e nota sobre a formula estendida do GTW-L50; "usar" virou "utilizar".
 
 ## 0.4.0 - 2026-11-18
 
