@@ -8,9 +8,9 @@ pub mod guide;
 
 pub const APP_TITLE: &str = "NMR5 RTU BitByte (Rust)";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
-pub const APP_FUNCTION: &str = "Conversao BITBYTE/PNTNO, calculadora analogica, UTRs e cabos do SCADA NMR5.";
+pub const APP_FUNCTION: &str = "Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5.";
 pub const APP_AUTHOR: &str = "Mauricio Menon";
-pub const LICENSE_LINE: &str = "Licenca: GPL v2 ou posterior";
+pub const LICENSE_LINE: &str = "Licença: GPL v2 ou posterior";
 pub const GPUI_VERSION: &str = "0.2.2";
 // Planned repositories (same names as the other NMR5 RTU BitByte versions); not created yet.
 pub const GITHUB_URL: &str = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust";
@@ -83,7 +83,7 @@ mod tests {
         assert_eq!(first_lines, ["GNU GENERAL PUBLIC LICENSE", "Version 2, June 1991"]);
         assert!(include_str!("../Cargo.toml").contains("license = \"GPL-2.0-or-later\""));
         assert!(include_str!("about.rs").contains("app::LICENSE_LINE"));
-        assert_eq!(super::LICENSE_LINE, "Licenca: GPL v2 ou posterior");
+        assert_eq!(super::LICENSE_LINE, "Licença: GPL v2 ou posterior");
     }
 
     #[test]

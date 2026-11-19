@@ -8,19 +8,34 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   Ctrl+A); clique seleciona a celula; clique direito em celulas (Copiar valor / linha / tabela), cabecalhos
   (Copiar cabecalho / tabela) e campos (Copiar valor). Duplo clique num campo seleciona o texto.
 - Menus Arquivo / Editar / Exibir / Ajuda com atalhos (Ctrl+1..5 abas, Ctrl+G grafico, F1 guia, Ctrl+Q sair).
-- Conversor: BITBYTE na tela; uma linha por sentido com Converter (azul, como na 0.4.0) e resultado selecionavel;
-  sem Limpar. Secao "Conversao"; a tabela "Faixas definidas", na largura da janela, fica a meia distancia entre o
-  conversor e o bloco "Referencia", que vai para o fim da aba. Ponto nos milhares; regras curtas, uma linha cada,
-  com o mesmo d (legenda embaixo da tabela): PNTNO = 4.096 + 16·(d div 8) + (d mod 8), "=" alinhados, d em italico.
-  Referencia em 12 px, so "SDRM Secao 21 e banco de dados do SCADA NMR5." e "SEMD1, SEMD3, SEMD4, CAG60, UTRCLP,
-  pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao seguem a regra acima."
-- Todas as tabelas: linhas mais fortes e mais espaco antes e depois do texto de cada celula.
+- Textos da tela com acentos ("Conversão", "Referência", "Localização", "Gráfico", mensagens de erro etc.).
+- Abas "Pontos Analógicos" (era Calculadora analogica) e "Pontos Digitais" (era Conversor BITBYT/PNTNO).
+- Pontos Digitais: BITBYTE na tela; uma linha por sentido com Converter (azul, como na 0.4.0) e resultado
+  selecionavel, com borda de resultado (duas vezes mais grossa); sem Limpar. Secao "Conversão"; a tabela "Faixas
+  definidas", na largura da janela, fica a meia distancia entre o conversor e o bloco "Referência", que vai para o
+  fim da aba. Colunas Tipo, S_F (S com F subscrito: inicio da faixa BITBYTE, so onde ha d), BITBYTE, PNTNO e
+  "Equação"; ponto nos milhares; uma equacao por linha, "=" alinhados, d em italico:
+  PNTNO = 4.096 + 16·(d div 8) + (d mod 8). Legenda numa linha: "d = BITBYTE − S_F", "(ex.: 4WAY sem timestamp, S_F
+  é 20.000)" e "div e mod: quociente e resto da divisão inteira." Pseudo ponto: "PNTNO → BITBYTE é 0". Referência
+  em 12 px: "SDRM Seção 21 (ABB/Hitachi) e db SCADA NMR5." e "Atenção: cálculo não aplicável para SEMD1, SEMD3,
+  SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV."
+- Todas as tabelas: linhas mais fortes e mais espaco antes e depois do texto de cada celula. Colunas espacadas pelo
+  centro (larguras iguais; a coluna cujo texto precisa de mais fica com o que precisa) e numeros centralizados;
+  UTRs, canais e cabos todas centralizadas.
+- Janela maximizada: o conteudo para em 1240 px de largura, centralizado, e a aba Pontos Digitais para de crescer na
+  altura em 680 px (sem vazios no meio da tela).
+- Localizacao das UTRs: SOM com 3 digitos em cada numero, como no SSA (A01R01 → A001R001); "Casa de Força".
+- Cabos: quadradinho de cor em tom sobrio a direita de cada nome de cor (Cor, P&B, Cor an.).
 - Canais e protocolos: IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
 - Cabos: marcas ▸/▾ no numero do par; linhas de grupo e condutores abertos com o visual das linhas comuns.
-- Calculadora: campos mais estreitos e um grafico pequeno a direita deles, que acompanha o calculo; o botao Grafico
-  continua na linha do transdutor e abre o grande. Mais espaco entre as secoes. "Tabela de 5 pontos" virou
-  "Tabela", com a coluna Ponto (0% a 100%), a linha "Atual" com o valor calculado e os valores centralizados como
-  na tabela de faixas do Conversor.
+- Pontos Analógicos: campos mais estreitos e um grafico pequeno a direita deles, que acompanha o calculo; o botao
+  Gráfico continua na linha do transdutor e abre o grande. Escala e Valor mais proximos entre si (16 px) que dos
+  outros blocos (24 px). Rotulos "Valor de ENG mínimo", "Valor de ENG máximo" e "Valor de ENG"; BIAS e SCALE com
+  borda de resultado. "Valores dentro da escala" em verde escuro, fora da escala em vermelho escuro. "Tabela de 5
+  pontos" virou "Tabela", com a coluna Ponto (0% a 100%), a linha "Atual" com o valor calculado, colunas "Valor de
+  ENG" e "SCADA" e a legenda "Valor de ENG → Valor de Engenharia" / "SCADA → SCADA (INT16 → ENG)".
+- Grafico (pequeno e grande): moldura fina em volta da area, zero tracejado e, do valor atual, um pontilhado vermelho
+  fino de cada eixo ate o ponto; o ponto atual fica na frente quando cai sobre um dos 5 pontos.
 - Todas as abas: espaco entre a barra de abas e o primeiro conteudo.
 - Guia NMR5: figuras e tabelas cabem na largura da janela (a linha "4-20 mA a partir de 0 ..." passava da borda
   direita; agora o texto quebra dentro da celula), mais espaco em volta das caixas, botao "Abrir no navegador"
@@ -28,6 +43,9 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   destaque e celulas marcadas so com o texto colorido (sem fundo, sem negrito). Tabela de blocos: "Bloco
   (BITBYTE)", tipos abreviados (ST/CT, com legenda), coluna "Seguem a Secao 21", situacao com maiuscula
   ("Utilizado", "Definido, nao utilizado") e nota sobre a formula estendida do GTW-L50; "usar" virou "utilizar".
+  Guia com acentos; tabela "Blocos digitais nas UTRs IEC 60870-5-101 - Pontos do db NMR5", coluna "Pontos
+  conformes" e legenda curta; saiu o quadro do erro antigo do SCALE e a tabela de casos; a figura virou explicacao
+  de que SCALE e o valor no fundo de escala, nao a amplitude.
 
 ## 0.4.0 - 2026-11-18
 

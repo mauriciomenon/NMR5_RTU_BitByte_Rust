@@ -221,11 +221,11 @@ pub fn parse_finite_float(text: &str, field: &str) -> Result<f64, String> {
     let digits = body.bytes().filter(u8::is_ascii_digit).count();
     let dots = body.bytes().filter(|b| *b == b'.').count();
     if digits == 0 || dots > 1 || digits + dots != body.len() {
-        return Err(format!("{field}: valor numerico invalido."));
+        return Err(format!("{field}: valor numérico inválido."));
     }
-    let n: f64 = t.parse().map_err(|_| format!("{field}: valor numerico invalido."))?;
+    let n: f64 = t.parse().map_err(|_| format!("{field}: valor numérico inválido."))?;
     if !n.is_finite() {
-        return Err(format!("{field}: valor deve ser um numero finito."));
+        return Err(format!("{field}: valor deve ser um número finito."));
     }
     Ok(n)
 }
@@ -362,10 +362,10 @@ impl Calc {
     }
 
     pub fn scaling(&self) -> Result<Scaling, String> {
-        let min = parse_finite_float(self.text(Field::Min), "Minimo")?;
-        let max = parse_finite_float(self.text(Field::Max), "Maximo")?;
+        let min = parse_finite_float(self.text(Field::Min), "Valor de ENG mínimo")?;
+        let max = parse_finite_float(self.text(Field::Max), "Valor de ENG máximo")?;
         if (max - min).abs() <= 1e-12 {
-            return Err("Maximo deve ser diferente do minimo".into());
+            return Err("Máximo deve ser diferente do mínimo".into());
         }
         Ok(Scaling::new(self.transducer, self.polarity, min, max))
     }
@@ -401,7 +401,7 @@ impl Calc {
         let src = self.text(self.source).to_string();
         let (eng, ma, raw) = match self.source {
             Field::Eng => {
-                let eng = parse_finite_float(&src, "Valor de engenharia")?;
+                let eng = parse_finite_float(&src, "Valor de ENG")?;
                 let ma = s.ma_from_eng(eng);
                 (eng, ma, s.int16_from_ma(ma))
             }
@@ -420,7 +420,7 @@ impl Calc {
             }
         };
         if !eng.is_finite() || !ma.is_finite() {
-            return Err("Resultado fora da faixa numerica.".into());
+            return Err("Resultado fora da faixa numérica.".into());
         }
         self.out_of_scale = s.out_of_scale(ma, raw);
         for (f, text) in [
@@ -807,7 +807,7 @@ mod tests {
             assert!(
                 parse_finite_float(t, "Valor")
                     .unwrap_err()
-                    .starts_with("Valor: valor numerico invalido"),
+                    .starts_with("Valor: valor numérico inválido"),
                 "{t:?}"
             );
         }

@@ -25,6 +25,9 @@ const BORDER: u32 = 0xa9b2bd;
 const ACCENT: u32 = 0x2563eb;
 const ERROR: u32 = 0xb91c1c;
 const WARN: u32 = 0x92400e;
+// Status of the calculator: dark text with a light green or red tint (owner 19/11).
+const IN_SCALE: u32 = 0x2e6b3f;
+const OUT_OF_SCALE: u32 = 0x8f2d2d;
 const SELECTED: u32 = 0xdbe4f0;
 const HOVER: u32 = 0xe8edf3;
 /// Hover text of every "ENG" (engineering units) label.
@@ -83,7 +86,7 @@ const MENUS: [(&str, &[MenuItem]); 4] = [
             ("", "Ctrl+3", MenuAction::Tab(2)),
             ("", "Ctrl+4", MenuAction::Tab(3)),
             ("", "Ctrl+5", MenuAction::Tab(4)),
-            ("Grafico da escala", "Ctrl+G", MenuAction::Chart),
+            ("Gráfico da escala", "Ctrl+G", MenuAction::Chart),
         ],
     ),
     (
@@ -118,11 +121,11 @@ fn bind_keys(cx: &mut App) {
 
 fn field_label(f: Field) -> &'static str {
     match f {
-        Field::Min => "Valor ENG minimo",
-        Field::Max => "Valor ENG maximo",
+        Field::Min => "Valor de ENG mínimo",
+        Field::Max => "Valor de ENG máximo",
         Field::Bias => "BIAS",
         Field::Scale => "SCALE",
-        Field::Eng => "Valor de engenharia",
+        Field::Eng => "Valor de ENG",
         Field::Ma => "Corrente (mA)",
         Field::Int16 => "INT16",
         Field::Hex16 => "HEX16",
@@ -139,9 +142,9 @@ enum Tab {
 }
 
 const TABS: [(Tab, &str); 5] = [
-    (Tab::Analog, "Calculadora analogica"),
+    (Tab::Analog, "Pontos Analógicos"),
     (Tab::BitByte, bitbyte::TAB),
-    (Tab::Rtu, "Localizacao das UTRs"),
+    (Tab::Rtu, "Localização das UTRs"),
     (Tab::Channels, "Canais e protocolos"),
     (Tab::Cables, "Cabos"),
 ];
@@ -163,14 +166,15 @@ fn tab_table(tab: Tab) -> &'static str {
     }
 }
 
-const ANALOG_HEADERS: [&str; 6] = [
-    "Ponto",
-    "Valor de engenharia",
-    "Corrente (mA)",
-    "INT16",
-    "HEX16",
-    "SCADA (INT16 → ENG)",
-];
+const ANALOG_HEADERS: [&str; 6] = ["Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "SCADA"];
+/// Legend under the calculator table, two entries two tabs apart.
+const ANALOG_NOTE: [&str; 2] = ["Valor de ENG → Valor de Engenharia", "SCADA → SCADA (INT16 → ENG)"];
+/// One tab of a legend line.
+const TAB_W: f32 = 32.;
+/// Widest content of a tab (owner 19/11: a maximized window keeps the layout, the rest stays empty); the Pontos
+/// Digitais tab, which spreads its blocks over the height, also stops growing at MAX_TAB_H.
+const MAX_W: f32 = 1240.;
+const MAX_TAB_H: f32 = 680.;
 
 /// (label, text copied) of a right-click menu entry.
 type CopyItem = (&'static str, String);
@@ -230,7 +234,12 @@ impl MainView {
         let fields = FIELDS
             .iter()
             .map(|&f| {
-                let entity = cx.new(|cx| TextInput::new(calc.text(f), cx));
+                // BIAS and SCALE are the result of the scale (what goes to the database): result box.
+                let entity = cx.new(|cx| {
+                    let mut input = TextInput::new(calc.text(f), cx);
+                    input.strong = matches!(f, Field::Bias | Field::Scale);
+                    input
+                });
                 cx.subscribe(&entity, move |this: &mut MainView, input, _: &input::Changed, cx| {
                     let text = input.read(cx).content.to_string();
                     this.calc.edit(f, &text);
@@ -430,7 +439,7 @@ impl MainView {
     fn header_context(&mut self, id: &'static str, at: Point<Pixels>, cx: &mut Context<Self>) {
         let (headers, _) = self.table_data(id);
         let items = vec![
-            ("Copiar cabecalho", data::tsv([headers.as_slice()])),
+            ("Copiar cabeçalho", data::tsv([headers.as_slice()])),
             ("Copiar tabela", self.table_tsv(id)),
         ];
         self.open_context(at, items, cx);
@@ -507,12 +516,14 @@ impl MainView {
             })
     }
 
-    fn render_bitbyte(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_bitbyte(&self, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
+        let [d, example, div_mod] = bitbyte::RANGE_NOTE;
         div()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
+            .max_h(px(MAX_TAB_H))
             .gap_2()
             .child(section(bitbyte::TITLE))
             .child(self.render_converter_line(true, cx))
@@ -520,8 +531,17 @@ impl MainView {
             // Owner 19/11: the ranges sit halfway between the converter and the reference, which is at the bottom.
             .child(div().flex_1())
             .child(section(bitbyte::RANGE_TITLE))
-            .child(self.table_view(T_RANGES, false, cx))
-            .child(div().text_size(px(12.)).child(bitbyte::RANGE_NOTE))
+            .child(self.table_view(T_RANGES, false, width, cx))
+            .child(
+                div()
+                    .flex()
+                    .text_size(px(12.))
+                    .child(math(d, 12.))
+                    .child(div().w(px(TAB_W)))
+                    .child(math(example, 12.))
+                    .child(div().w(px(2. * TAB_W)))
+                    .child(div_mod),
+            )
             .child(div().flex_1())
             .child(section(bitbyte::REFERENCE_TITLE))
             .child(
@@ -593,7 +613,7 @@ impl MainView {
                 this.sync_fields(cx);
             }))
         });
-        let status_color = if c.status.is_empty() { MUTED } else { ERROR };
+        let status_color = if c.status.is_empty() { IN_SCALE } else { OUT_OF_SCALE };
         let status = if c.status.is_empty() {
             "Valores dentro da escala".to_string()
         } else {
@@ -603,8 +623,10 @@ impl MainView {
             |list: [Field; 4], cx: &mut Context<Self>| div().flex().gap_3().children(list.map(|f| self.labeled(f, cx)));
         // Owner 19/11: narrower fields, and a small chart beside them that follows the calculation.
         let left = 4. * FIELD_W + 3. * 12.;
-        let chart_w = (f32::from(window.viewport_size().width) - 2. * 16. - left - 24.).min(chart::W);
-        // One block per section, with room between blocks.
+        let width = content_width(window);
+        let chart_w = (width - left - 24.).min(chart::W);
+        // One block per section, with room between blocks; Escala and Valor closer to each other (16 px) than to the
+        // blocks around them (24 px).
         div()
             .flex()
             .flex_col()
@@ -626,7 +648,7 @@ impl MainView {
                     // Right edge of the row, aligned with the table below; opens the chart in its own window.
                     .child(div().flex_1())
                     .child(
-                        segment("open-chart".into(), "Grafico", false)
+                        segment("open-chart".into(), "Gráfico", false)
                             .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
                     ),
             )
@@ -641,7 +663,7 @@ impl MainView {
                             .flex_col()
                             .flex_none()
                             .w(px(left))
-                            .gap_6()
+                            .gap_4()
                             .child(
                                 div()
                                     .flex()
@@ -670,13 +692,21 @@ impl MainView {
                     .flex_col()
                     .gap_2()
                     .child(section("Tabela"))
-                    .child(self.table_view(T_ANALOG, false, cx)),
+                    .child(self.table_view(T_ANALOG, false, width, cx))
+                    .child(
+                        div()
+                            .flex()
+                            .text_size(px(12.))
+                            .child(ANALOG_NOTE[0])
+                            .child(div().w(px(2. * TAB_W)))
+                            .child(ANALOG_NOTE[1]),
+                    ),
             )
     }
 
-    /// A table whose cells can be selected (click) and copied (right click, Editar menu). Scrolling tables fill
-    /// the height left; the others take their rows' height.
-    fn table_view(&self, id: &'static str, scroll: bool, cx: &mut Context<Self>) -> gpui::Div {
+    /// A table `width` px wide whose cells can be selected (click) and copied (right click, Editar menu). Scrolling
+    /// tables fill the height left; the others take their rows' height.
+    fn table_view(&self, id: &'static str, scroll: bool, width: f32, cx: &mut Context<Self>) -> gpui::Div {
         let (headers, rows) = self.table_data(id);
         let groups: Vec<Option<usize>> = if id == T_CABLES {
             self.cable_shown().into_iter().map(|(g, _)| g).collect()
@@ -706,11 +736,18 @@ impl MainView {
         if groups.iter().any(Option::is_some) {
             widths[2].0 += 16.;
         }
-        // Owner 19/11: the calculator table follows the converter's ranges table (label left, values centered).
-        if id == T_ANALOG {
-            widths.iter_mut().skip(1).for_each(|w| w.1 = data::Align::Center);
+        // Owner 19/11: the calculator table follows the converter's ranges table (label left, values centered); the
+        // UTR, channel and cable tables are centered throughout.
+        match id {
+            T_ANALOG => widths.iter_mut().skip(1).for_each(|w| w.1 = data::Align::Center),
+            T_RTU | T_CHANNELS | T_CABLES => widths.iter_mut().for_each(|w| w.1 = data::Align::Center),
+            _ => {}
         }
-        let formula = headers.iter().position(|h| h == "Regra");
+        // Inside the table border (1 px each side).
+        let fitted = fit_widths(&widths.iter().map(|w| w.0).collect::<Vec<_>>(), width - 2.);
+        widths.iter_mut().zip(fitted).for_each(|(w, f)| w.0 = f);
+        let formula = headers.iter().position(|h| h == "Equação");
+        let swatches = |c: usize| id == T_CABLES && data::CABLE_COLOR_COLUMNS.contains(&c);
         let all = self.selection.is_some_and(|s| s.table == id && s.row.is_none());
         let body = shown.into_iter().enumerate().map(|(n, cells)| {
             let picked = self
@@ -724,7 +761,14 @@ impl MainView {
                 .border_color(rgb(BORDER))
                 .when(all, |d| d.bg(rgb(SELECTED)))
                 .children(cells.iter().zip(&widths).enumerate().map(|(c, (text, col))| {
-                    cell(text, *col, Some(c) == formula)
+                    let content = if Some(c) == formula {
+                        Content::Equation
+                    } else if swatches(c) {
+                        Content::Color
+                    } else {
+                        Content::Plain
+                    };
+                    cell(text, *col, content)
                         .when(picked == Some(c), |d| d.bg(rgb(SELECTED)))
                         .on_mouse_down(
                             MouseButton::Left,
@@ -772,7 +816,7 @@ impl MainView {
             .font_weight(FontWeight::BOLD)
             .bg(rgb(HOVER))
             .children(headers.iter().zip(&widths).enumerate().map(|(i, (text, col))| {
-                let c = cell(text, *col, false);
+                let c = cell(text, *col, Content::Plain);
                 if text.contains("ENG") {
                     c.id(("eng-head", i)).tooltip(tip(ENG_TIP)).into_any_element()
                 } else {
@@ -822,6 +866,7 @@ impl MainView {
         id: &'static str,
         title: Option<&'static str>,
         note: Option<&'static str>,
+        width: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         div()
@@ -831,7 +876,7 @@ impl MainView {
             .min_h_0()
             .gap_2()
             .children(title.map(section))
-            .child(self.table_view(id, true, cx))
+            .child(self.table_view(id, true, width, cx))
             .children(note.map(|n| div().text_color(rgb(MUTED)).child(n)))
     }
 }
@@ -1051,11 +1096,13 @@ impl Render for MainView {
                 .on_mouse_down(MouseButton::Left, cx.listener(close))
                 .on_mouse_down(MouseButton::Right, cx.listener(close))
         });
+        let width = content_width(window);
         let content = div()
             .flex()
             .flex_col()
             .flex_1()
             .min_h_0()
+            .max_w(px(MAX_W))
             .gap_3()
             .p_4()
             // mb_3: room between the tabs and the first content of every tab (owner 19/11).
@@ -1082,17 +1129,17 @@ impl Render for MainView {
             )
             .map(|d| match self.tab {
                 Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
-                Tab::BitByte => d.child(self.render_bitbyte(cx).into_any_element()),
+                Tab::BitByte => d.child(self.render_bitbyte(width, cx).into_any_element()),
                 Tab::Rtu => d.child(
-                    self.render_plain(T_RTU, None, Some(data::RTU_NOTE), cx)
+                    self.render_plain(T_RTU, None, Some(data::RTU_NOTE), width, cx)
                         .into_any_element(),
                 ),
                 Tab::Channels => d.child(
-                    self.render_plain(T_CHANNELS, None, Some(data::CHANNEL_NOTE), cx)
+                    self.render_plain(T_CHANNELS, None, Some(data::CHANNEL_NOTE), width, cx)
                         .into_any_element(),
                 ),
                 Tab::Cables => d.child(
-                    self.render_plain(T_CABLES, Some(data::CABLE_TITLE), None, cx)
+                    self.render_plain(T_CABLES, Some(data::CABLE_TITLE), None, width, cx)
                         .into_any_element(),
                 ),
             });
@@ -1124,7 +1171,8 @@ impl Render for MainView {
             .font_family("Segoe UI")
             .text_size(px(14.))
             .child(menu_bar)
-            .child(content)
+            // Centered when the window is wider than MAX_W.
+            .child(div().flex().flex_1().min_h_0().justify_center().child(content))
             // Last children, so they paint over the content.
             .children(backdrop)
             .children(dropdown)
@@ -1153,27 +1201,90 @@ fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String
         .collect()
 }
 
-fn cell(text: &str, (w, align): Col, formula: bool) -> gpui::Div {
-    // Starts at the (generous) content width and shares the extra width of the window; in a narrow window the
-    // columns give back that slack instead of pushing the last one out. Values never wrap.
-    let cell = div()
-        .flex_basis(px(w))
-        .flex_grow()
-        .min_w_0()
-        .px_3()
-        .py_1()
-        .whitespace_nowrap();
-    let cell = if formula {
-        cell.child(equation(text))
-    } else {
-        cell.child(text.to_string())
+/// Widths of the columns of a table `total` px wide. Owner 19/11: columns are spaced by their centers, so they are
+/// equal; a column whose text needs more than its share keeps what it needs and the others split the rest equally.
+/// In a window too narrow for every text, each column gives back in proportion.
+fn fit_widths(need: &[f32], total: f32) -> Vec<f32> {
+    let sum: f32 = need.iter().sum();
+    if sum >= total {
+        return need.iter().map(|n| n * total / sum).collect();
+    }
+    let mut share = total / need.len() as f32;
+    // Each pass fixes the columns wider than the share; n passes reach the end.
+    for _ in 0..need.len() {
+        let (wide, rest) = need
+            .iter()
+            .fold((0., 0), |(w, r), &n| if n > share { (w + n, r) } else { (w, r + 1) });
+        share = (total - wide) / rest as f32;
+    }
+    need.iter().map(|&n| n.max(share)).collect()
+}
+
+/// Width of the content of a tab: the window less the 16 px padding on each side, up to MAX_W.
+fn content_width(window: &Window) -> f32 {
+    f32::from(window.viewport_size().width).min(MAX_W) - 2. * 16.
+}
+
+/// What a table cell draws besides its text.
+#[derive(Clone, Copy, PartialEq)]
+enum Content {
+    Plain,
+    /// An equation of the ranges table (see `equation`).
+    Equation,
+    /// A cable color name, followed by a small square of that color.
+    Color,
+}
+
+fn cell(text: &str, (w, align): Col, content: Content) -> gpui::Div {
+    // Values never wrap; the widths come from fit_widths.
+    let cell = div().w(px(w)).flex_none().px_3().py_1().whitespace_nowrap();
+    let cell = match (content, data::color_swatch(text)) {
+        (Content::Equation, _) => cell.child(equation(text)),
+        (Content::Color, Some(color)) => cell.child(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .when(align == data::Align::Center, |d| d.justify_center())
+                .child(text.to_string())
+                .child(
+                    div()
+                        .size(px(10.))
+                        .flex_none()
+                        .rounded(px(2.))
+                        .border_1()
+                        .border_color(rgb(BORDER))
+                        .bg(rgb(color)),
+                ),
+        ),
+        _ if text.contains("S_F") => {
+            cell.child(math(text, 14.).when(align == data::Align::Center, |d| d.justify_center()))
+        }
+        _ => cell.child(text.to_string()),
     };
     // The header follows its column (REGRA_VISUAL.md).
     match align {
         data::Align::Left => cell,
         data::Align::Center => cell.text_center(),
-        data::Align::Right => cell.text_right(),
     }
+}
+
+/// Text with the math of the ranges table: S_F (TeX notation) written S with a subscript F, and the variable d in
+/// italics, in text of `size` px. Inline, so it can sit in a line of text or in a header cell.
+fn math(text: &str, size: f32) -> gpui::Div {
+    let mut line = div().flex().whitespace_nowrap();
+    for (i, part) in text.split("S_F").enumerate() {
+        if i > 0 {
+            // shortcut: subscript as a smaller F 0.4 em lower, fine for one letter; a real typesetter would place it.
+            line = line
+                .child("S")
+                .child(div().text_size(px(size * 0.72)).pt(px(size * 0.4)).child("F"));
+        }
+        if !part.is_empty() {
+            line = line.child(italic_d(part));
+        }
+    }
+    line
 }
 
 /// A rule typeset as an equation: every "=" in the column at the same place (the left sides are right aligned in a
@@ -1182,21 +1293,26 @@ fn equation(rule: &str) -> gpui::Div {
     let Some((left, right)) = rule.split_once(" = ") else {
         return div().child(rule.to_string());
     };
-    let italic = HighlightStyle {
-        font_style: Some(FontStyle::Italic),
-        ..Default::default()
-    };
-    let d: Vec<_> = right
-        .char_indices()
-        .filter(|&(i, c)| c == 'd' && !is_word(right, i, 1))
-        .map(|(i, _)| (i..i + 1, italic))
-        .collect();
     div()
         .flex()
         // shortcut: "PNTNO" in 14 px Segoe UI is about 48 px; a longer left side would need a measured width.
         .child(div().w(px(50.)).flex_none().text_right().child(left.to_string()))
         .child(div().px_1().child("="))
-        .child(StyledText::new(right.to_string()).with_highlights(d))
+        .child(italic_d(right))
+}
+
+/// The text with every standalone d (the variable, not the d of "mod") in italics.
+fn italic_d(text: &str) -> StyledText {
+    let italic = HighlightStyle {
+        font_style: Some(FontStyle::Italic),
+        ..Default::default()
+    };
+    let d: Vec<_> = text
+        .char_indices()
+        .filter(|&(i, c)| c == 'd' && !is_word(text, i, 1))
+        .map(|(i, _)| (i..i + 1, italic))
+        .collect();
+    StyledText::new(text.to_string()).with_highlights(d)
 }
 
 /// True when the `len` bytes at `i` of `text` touch a letter on either side (part of a word, as in "mod").
@@ -1350,4 +1466,28 @@ fn main() {
         .detach();
         cx.activate(true);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::fit_widths;
+
+    #[test]
+    fn columns_are_equal_unless_a_text_needs_more() {
+        assert_eq!(fit_widths(&[50., 80., 60.], 600.), [200., 200., 200.]);
+        // The 356 px equation keeps its width; the others share the rest equally.
+        assert_eq!(
+            fit_widths(&[150., 60., 110., 90., 356.], 1000.),
+            [161., 161., 161., 161., 356.]
+        );
+        // 170 > 161: a second pass fixes it too.
+        assert_eq!(
+            fit_widths(&[170., 60., 110., 90., 356.], 1000.),
+            [170., 158., 158., 158., 356.]
+        );
+        // Two columns wider than the first share (250): the rest split what they leave.
+        assert_eq!(fit_widths(&[300., 400., 50., 50.], 1000.), [300., 400., 150., 150.]);
+        // Too narrow for every text: in proportion.
+        assert_eq!(fit_widths(&[100., 300.], 200.), [50., 150.]);
+    }
 }

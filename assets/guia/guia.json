@@ -1,7 +1,7 @@
 {
  "format": "guia-nmr5/1",
  "title": "Guia NMR5",
- "subtitle": "Pontos analogicos e digitais: do transdutor ao SCADA NMR5 (Network Manager) da Itaipu",
+ "subtitle": "Pontos analógicos e digitais: do transdutor ao SCADA NMR5 (Network Manager) da Itaipu",
  "version": "1.0",
  "date": "2026-11-17",
  "author": "",
@@ -105,7 +105,7 @@
    "type": "paragraph",
    "spans": [
     {
-     "text": "Este guia resume as regras do SDRM NMR5 (ABB, atual Hitachi Energy) para pontos analogicos e digitais, a conversao executada pelo SCADA e a aplicacao dessas regras ao banco de dados da Itaipu. Cada numero citado provem do manual, do banco DB4 (copia de 2026-07-14) ou da planilha original \"Escala de conversao entre a UTR e o SCADA\". As fontes estao listadas na secao 5."
+     "text": "Este guia resume as regras do SDRM NMR5 (ABB, atual Hitachi Energy) para pontos analógicos e digitais, a conversão executada pelo SCADA e a aplicação dessas regras ao banco de dados da Itaipu. Cada número citado provém do manual, do banco DB4 (cópia de 2026-07-14) ou da planilha original \"Escala de conversão entre a UTR e o SCADA\". As fontes estão listadas na seção 5."
     }
    ]
   }
@@ -113,20 +113,20 @@
  "sections": [
   {
    "id": "visao",
-   "title": "1. Visao geral",
+   "title": "1. Visão geral",
    "blocks": [
     {
      "type": "paragraph",
      "spans": [
       {
-       "text": "Um ponto percorre quatro etapas: transdutor, UTR, enlace IEC e SCADA. Cada etapa armazena parte dos parametros do ponto. Neste guia, ENG designa o valor em unidades de engenharia (°C, MW, kvar etc.), que e o valor exibido pelo SCADA."
+       "text": "Um ponto percorre quatro etapas: transdutor, UTR, enlace IEC e SCADA. Cada etapa armazena parte dos parâmetros do ponto. Neste guia, ENG designa o valor em unidades de engenharia (°C, MW, kvar etc.), que é o valor exibido pelo SCADA."
       }
      ]
     },
     {
      "type": "image",
      "name": "fig01_fluxo",
-     "caption": "Caminho de um ponto analogico e de um ponto digital. As etiquetas coloridas indicam onde cada parametro e armazenado.",
+     "caption": "Caminho de um ponto analógico e de um ponto digital. As etiquetas coloridas indicam onde cada parâmetro é armazenado.",
      "png": "img/fig01_fluxo.png",
      "png2x": "img/fig01_fluxo@2x.png",
      "svg": "img/fig01_fluxo.svg",
@@ -137,14 +137,14 @@
      "type": "table",
      "caption": [
       {
-       "text": "Localizacao de cada parametro (exemplo do banco: UTR501-1, PNTNO 37, temperatura da ranhura 1 do estator)"
+       "text": "Localização de cada parâmetro (exemplo do banco: UTR501-1, PNTNO 37, temperatura da ranhura 1 do estator)"
       }
      ],
      "header": [
       {
        "spans": [
         {
-         "text": "Parametro"
+         "text": "Parâmetro"
         }
        ],
        "mark": null
@@ -171,7 +171,7 @@
        {
         "spans": [
          {
-          "text": "Grandeza fisica"
+          "text": "Grandeza física"
          }
         ],
         "mark": null
@@ -205,7 +205,7 @@
        {
         "spans": [
          {
-          "text": "cabo do transdutor ate a UTR"
+          "text": "cabo do transdutor até a UTR"
          }
         ],
         "mark": null
@@ -253,7 +253,7 @@
           "code": true
          },
          {
-          "text": " (endereco IEC, IOA)"
+          "text": " (endereço IEC, IOA)"
          }
         ],
         "mark": null
@@ -390,7 +390,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "O Appendix E (Secao 21) do SDRM trata o IEC-870-5 (IEC 60870-5-101) em modo nao balanceado. O Appendix F (Secao 22) trata o modo balanceado."
+       "text": "O Appendix E (Seção 21) do SDRM trata o IEC-870-5 (IEC 60870-5-101) em modo não balanceado. O Appendix F (Seção 22) trata o modo balanceado."
       }
      ]
     },
@@ -553,7 +553,7 @@
        {
         "spans": [
          {
-          "text": "UTRCLP (familia Furnas PLC)"
+          "text": "UTRCLP (família Furnas PLC)"
          }
         ],
         "mark": null
@@ -597,7 +597,7 @@
        {
         "spans": [
          {
-          "text": "PRTC (pseudo, calculos)"
+          "text": "PRTC (pseudo, cálculos)"
          }
         ],
         "mark": null
@@ -640,34 +640,34 @@
        "code": true
       },
       {
-       "text": " = YES). Das 13 UTRs com protocolo 104, 11 seguem a numeracao da Secao 21. O protocolo, isoladamente, nao determina a regra de numeracao."
+       "text": " = YES). Das 13 UTRs com protocolo 104, 11 seguem a numeração da Seção 21. O protocolo, isoladamente, não determina a regra de numeração."
       }
      ]
     },
     {
      "type": "callout",
      "kind": "info",
-     "title": "Contagem maxima: 32767",
+     "title": "Contagem máxima: 32767",
      "blocks": [
       {
        "type": "paragraph",
        "spans": [
         {
-         "text": "O SDRM determina o uso da contagem maxima do protocolo ("
+         "text": "O SDRM determina o uso da contagem máxima do protocolo ("
         },
         {
          "text": "MAXCTS",
          "code": true
         },
         {
-         "text": "). Na tabela 5.1.1-2, o valor para IEC870 e "
+         "text": "). Na tabela 5.1.1-2, o valor para IEC870 é "
         },
         {
          "text": "32767",
          "bold": true
         },
         {
-         "text": ". No banco, as 100 UTRs tem "
+         "text": ". No banco, as 100 UTRs têm "
         },
         {
          "text": "SORTU.MAXCTS",
@@ -681,14 +681,14 @@
          "code": true
         },
         {
-         "text": ", 3217 pontos tem "
+         "text": ", 3217 pontos têm "
         },
         {
          "text": "MAXCTS",
          "code": true
         },
         {
-         "text": " = 32767 e 1243 tem 0; o valor 0 indica o uso do valor da UTR."
+         "text": " = 32767 e 1243 têm 0; o valor 0 indica o uso do valor da UTR."
         }
        ]
       }
@@ -698,33 +698,33 @@
   },
   {
    "id": "analogicos",
-   "title": "2. Pontos analogicos (SOANLG)",
+   "title": "2. Pontos analógicos (SOANLG)",
    "blocks": [
     {
      "type": "heading",
      "level": 3,
-     "text": "Definicoes do SDRM"
+     "text": "Definições do SDRM"
     },
     {
      "type": "quote",
      "lines": [
       "SCALE defines the engineering units value that is equal to maximum counts."
      ],
-     "source": "SDRM Secao 5.1.4, SOANLG.SCALE (FULL SCALE VALUE)"
+     "source": "SDRM Seção 5.1.4, SOANLG.SCALE (FULL SCALE VALUE)"
     },
     {
      "type": "quote",
      "lines": [
       "BIAS defines the engineering unit value for this point when the raw counts are zero. [...] SCALE must be greater than BIAS for scanned points."
      ],
-     "source": "SDRM Secao 5.1.4, SOANLG.BIAS (BIAS VALUE)"
+     "source": "SDRM Seção 5.1.4, SOANLG.BIAS (BIAS VALUE)"
     },
     {
      "type": "quote",
      "lines": [
       "MAXCTS contains the maximum input raw data counts for the point that corresponds to the point's maximum engineering value. If the MAXCTS is set equal to zero (0), then the default value of the RTU protocol will be used."
      ],
-     "source": "SDRM Secao 5.1.4, SOANLG.MAXCTS; tabela 5.1.1-2: IEC870 = 32767"
+     "source": "SDRM Seção 5.1.4, SOANLG.MAXCTS; tabela 5.1.1-2: IEC870 = 32767"
     },
     {
      "type": "paragraph",
@@ -744,28 +744,28 @@
        "code": true
       },
       {
-       "text": " como dois pontos da reta de conversao, e nao como coeficientes. "
+       "text": " como dois pontos da reta de conversão, e não como coeficientes. "
       },
       {
        "text": "BIAS",
        "code": true
       },
       {
-       "text": " e o valor ENG em INT16 = 0. "
+       "text": " é o valor ENG em INT16 = 0. "
       },
       {
        "text": "SCALE",
        "code": true
       },
       {
-       "text": " e o valor ENG na contagem maxima ("
+       "text": " é o valor ENG na contagem máxima ("
       },
       {
        "text": "MAXCTS",
        "code": true
       },
       {
-       "text": "), que no IEC870 e 32767. A inclinacao e derivada dos dois: (SCALE - BIAS) / 32767 por contagem."
+       "text": "), que no IEC870 é 32767. A inclinação é derivada dos dois: (SCALE - BIAS) / 32767 por contagem."
       }
      ]
     },
@@ -773,7 +773,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "Consequencia: "
+       "text": "Consequência: "
       },
       {
        "text": "SCALE",
@@ -801,14 +801,24 @@
        "code": true
       },
       {
-       "text": " (ver \"Erro do SCALE\", adiante)."
+       "text": "."
       }
      ]
     },
     {
+     "type": "image",
+     "name": "fig04_erro_scale",
+     "caption": "4-20 mA, 0 a 100 °C: com SCALE = 100 a reta chega a 100 no fundo de escala; com a amplitude (125) no campo SCALE, chega a 125. A diferença cresce até |BIAS| = 25 no fundo de escala.",
+     "png": "img/fig04_erro_scale.png",
+     "png2x": "img/fig04_erro_scale@2x.png",
+     "svg": "img/fig04_erro_scale.svg",
+     "width": 720,
+     "height": 360
+    },
+    {
      "type": "callout",
      "kind": "warn",
-     "title": "Acumuladores utilizam outra definicao",
+     "title": "Acumuladores utilizam outra definição",
      "blocks": [
       {
        "type": "paragraph",
@@ -828,7 +838,7 @@
          "code": true
         },
         {
-         "text": " e um fator multiplicador. Esta secao aplica-se somente a "
+         "text": " é um fator multiplicador. Esta seção aplica-se somente a "
         },
         {
          "text": "SOANLG",
@@ -844,7 +854,7 @@
     {
      "type": "heading",
      "level": 3,
-     "text": "Equacao da reta"
+     "text": "Equação da reta"
     },
     {
      "type": "formula",
@@ -860,7 +870,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "A coluna SCADA da planilha (celula I12) utiliza a mesma equacao: "
+       "text": "A coluna SCADA da planilha (célula I12) utiliza a mesma equação: "
       },
       {
        "text": "=(SCALE-BIAS)/(2^15-1)*H12+BIAS",
@@ -888,7 +898,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "Formulas da planilha (Plan1, B7, B8 e colunas B e C)"
+       "text": "Fórmulas da planilha (Plan1, B7, B8 e colunas B e C)"
       }
      ],
      "header": [
@@ -1006,7 +1016,7 @@
        {
         "spans": [
          {
-          "text": "mA = 20 × ENG / max (faixa simetrica)"
+          "text": "mA = 20 × ENG / max (faixa simétrica)"
          }
         ],
         "mark": null
@@ -1045,7 +1055,7 @@
        "code": true
       },
       {
-       "text": " e o valor ENG extrapolado ate 0 mA (INT16 = 0), mesmo quando o transdutor nao opera nesse ponto. A posicao de 0 mA na faixa define o "
+       "text": " é o valor ENG extrapolado até 0 mA (INT16 = 0), mesmo quando o transdutor não opera nesse ponto. A posição de 0 mA na faixa define o "
       },
       {
        "text": "BIAS",
@@ -1066,7 +1076,7 @@
         "bold": true
        },
        {
-        "text": ": 0 mA corresponde ao minimo. "
+        "text": ": 0 mA corresponde ao mínimo. "
        },
        {
         "text": "BIAS",
@@ -1082,7 +1092,7 @@
         "bold": true
        },
        {
-        "text": ": 16 mA cobrem a faixa, entao 1 mA vale (max - min) / 16. De 4 mA ate 0 mA a reta desce 4 × (max - min) / 16 = (max - min) / 4. "
+        "text": ": 16 mA cobrem a faixa, então 1 mA vale (max - min) / 16. De 4 mA até 0 mA a reta desce 4 × (max - min) / 16 = (max - min) / 4. "
        },
        {
         "text": "BIAS",
@@ -1098,14 +1108,14 @@
         "bold": true
        },
        {
-        "text": ": 0 mA e o ponto medio da faixa. "
+        "text": ": 0 mA é o ponto médio da faixa. "
        },
        {
         "text": "BIAS",
         "code": true
        },
        {
-        "text": " = (min + max) / 2, igual a 0 na faixa simetrica."
+        "text": " = (min + max) / 2, igual a 0 na faixa simétrica."
        }
       ]
      ]
@@ -1119,7 +1129,7 @@
        "type": "paragraph",
        "spans": [
         {
-         "text": "A coluna de corrente da planilha utiliza A/max, o que pressupoe min = 0. Os apps aceitam min diferente de 0 e produzem o mesmo resultado quando min = 0."
+         "text": "A coluna de corrente da planilha utiliza A/max, o que pressupõe min = 0. Os apps aceitam min diferente de 0 e produzem o mesmo resultado quando min = 0."
         }
        ]
       }
@@ -1162,14 +1172,14 @@
        "code": true
       },
       {
-       "text": " = 100, unidade C. Pela formula do 4-20 mA: (5 × 0 - 100) / 4 = -25. O par -25/100 ocorre em 288 pontos de 18 UTRs."
+       "text": " = 100, unidade C. Pela fórmula do 4-20 mA: (5 × 0 - 100) / 4 = -25. O par -25/100 ocorre em 288 pontos de 18 UTRs."
       }
      ]
     },
     {
      "type": "image",
      "name": "fig02_reta_4a20",
-     "caption": "Reta de conversao do ponto UTR501-1 / 37, com os 5 pontos da tabela da planilha. Abaixo de 4 mA (6553 contagens) o sinal esta fora da faixa do transdutor.",
+     "caption": "Reta de conversão do ponto UTR501-1 / 37, com os 5 pontos da tabela da planilha. Abaixo de 4 mA (6553 contagens) o sinal está fora da faixa do transdutor.",
      "png": "img/fig02_reta_4a20.png",
      "png2x": "img/fig02_reta_4a20@2x.png",
      "svg": "img/fig02_reta_4a20.svg",
@@ -1442,7 +1452,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "A UTR trunca a contagem (INT). Por isso o SCADA exibe um valor ligeiramente inferior ao medido. O erro maximo e de 1 contagem: 125 / 32767 = 0,0038 °C."
+       "text": "A UTR trunca a contagem (INT). Por isso o SCADA exibe um valor ligeiramente inferior ao medido. O erro máximo e de 1 contagem: 125 / 32767 = 0,0038 °C."
       }
      ]
     },
@@ -1475,14 +1485,14 @@
       ],
       [
        {
-        "text": "No bipolar simetrico, "
+        "text": "No bipolar simétrico, "
        },
        {
         "text": "BIAS",
         "code": true
        },
        {
-        "text": " = valor em 0 mA (ponto medio) = 0 e "
+        "text": " = valor em 0 mA (ponto médio) = 0 e "
        },
        {
         "text": "SCALE",
@@ -1498,7 +1508,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "O INT16 e um inteiro de 16 bits em complemento de dois: vai de -32768 a +32767, com uma contagem a mais no lado negativo. O SDRM descreve o analogico IEC 870-5 como valor normalizado nessa mesma faixa:"
+       "text": "O INT16 é um inteiro de 16 bits em complemento de dois: vai de -32768 a +32767, com uma contagem a mais no lado negativo. O SDRM descreve o analógico IEC 870-5 como valor normalizado nessa mesma faixa:"
       }
      ]
     },
@@ -1507,13 +1517,13 @@
      "lines": [
       "Used to identify a 16 bit normalized (-1 to 1-2^-15) analog."
      ],
-     "source": "SDRM Secao 5.1.4, tabela 5.1.4-1, linha IEC 870-5 (expoente transcrito com ^)"
+     "source": "SDRM Seção 5.1.4, tabela 5.1.4-1, linha IEC 870-5 (expoente transcrito com ^)"
     },
     {
      "type": "paragraph",
      "spans": [
       {
-       "text": "O valor -1 corresponde a INT16 = -32768 e 1 - 2^-15 a INT16 = 32767. Por isso a planilha converte o lado negativo com 32768 (ROUNDDOWN com 2^15), e -20 mA resulta exatamente em -32768. A coluna SCADA da planilha, por sua vez, aplica a mesma equacao com 32767 nos dois lados. Em -32768, o valor exibido e -2760,08 kvar, e nao -2760."
+       "text": "O valor -1 corresponde a INT16 = -32768 e 1 - 2^-15 a INT16 = 32767. Por isso a planilha converte o lado negativo com 32768 (ROUNDDOWN com 2^15), e -20 mA resulta exatamente em -32768. A coluna SCADA da planilha, por sua vez, aplica a mesma equação com 32767 nos dois lados. Em -32768, o valor exibido é -2760,08 kvar, e não -2760."
       }
      ]
     },
@@ -1521,7 +1531,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "O banco nao registra o tipo de transdutor. O indicio de bipolar e "
+       "text": "O banco não registra o tipo de transdutor. O indício de bipolar é "
       },
       {
        "text": "BIAS",
@@ -1535,7 +1545,7 @@
        "code": true
       },
       {
-       "text": " so ocorre com INT16 negativo. No DB4, 238 pontos reais tem "
+       "text": " só ocorre com INT16 negativo. No DB4, 238 pontos reais têm "
       },
       {
        "text": "BIAS",
@@ -1599,14 +1609,14 @@
        "code": true
       },
       {
-       "text": " = 2759,83. A UTR618A contem o mesmo ponto."
+       "text": " = 2759,83. A UTR618A contém o mesmo ponto."
       }
      ]
     },
     {
      "type": "image",
      "name": "fig03_reta_bipolar",
-     "caption": "Reta bipolar do ponto UTR509A / 125. INT16 varia de -32768 a 32767; BIAS corresponde ao ponto medio (0 mA).",
+     "caption": "Reta bipolar do ponto UTR509A / 125. INT16 varia de -32768 a 32767; BIAS corresponde ao ponto médio (0 mA).",
      "png": "img/fig03_reta_bipolar.png",
      "png2x": "img/fig03_reta_bipolar@2x.png",
      "svg": "img/fig03_reta_bipolar.svg",
@@ -1898,14 +1908,14 @@
        "code": true
       },
       {
-       "text": " gravados no banco e reconstroi a faixa do transdutor. "
+       "text": " gravados no banco e reconstrói a faixa do transdutor. "
       },
       {
        "text": "SCALE",
        "code": true
       },
       {
-       "text": " e sempre o maximo; o minimo depende da posicao de 0 mA na faixa, como na tabela anterior."
+       "text": " é sempre o máximo; o mínimo depende da posição de 0 mA na faixa, como na tabela anterior."
       }
      ]
     },
@@ -2027,7 +2037,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "Para um tipo de transdutor conhecido, a faixa e unica. Sem o tipo, o mesmo par admite mais de uma faixa. Exemplo: "
+       "text": "Para um tipo de transdutor conhecido, a faixa é única. Sem o tipo, o mesmo par admite mais de uma faixa. Exemplo: "
       },
       {
        "text": "BIAS",
@@ -2041,7 +2051,7 @@
        "code": true
       },
       {
-       "text": " 200 (46 pontos no DB4, entre eles \"TU ACEITE FASE R TEMPERATURA 1\"). Como 0-20 mA, a faixa e 100 a 200; como 4-20 mA, 120 a 200; como bipolar, 0 a 200. A escolha depende do projeto do transdutor."
+       "text": " 200 (46 pontos no DB4, entre eles \"TU ACEITE FASE R TEMPERATURA 1\"). Como 0-20 mA, a faixa é 100 a 200; como 4-20 mA, 120 a 200; como bipolar, 0 a 200. A escolha depende do projeto do transdutor."
       }
      ]
     },
@@ -2049,14 +2059,14 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "Nas conversoes de contagem, INT16 ou HEX16 → ENG tem resultado unico. ENG → INT16 trunca a contagem; o retorno ao valor ENG pode ficar 1 contagem abaixo do original."
+       "text": "Nas conversões de contagem, INT16 ou HEX16 → ENG tem resultado único. ENG → INT16 trunca a contagem; o retorno ao valor ENG pode ficar 1 contagem abaixo do original."
       }
      ]
     },
     {
      "type": "heading",
      "level": 3,
-     "text": "O banco em numeros"
+     "text": "O banco em números"
     },
     {
      "type": "paragraph",
@@ -2066,14 +2076,14 @@
        "code": true
       },
       {
-       "text": " contem 4460 pontos: 3170 reais ("
+       "text": " contém 4460 pontos: 3170 reais ("
       },
       {
        "text": "PSEUDO",
        "code": true
       },
       {
-       "text": " = N) e 1290 pseudo. A razao "
+       "text": " = N) e 1290 pseudo. A razão "
       },
       {
        "text": "BIAS",
@@ -2094,25 +2104,25 @@
     {
      "type": "image",
      "name": "fig05_bias_scale",
-     "caption": "Pontos do DB4 por razao BIAS/SCALE. Nenhum ponto apresenta -0,20, a razao que o SCALE antigo dos apps produziria em 4-20 mA.",
+     "caption": "Pontos do DB4 por razão BIAS/SCALE.",
      "png": "img/fig05_bias_scale.png",
      "png2x": "img/fig05_bias_scale@2x.png",
      "svg": "img/fig05_bias_scale.svg",
      "width": 720,
-     "height": 330
+     "height": 290
     },
     {
      "type": "table",
      "caption": [
       {
-       "text": "RANGER_SOANLG por razao BIAS/SCALE (DB4)"
+       "text": "RANGER_SOANLG por razão BIAS/SCALE (DB4)"
       }
      ],
      "header": [
       {
        "spans": [
         {
-         "text": "Razao"
+         "text": "Razão"
         }
        ],
        "mark": null
@@ -2136,7 +2146,7 @@
       {
        "spans": [
         {
-         "text": "Interpretacao"
+         "text": "Interpretação"
         }
        ],
        "mark": null
@@ -2171,7 +2181,7 @@
        {
         "spans": [
          {
-          "text": "0-20 mA a partir de 0, ou bipolar simetrico"
+          "text": "0-20 mA a partir de 0, ou bipolar simétrico"
          }
         ],
         "mark": null
@@ -2215,40 +2225,6 @@
        {
         "spans": [
          {
-          "text": "BIAS / SCALE = -0,20"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "0"
-         }
-        ],
-        "mark": "no"
-       },
-       {
-        "spans": [
-         {
-          "text": "0"
-         }
-        ],
-        "mark": "no"
-       },
-       {
-        "spans": [
-         {
-          "text": "resultado do SCALE antigo dos apps (-25 / 125)"
-         }
-        ],
-        "mark": null
-       }
-      ],
-      [
-       {
-        "spans": [
-         {
           "text": "BIAS = -SCALE"
          }
         ],
@@ -2273,7 +2249,7 @@
        {
         "spans": [
          {
-          "text": "0-20 mA simetrico (ex.: -36 a 36 MW)"
+          "text": "0-20 mA simétrico (ex.: -36 a 36 MW)"
          }
         ],
         "mark": null
@@ -2283,7 +2259,7 @@
        {
         "spans": [
          {
-          "text": "outra razao"
+          "text": "outra razão"
          }
         ],
         "mark": null
@@ -2307,7 +2283,7 @@
        {
         "spans": [
          {
-          "text": "faixa que nao inicia em 0 (ex.: BIAS 100, SCALE 200)"
+          "text": "faixa que não inicia em 0 (ex.: BIAS 100, SCALE 200)"
          }
         ],
         "mark": null
@@ -2321,337 +2297,6 @@
       {
        "text": "Unidades do grupo -0,25: C 342, POR 108, BAR 95, S 36, MM 36, outras 56. Par mais frequente: -25 / 100 C, com 288 pontos."
       }
-     ]
-    },
-    {
-     "type": "callout",
-     "kind": "bug",
-     "title": "Erro do SCALE (corrigido em 2026-11)",
-     "blocks": [
-      {
-       "type": "paragraph",
-       "spans": [
-        {
-         "text": "Os apps exibiam como "
-        },
-        {
-         "text": "SCALE",
-         "code": true
-        },
-        {
-         "text": " a amplitude (SCALE - BIAS). A diferenca entre os dois valores e exatamente "
-        },
-        {
-         "text": "BIAS",
-         "code": true
-        },
-        {
-         "text": ". O erro afeta todo ponto com "
-        },
-        {
-         "text": "BIAS",
-         "code": true
-        },
-        {
-         "text": " diferente de 0: todo 4-20 mA e todo 0-20 mA que nao inicia em 0 (1214 pontos no DB4)."
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "spans": [
-        {
-         "text": "Versoes afetadas: Python 0.2.1 a 1.3.2, Java 7.2.0 a 7.4.1, C++ ate 1.3.1, Web 0.1.0. Versoes corrigidas: Java 7.4.2, C++ 1.3.2, Web 0.1.1, Python 1.4.0 e seguintes. O app Rust nunca apresentou o erro. "
-        },
-        {
-         "text": "BIAS",
-         "code": true
-        },
-        {
-         "text": " e as conversoes de mA, INT16 e HEX16 sempre estiveram corretos."
-        }
-       ]
-      },
-      {
-       "type": "paragraph",
-       "spans": [
-        {
-         "text": "Um valor de "
-        },
-        {
-         "text": "SCALE",
-         "code": true
-        },
-        {
-         "text": " transcrito de versao afetada para o banco contem o erro sempre que "
-        },
-        {
-         "text": "BIAS",
-         "code": true
-        },
-        {
-         "text": " e diferente de 0."
-        }
-       ]
-      }
-     ]
-    },
-    {
-     "type": "image",
-     "name": "fig04_erro_scale",
-     "caption": "4-20 mA, 0 a 100 °C: reta com o SCALE correto (100) e com o SCALE antigo dos apps (125). O erro cresce ate 25 = |BIAS| no fundo de escala.",
-     "png": "img/fig04_erro_scale.png",
-     "png2x": "img/fig04_erro_scale@2x.png",
-     "svg": "img/fig04_erro_scale.svg",
-     "width": 720,
-     "height": 360
-    },
-    {
-     "type": "table",
-     "caption": [
-      {
-       "text": "Casos de teste (relatorio do erro e banco)"
-      }
-     ],
-     "header": [
-      {
-       "spans": [
-        {
-         "text": "Caso"
-        }
-       ],
-       "mark": null
-      },
-      {
-       "spans": [
-        {
-         "text": "BIAS"
-        }
-       ],
-       "mark": null
-      },
-      {
-       "spans": [
-        {
-         "text": "SCALE correto"
-        }
-       ],
-       "mark": null
-      },
-      {
-       "spans": [
-        {
-         "text": "SCALE antigo"
-        }
-       ],
-       "mark": null
-      }
-     ],
-     "rows": [
-      [
-       {
-        "spans": [
-         {
-          "text": "4-20 mA, 0..100 (banco, UTR501-1 / 37)"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "-25"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "100"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "125"
-         }
-        ],
-        "mark": "no"
-       }
-      ],
-      [
-       {
-        "spans": [
-         {
-          "text": "4-20 mA, 0..80 (planilha)"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "-20"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "80"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "100"
-         }
-        ],
-        "mark": "no"
-       }
-      ],
-      [
-       {
-        "spans": [
-         {
-          "text": "4-20 mA, -10..10"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "-15"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "10"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "25"
-         }
-        ],
-        "mark": "no"
-       }
-      ],
-      [
-       {
-        "spans": [
-         {
-          "text": "0-20 mA, -36..36 (banco, UTR633 / 6)"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "-36"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "36"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "72"
-         }
-        ],
-        "mark": "no"
-       }
-      ],
-      [
-       {
-        "spans": [
-         {
-          "text": "0-20 mA, 0..100"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "0"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "100"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "100"
-         }
-        ],
-        "mark": "ok"
-       }
-      ],
-      [
-       {
-        "spans": [
-         {
-          "text": "Bipolar -20..+20 mA, -100..+100"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "0"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "100"
-         }
-        ],
-        "mark": null
-       },
-       {
-        "spans": [
-         {
-          "text": "100"
-         }
-        ],
-        "mark": "ok"
-       }
-      ]
      ]
     }
    ]
@@ -2670,14 +2315,14 @@
      "lines": [
       "PNTNO is the number assigned to this status point within Network Manager for the point within the RTU."
      ],
-     "source": "SDRM Secao 5.1.3, SOSTAT.PNTNO"
+     "source": "SDRM Seção 5.1.3, SOSTAT.PNTNO"
     },
     {
      "type": "quote",
      "lines": [
       "Not needed for points in CCR and RTC RTUs. This field is protocol specific. It defines the \"bit\" component of the RTU hardware address for this input point."
      ],
-     "source": "SDRM Secao 5.1.3, SOSTAT.BITBYT"
+     "source": "SDRM Seção 5.1.3, SOSTAT.BITBYT"
     },
     {
      "type": "table",
@@ -2698,7 +2343,7 @@
       {
        "spans": [
         {
-         "text": "Rotulo nos apps"
+         "text": "Rótulo nos apps"
         }
        ],
        "mark": null
@@ -2734,7 +2379,7 @@
        {
         "spans": [
          {
-          "text": "BITBYT (endereco IEC)"
+          "text": "BITBYT (endereço IEC)"
          }
         ],
         "mark": null
@@ -2742,7 +2387,7 @@
        {
         "spans": [
          {
-          "text": "endereco do objeto de informacao na UTR (IOA)"
+          "text": "endereço do objeto de informação na UTR (IOA)"
          }
         ],
         "mark": null
@@ -2750,7 +2395,7 @@
        {
         "spans": [
          {
-          "text": "configuracao da UTR"
+          "text": "configuração da UTR"
          }
         ],
         "mark": null
@@ -2777,7 +2422,7 @@
        {
         "spans": [
          {
-          "text": "numero do ponto da UTR no Network Manager (NM)"
+          "text": "número do ponto da UTR no Network Manager (NM)"
          }
         ],
         "mark": null
@@ -2785,7 +2430,7 @@
        {
         "spans": [
          {
-          "text": "SDRM: formula da Secao 21"
+          "text": "SDRM: fórmula da Seção 21"
          }
         ],
         "mark": null
@@ -2797,7 +2442,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "Nas versoes anteriores, a tela dos apps rotulava o "
+       "text": "Nas versões anteriores, a tela dos apps rotulava o "
       },
       {
        "text": "BITBYT",
@@ -2811,7 +2456,7 @@
        "code": true
       },
       {
-       "text": " como \"BitByte\". Os valores calculados sao os mesmos. No DB4, 21295 pontos das UTRs padrao conferem com a leitura correta e nenhum com a leitura trocada."
+       "text": " como \"BitByte\". Os valores calculados são os mesmos. No DB4, 21295 pontos das UTRs padrão conferem com a leitura correta e nenhum com a leitura trocada."
       }
      ]
     },
@@ -2825,20 +2470,20 @@
      "lines": [
       "Each status point defined belongs to a status group. The Group number assigned for a status point is determined by PNTNO, where: group number=PNTNO/16. A 16-bit word is assigned for every group [...]"
      ],
-     "source": "SDRM Secao 5.1.3, SOSTAT.PNTNO"
+     "source": "SDRM Seção 5.1.3, SOSTAT.PNTNO"
     },
     {
      "type": "quote",
      "lines": [
       "2WAY point: 1 bit. 4WAY/SWM/LACH point: 2 bits. [...] up to sixteen 2-way or eight 4-way Momentary points can be defined in one Momentary type group"
      ],
-     "source": "SDRM Secao 5.1.3, SOSTAT.PNTNO"
+     "source": "SDRM Seção 5.1.3, SOSTAT.PNTNO"
     },
     {
      "type": "paragraph",
      "spans": [
       {
-       "text": "O ponto NM se decompoe em grupo = int(PNTNO / 16) e posicao = PNTNO mod 16. Cada grupo corresponde a uma palavra de 16 bits. Um ponto de 2 bits (4WAY ou LACH) ocupa duas posicoes de bit; o grupo comporta 8 pontos × 2 bits = 16 bits. Nos blocos de 2 bits da Secao 21, so as posicoes 0 a 7 recebem endereco IEC:"
+       "text": "O ponto NM se decompõe em grupo = int(PNTNO / 16) e posição = PNTNO mod 16. Cada grupo corresponde a uma palavra de 16 bits. Um ponto de 2 bits (4WAY ou LACH) ocupa duas posições de bit; o grupo comporta 8 pontos × 2 bits = 16 bits. Nos blocos de 2 bits da Seção 21, só as posições 0 a 7 recebem endereço IEC:"
       }
      ]
     },
@@ -2847,13 +2492,13 @@
      "lines": [
       "Each group within the sub-block contains 16 points of which only the first 8 points are used."
      ],
-     "source": "SDRM Secao 21.4 b (Two-bit Digital Inputs)"
+     "source": "SDRM Seção 21.4 b (Two-bit Digital Inputs)"
     },
     {
      "type": "paragraph",
      "spans": [
       {
-       "text": "Oito enderecos IEC consecutivos ocupam as posicoes 0 a 7 de um grupo; o nono endereco inicia o grupo seguinte. Oito grupos formam um sub-grupo de 64 enderecos."
+       "text": "Oito endereços IEC consecutivos ocupam as posições 0 a 7 de um grupo; o nono endereço inicia o grupo seguinte. Oito grupos formam um sub-grupo de 64 endereços."
       }
      ]
     },
@@ -2884,7 +2529,7 @@
       {
        "spans": [
         {
-         "text": "Posicao"
+         "text": "Posição"
         }
        ],
        "mark": null
@@ -2892,7 +2537,7 @@
       {
        "spans": [
         {
-         "text": "BITBYT (endereco IEC)"
+         "text": "BITBYT (endereço IEC)"
         }
        ],
        "mark": null
@@ -2995,7 +2640,7 @@
        {
         "spans": [
          {
-          "text": "sem endereco"
+          "text": "sem endereço"
          }
         ],
         "mark": "no"
@@ -3205,7 +2850,7 @@
        {
         "spans": [
          {
-          "text": "0, 1 (no NM, tratado como SWM: bit de memoria + estado)"
+          "text": "0, 1 (no NM, tratado como SWM: bit de memória + estado)"
          }
         ],
         "mark": null
@@ -3275,7 +2920,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "SWM e o valor padrao de "
+       "text": "SWM é o valor padrão de "
       },
       {
        "text": "STTYPE",
@@ -3289,20 +2934,20 @@
     {
      "type": "heading",
      "level": 3,
-     "text": "Regra da Secao 21 (IEC nao balanceado)"
+     "text": "Regra da Seção 21 (IEC não balanceado)"
     },
     {
      "type": "quote",
      "lines": [
       "Note 1: The limitation for SOSTAT.PNTNO is 8192. [...] Note 2: The Network Manager RTU point number ranges below are for IEC unbalanced mode only and do not reflect IEC balanced mode."
      ],
-     "source": "SDRM Secao 21.1 (Appendix E, IEC-870-5 Unbalanced Mode)"
+     "source": "SDRM Seção 21.1 (Appendix E, IEC-870-5 Unbalanced Mode)"
     },
     {
      "type": "paragraph",
      "spans": [
       {
-       "text": "1 bit (2WAY), Secao 21.4 a. Somente "
+       "text": "1 bit (2WAY), Seção 21.4 a. Somente "
       },
       {
        "text": "PNTNO",
@@ -3320,13 +2965,13 @@
       "Network Manager_1bit_status_point = ((IEC_1bit_point_number - 10000) * 2)",
       "Network Manager_1bit_status_point = ((IEC_1bit_point_number - 15000) * 2) + 2048"
      ],
-     "source": "SDRM Secao 21.4 a (sem e com timestamp)"
+     "source": "SDRM Seção 21.4 a (sem e com timestamp)"
     },
     {
      "type": "paragraph",
      "spans": [
       {
-       "text": "2 bits (4WAY e LACH), Secao 21.4 b e c. Cada bloco tem 4 sub-grupos de 64 enderecos. A formula do primeiro sub-grupo do bloco se estende aos outros 3:"
+       "text": "2 bits (4WAY e LACH), Seção 21.4 b e c. Cada bloco tem 4 sub-grupos de 64 endereços. A fórmula do primeiro sub-grupo do bloco se estende aos outros 3:"
       }
      ]
     },
@@ -3335,13 +2980,13 @@
      "lines": [
       "Sub-group 5: ((int((IEC_2bit_point_number-25000)/8))*16) + ((IEC_2bit_point_number - 25000) mod 8 + 4608)"
      ],
-     "source": "SDRM Secao 21.4 b, tabela 21.4-1 (4WAY com timestamp)"
+     "source": "SDRM Seção 21.4 b, tabela 21.4-1 (4WAY com timestamp)"
     },
     {
      "type": "formula",
      "lines": [
-      "2WAY:        PNTNO = (BITBYT - inicio) × 2 + base",
-      "4WAY, LACH:  d = BITBYT - inicio",
+      "2WAY:        PNTNO = (BITBYT - início) × 2 + base",
+      "4WAY, LACH:  d = BITBYT - início",
       "             PNTNO = int(d / 8) × 16 + (d mod 8) + base"
      ]
     },
@@ -3349,7 +2994,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "Blocos da Secao 21 (regra dos 5 apps)"
+       "text": "Blocos da Seção 21 (regra dos 5 apps)"
       }
      ],
      "header": [
@@ -3364,7 +3009,7 @@
       {
        "spans": [
         {
-         "text": "BITBYT (endereco IEC)"
+         "text": "BITBYT (endereço IEC)"
         }
        ],
        "mark": null
@@ -3603,7 +3248,7 @@
        {
         "spans": [
          {
-          "text": "sem endereco (0)"
+          "text": "sem endereço (0)"
          }
         ],
         "mark": null
@@ -3619,7 +3264,7 @@
        {
         "spans": [
          {
-          "text": "sem formula"
+          "text": "sem fórmula"
          }
         ],
         "mark": null
@@ -3629,7 +3274,7 @@
        {
         "spans": [
          {
-          "text": "Analogico (SOANLG)"
+          "text": "Analógico (SOANLG)"
          }
         ],
         "mark": null
@@ -3664,7 +3309,7 @@
     {
      "type": "image",
      "name": "fig06_grupo16",
-     "caption": "Grupo de 16 no bloco 4WAY com timestamp. Os enderecos 25000 a 25007 correspondem a 4608 a 4615; o endereco 25008 inicia o grupo seguinte, em 4624. Os pontos NM 4616 a 4623 nao tem endereco. Pontos reais da UTR520.",
+     "caption": "Grupo de 16 no bloco 4WAY com timestamp. Os endereços 25000 a 25007 correspondem a 4608 a 4615; o endereço 25008 inicia o grupo seguinte, em 4624. Os pontos NM 4616 a 4623 não têm endereço. Pontos reais da UTR520.",
      "png": "img/fig06_grupo16.png",
      "png2x": "img/fig06_grupo16@2x.png",
      "svg": "img/fig06_grupo16.svg",
@@ -3680,14 +3325,14 @@
        "type": "paragraph",
        "spans": [
         {
-         "text": "\"Com timestamp\" e \"sem timestamp\" sao os nomes dos blocos no SDRM, que recomenda separar os dois tipos em blocos distintos. O atributo de cada ponto e o "
+         "text": "\"Com timestamp\" e \"sem timestamp\" são os nomes dos blocos no SDRM, que recomenda separar os dois tipos em blocos distintos. O atributo de cada ponto é o "
         },
         {
          "text": "SOETYP",
          "code": true
         },
         {
-         "text": ", gravado no banco. No DB4, 2170 dos 2299 pontos reais do bloco 10000 (sem timestamp) tem "
+         "text": ", gravado no banco. No DB4, 2170 dos 2299 pontos reais do bloco 10000 (sem timestamp) têm "
         },
         {
          "text": "SOETYP",
@@ -3716,23 +3361,23 @@
        "code": true
       },
       {
-       "text": " dos blocos nao se sobrepoem, entao o "
+       "text": " dos blocos não se sobrepõem, então o "
       },
       {
        "text": "PNTNO",
        "code": true
       },
       {
-       "text": " identifica o bloco. A formula invertida e:"
+       "text": " identifica o bloco. A fórmula invertida e:"
       }
      ]
     },
     {
      "type": "formula",
      "lines": [
-      "2WAY:        BITBYT = inicio + (PNTNO - base) / 2",
+      "2WAY:        BITBYT = início + (PNTNO - base) / 2",
       "4WAY, LACH:  p = PNTNO - base",
-      "             BITBYT = inicio + int(p / 16) × 8 + (p mod 16)"
+      "             BITBYT = início + int(p / 16) × 8 + (p mod 16)"
      ]
     },
     {
@@ -3746,14 +3391,14 @@
        "code": true
       },
       {
-       "text": ", o resultado, quando existe, e unico. Nao ha endereco IEC para "
+       "text": ", o resultado, quando existe, é único. Não há endereço IEC para "
       },
       {
        "text": "PNTNO",
        "code": true
       },
       {
-       "text": " impar nos blocos de 1 bit nem para posicao 8 a 15 (p mod 16 > 7) nos blocos de 2 bits."
+       "text": " ímpar nos blocos de 1 bit nem para posição 8 a 15 (p mod 16 > 7) nos blocos de 2 bits."
       }
      ]
     },
@@ -3765,7 +3410,7 @@
        "code": true
       },
       {
-       "text": " 0-2047 e ambiguo no sentido inverso, pois o mesmo numero existe nas duas tabelas. Em "
+       "text": " 0-2047 é ambíguo no sentido inverso, pois o mesmo número existe nas duas tabelas. Em "
       },
       {
        "text": "SOSTAT",
@@ -3786,7 +3431,7 @@
        "code": true
       },
       {
-       "text": " (analogico), BITBYT = PNTNO. Exemplo: "
+       "text": " (analógico), BITBYT = PNTNO. Exemplo: "
       },
       {
        "text": "PNTNO",
@@ -3834,14 +3479,14 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "O SDRM reserva todo o espaco de enderecos IEC (Secao 21.10). O banco utiliza apenas parte desse espaco."
+       "text": "O SDRM reserva todo o espaço de endereços IEC (Seção 21.10). O banco utiliza apenas parte desse espaço."
       }
      ]
     },
     {
      "type": "image",
      "name": "fig07_mapa_blocos",
-     "caption": "Mapa de enderecos IEC da Secao 21.10 e pontos reais do DB4 nas 75 UTRs padrao. Hachurado: faixa definida no SDRM sem pontos no banco.",
+     "caption": "Mapa de endereços IEC da Seção 21.10 e pontos reais do DB4. Hachurado: faixa definida no SDRM sem pontos no banco.",
      "png": "img/fig07_mapa_blocos.png",
      "png2x": "img/fig07_mapa_blocos@2x.png",
      "svg": "img/fig07_mapa_blocos.svg",
@@ -3852,7 +3497,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "Blocos digitais nas 75 UTRs padrao, pontos reais (DB4)"
+       "text": "Blocos digitais nas UTRs IEC 60870-5-101 - Pontos do db NMR5"
       }
      ],
      "header": [
@@ -3891,7 +3536,7 @@
       {
        "spans": [
         {
-         "text": "Seguem a Secao 21"
+         "text": "Pontos conformes"
         }
        ],
        "mark": null
@@ -3899,7 +3544,7 @@
       {
        "spans": [
         {
-         "text": "Situacao"
+         "text": "Situação"
         }
        ],
        "mark": null
@@ -4050,7 +3695,7 @@
        {
         "spans": [
          {
-          "text": "Definido, nao utilizado"
+          "text": "Definido, não utilizado"
          }
         ],
         "mark": "no"
@@ -4150,7 +3795,7 @@
        {
         "spans": [
          {
-          "text": "Definido, nao utilizado"
+          "text": "Definido, não utilizado"
          }
         ],
         "mark": "no"
@@ -4200,7 +3845,7 @@
        {
         "spans": [
          {
-          "text": "Utilizado (6 pontos sao 2WAY)"
+          "text": "Utilizado (6 pontos são 2WAY)"
          }
         ],
         "mark": "ok"
@@ -4250,7 +3895,7 @@
        {
         "spans": [
          {
-          "text": "GTW-L50 utiliza formula de 1 bit estendida*"
+          "text": "GTW-L50 utiliza fórmula de 1 bit estendida*"
          }
         ],
         "mark": "warn"
@@ -4268,7 +3913,7 @@
        {
         "spans": [
          {
-          "text": "Pseudo (sem endereco)"
+          "text": "Pseudo (sem endereço)"
          }
         ],
         "mark": null
@@ -4312,14 +3957,14 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "Na tabela acima, ST indica sem timestamp e CT, com timestamp. Pontos e o numero de pontos reais do DB4 no bloco; UTRs, quantas das 75 UTRs padrao tem pontos no bloco; Seguem a Secao 21, quantos desses pontos tem o "
+       "text": "ST: sem timestamp; CT: com timestamp. Pontos: pontos reais do bloco. UTRs: UTRs com pontos no bloco. Pontos conformes: "
       },
       {
        "text": "PNTNO",
        "code": true
       },
       {
-       "text": " dado pela formula do bloco."
+       "text": " igual ao da fórmula da Seção 21."
       }
      ]
     },
@@ -4327,7 +3972,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "* GTW-L50: os enderecos 16024 a 16041 ficam depois do fim do bloco 2WAY CT (16023). O banco aplica a esses enderecos a mesma formula do bloco, PNTNO = (BITBYT - 15000) × 2 + 2048, estendida alem do limite, o que resulta em "
+       "text": "* GTW-L50: os endereços 16024 a 16041 ficam depois do fim do bloco 2WAY CT (16023). O banco aplica a esses endereços a mesma fórmula do bloco, PNTNO = (BITBYT - 15000) × 2 + 2048, estendida além do limite, o que resulta em "
       },
       {
        "text": "PNTNO",
@@ -4342,7 +3987,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "Total de pontos reais das 75 UTRs padrao: 21659. Pela regra da Secao 21, 21295 conferem nos dois sentidos. Os 364 restantes seguem numeracao local diferente do SDRM (ver \"Onde a regra nao se aplica\")."
+       "text": "Dos 21659 pontos reais, 21295 conferem com a Seção 21 nos dois sentidos; os 364 restantes seguem numeração local (ver \"Onde a regra não se aplica\")."
       }
      ]
     },
@@ -4350,14 +3995,14 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "Tambem definidos na Secao 21.10 e fora do conversor: BCD de 2 e 4 digitos (30000-32999, \"not supported at this time\"), saidas digitais (40000-43999; 40000 e 42000 \"not supported\"), comandos subir/baixar (44000-44999) e faixas livres (5000-9999, 45000-65535). No espaco NM, "
+       "text": "Também definidos na Seção 21.10 e fora do conversor: BCD de 2 e 4 dígitos (30000-32999, \"not supported at this time\"), saídas digitais (40000-43999; 40000 e 42000 \"not supported\"), comandos subir/baixar (44000-44999) e faixas livres (5000-9999, 45000-65535). No espaço NM, "
       },
       {
        "text": "PNTNO",
        "code": true
       },
       {
-       "text": " 6144-6999 nao tem uso definido."
+       "text": " 6144-6999 não tem uso definido."
       }
      ]
     },
@@ -4371,14 +4016,14 @@
      "lines": [
       "\"PCCR\" = Pseudo RTU for storing data received by CCR / \"PRTC\" = Pseudo RTU for Real-time calculations"
      ],
-     "source": "SDRM Secao 5.1.1, SORTU.RTUTYP"
+     "source": "SDRM Seção 5.1.1, SORTU.RTUTYP"
     },
     {
      "type": "quote",
      "lines": [
       "All pseudo points should be defined after any scanned points. That is, the PNTNO assigned to pseudo points must be higher than the highest PNTNO of a real point in the RTU."
      ],
-     "source": "SDRM Secao 5.1.3, SOSTAT.PSEUDO"
+     "source": "SDRM Seção 5.1.3, SOSTAT.PSEUDO"
     },
     {
      "type": "list",
@@ -4386,7 +4031,7 @@
      "items": [
       [
        {
-        "text": "UTRs pseudo: 6 PCCR e 7 PRTC tem pontos, 6354 no total, dos quais 6312 com "
+        "text": "UTRs pseudo: 6 PCCR e 7 PRTC têm pontos, 6354 no total, dos quais 6312 com "
        },
        {
         "text": "BITBYT",
@@ -4400,7 +4045,7 @@
         "code": true
        },
        {
-        "text": " e livre (par e impar)."
+        "text": " é livre (par e ímpar)."
        }
       ],
       [
@@ -4460,13 +4105,13 @@
     {
      "type": "heading",
      "level": 3,
-     "text": "Onde a regra nao se aplica"
+     "text": "Onde a regra não se aplica"
     },
     {
      "type": "paragraph",
      "spans": [
       {
-       "text": "O conversor dos apps aplica a regra da Secao 21 do SDRM, valida para UTRs em modo nao balanceado configuradas com os blocos do SDRM. O banco contem pontos que nao seguem essa regra, inclusive em UTRs padrao. Para um ponto especifico, a referencia e a linha do ponto em "
+       "text": "O conversor dos apps aplica a regra da Seção 21 do SDRM, válida para UTRs em modo não balanceado configuradas com os blocos do SDRM. O banco contém pontos que não seguem essa regra, inclusive em UTRs padrão. Para um ponto específico, a referência é a linha do ponto em "
       },
       {
        "text": "RANGER_SOSTAT",
@@ -4501,7 +4146,7 @@
        "code": true
       },
       {
-       "text": "; nesses casos, o resultado do conversor nao e valido."
+       "text": "; nesses casos, o resultado do conversor não é válido."
       }
      ]
     },
@@ -4523,7 +4168,7 @@
        "code": true
       },
       {
-       "text": " nao pode ser calculado."
+       "text": " não pode ser calculado."
       }
      ]
     },
@@ -4531,7 +4176,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "UTRs fora da Secao 21 (DB4)"
+       "text": "UTRs fora da Seção 21 (DB4)"
       }
      ],
      "header": [
@@ -4562,7 +4207,7 @@
       {
        "spans": [
         {
-         "text": "Numeracao"
+         "text": "Numeração"
         }
        ],
        "mark": null
@@ -4605,7 +4250,7 @@
        {
         "spans": [
          {
-          "text": "Secao 22: rack, slot, canal"
+          "text": "Seção 22: rack, slot, canal"
          }
         ],
         "mark": null
@@ -4647,7 +4292,7 @@
        {
         "spans": [
          {
-          "text": "local, sem formula"
+          "text": "local, sem fórmula"
          }
         ],
         "mark": null
@@ -4655,7 +4300,7 @@
        {
         "spans": [
          {
-          "text": "3120 / 15919 (a formula daria 3886)"
+          "text": "3120 / 15919 (a fórmula daria 3886)"
          }
         ],
         "mark": null
@@ -4689,7 +4334,7 @@
        {
         "spans": [
          {
-          "text": "local, sem formula"
+          "text": "local, sem fórmula"
          }
         ],
         "mark": null
@@ -4731,7 +4376,7 @@
        {
         "spans": [
          {
-          "text": "local, sem formula"
+          "text": "local, sem fórmula"
          }
         ],
         "mark": null
@@ -4823,7 +4468,7 @@
        {
         "spans": [
          {
-          "text": "sem endereco"
+          "text": "sem endereço"
          }
         ],
         "mark": null
@@ -4854,14 +4499,14 @@
        "code": true
       },
       {
-       "text": " 7000-8192), SEMD1, SEMD3 e SEMD4 tem 1253 pontos reais com "
+       "text": " 7000-8192), SEMD1, SEMD3 e SEMD4 têm 1253 pontos reais com "
       },
       {
        "text": "BITBYT",
        "code": true
       },
       {
-       "text": " preenchido. Para esses pontos, a referencia tambem e o banco."
+       "text": " preenchido. Para esses pontos, a referência também é o banco."
       }
      ]
     },
@@ -4869,7 +4514,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "Nas UTRs padrao, 364 pontos reais nao seguem a formula da Secao 21:"
+       "text": "Nas UTRs padrão, 364 pontos reais não seguem a fórmula da Seção 21:"
       }
      ]
     },
@@ -4877,7 +4522,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "Pontos de UTRs padrao fora da formula (DB4)"
+       "text": "Pontos de UTRs padrão fora da fórmula (DB4)"
       }
      ],
      "header": [
@@ -4900,7 +4545,7 @@
       {
        "spans": [
         {
-         "text": "Numeracao no banco"
+         "text": "Numeração no banco"
         }
        ],
        "mark": null
@@ -4943,7 +4588,7 @@
        {
         "spans": [
          {
-          "text": "CD01: 25001 → 4098 (a formula daria 4609)"
+          "text": "CD01: 25001 → 4098 (a fórmula daria 4609)"
          }
         ],
         "mark": null
@@ -4969,7 +4614,7 @@
        {
         "spans": [
          {
-          "text": "local, sem formula"
+          "text": "local, sem fórmula"
          }
         ],
         "mark": null
@@ -4977,7 +4622,7 @@
        {
         "spans": [
          {
-          "text": "15310 → 2064 (a formula daria 2668)"
+          "text": "15310 → 2064 (a fórmula daria 2668)"
          }
         ],
         "mark": null
@@ -5003,7 +4648,7 @@
        {
         "spans": [
          {
-          "text": "formula de 1 bit estendida alem do bloco"
+          "text": "fórmula de 1 bit estendida além do bloco"
          }
         ],
         "mark": null
@@ -5037,7 +4682,7 @@
        {
         "spans": [
          {
-          "text": "local, sem formula"
+          "text": "local, sem fórmula"
          }
         ],
         "mark": null
@@ -5057,21 +4702,21 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "O banco nao indica qual dos dois numeros diverge do projeto. O SCADA utiliza o par gravado no banco; a formula serve apenas de referencia."
+       "text": "O banco não indica qual dos dois números diverge do projeto. O SCADA utiliza o par gravado no banco; a fórmula serve apenas de referência."
       }
      ]
     },
     {
      "type": "heading",
      "level": 3,
-     "text": "Secao 22 (modo balanceado)"
+     "text": "Seção 22 (modo balanceado)"
     },
     {
      "type": "quote",
      "lines": [
       "Remote point number = (([XX]*256)*256)+([YY]*256)+[ZZ]"
      ],
-     "source": "SDRM Secao 22.1, Note 2 (XX = rack, YY = slot, ZZ = canal)"
+     "source": "SDRM Seção 22.1, Note 2 (XX = rack, YY = slot, ZZ = canal)"
     },
     {
      "type": "paragraph",
@@ -5084,14 +4729,14 @@
        "code": true
       },
       {
-       "text": " e o endereco fisico (rack, slot, canal) e o "
+       "text": " é o endereço físico (rack, slot, canal) e o "
       },
       {
        "text": "PNTNO",
        "code": true
       },
       {
-       "text": " e atribuido em sequencia (\"Assign alternate even point numbers from 0 upto 3071\"). Nao existe formula entre os dois; a referencia e o banco. O endereco fisico pode ser decomposto: 66564 = 1 × 65536 + 4 × 256 + 4, ou seja, rack 1, slot 4, canal 4."
+       "text": " é atribuído em sequência (\"Assign alternate even point numbers from 0 upto 3071\"). Não existe fórmula entre os dois; a referência é o banco. O endereço físico pode ser decomposto: 66564 = 1 × 65536 + 4 × 256 + 4, ou seja, rack 1, slot 4, canal 4."
       }
      ]
     },
@@ -5143,7 +4788,7 @@
       {
        "spans": [
         {
-         "text": "Descricao ("
+         "text": "Descrição ("
         },
         {
          "text": "PNTNAM",
@@ -5287,7 +4932,7 @@
        {
         "spans": [
          {
-          "text": "4WAY, inicio do grupo 289"
+          "text": "4WAY, início do grupo 289"
          }
         ],
         "mark": null
@@ -5581,7 +5226,7 @@
        {
         "spans": [
          {
-          "text": "Analogico"
+          "text": "Analógico"
          }
         ],
         "mark": null
@@ -5625,7 +5270,7 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "Nas 75 UTRs padrao, os 2449 pontos analogicos reais tem "
+       "text": "Nas 75 UTRs padrão, os 2449 pontos analógicos reais têm "
       },
       {
        "text": "PNTNO",
@@ -5639,7 +5284,7 @@
        "code": true
       },
       {
-       "text": " (enderecos 1 a 635), conforme a Secao 21.6."
+       "text": " (endereços 1 a 635), conforme a Seção 21.6."
       }
      ]
     }
@@ -5652,7 +5297,7 @@
     {
      "type": "heading",
      "level": 3,
-     "text": "Exemplo 1: analogico 4-20 mA"
+     "text": "Exemplo 1: analógico 4-20 mA"
     },
     {
      "type": "paragraph",
@@ -5714,7 +5359,7 @@
       ],
       [
        {
-        "text": "Valor no SCADA: -25 + 125 × 23592 / 32767 = 64,999 °C. A diferenca de 0,001 °C decorre do truncamento (INT)."
+        "text": "Valor no SCADA: -25 + 125 × 23592 / 32767 = 64,999 °C. A diferença de 0,001 °C decorre do truncamento (INT)."
        }
       ]
      ]
@@ -5722,7 +5367,7 @@
     {
      "type": "heading",
      "level": 3,
-     "text": "Exemplo 2: analogico 0-20 mA com deslocamento"
+     "text": "Exemplo 2: analógico 0-20 mA com deslocamento"
     },
     {
      "type": "paragraph",
@@ -5826,7 +5471,7 @@
        "code": true
       },
       {
-       "text": " 125, potencia reativa da fonte externa. Banco: "
+       "text": " 125, potência reativa da fonte externa. Banco: "
       },
       {
        "text": "BIAS",
@@ -5950,12 +5595,12 @@
       ],
       [
        {
-        "text": "PNTNO = 16 + 0 + 4608 = 4624. Grupo = 4624 / 16 = 289, posicao 0."
+        "text": "PNTNO = 16 + 0 + 4608 = 4624. Grupo = 4624 / 16 = 289, posição 0."
        }
       ],
       [
        {
-        "text": "Caminho inverso: p = 4624 - 4608 = 16; 16 mod 16 = 0 (menor que 8, posicao valida); BITBYT = 25000 + int(16 / 16) × 8 + 0 = 25008."
+        "text": "Caminho inverso: p = 4624 - 4608 = 16; 16 mod 16 = 0 (menor que 8, posição válida); BITBYT = 25000 + int(16 / 16) × 8 + 0 = 25008."
        }
       ]
      ]
@@ -5964,14 +5609,14 @@
      "type": "paragraph",
      "spans": [
       {
-       "text": "O endereco vizinho 25007 corresponde a 4615, ultima posicao utilizada do grupo 288. Os "
+       "text": "O endereço vizinho 25007 corresponde a 4615, última posição utilizada do grupo 288. Os "
       },
       {
        "text": "PNTNO",
        "code": true
       },
       {
-       "text": " 4616 a 4623 nao tem endereco IEC; o conversor retorna erro."
+       "text": " 4616 a 4623 não têm endereço IEC; o conversor retorna erro."
       }
      ]
     },
@@ -5998,7 +5643,7 @@
        "code": true
       },
       {
-       "text": " impar nao tem endereco IEC."
+       "text": " ímpar não tem endereço IEC."
       }
      ]
     }
@@ -6006,12 +5651,12 @@
   },
   {
    "id": "glossario",
-   "title": "5. Glossario e fontes",
+   "title": "5. Glossário e fontes",
    "blocks": [
     {
      "type": "heading",
      "level": 3,
-     "text": "Glossario"
+     "text": "Glossário"
     },
     {
      "type": "table",
@@ -6083,7 +5728,7 @@
           "code": true
          },
          {
-          "text": "); nao e a inclinacao"
+          "text": "); não é a inclinação"
          }
         ],
         "mark": null
@@ -6137,7 +5782,7 @@
        {
         "spans": [
          {
-          "text": "contagem maxima do protocolo; IEC870 = 32767"
+          "text": "contagem máxima do protocolo; IEC870 = 32767"
          }
         ],
         "mark": null
@@ -6155,7 +5800,7 @@
        {
         "spans": [
          {
-          "text": "endereco IEC do ponto na UTR (IOA); no modo balanceado, rack/slot/canal"
+          "text": "endereço IEC do ponto na UTR (IOA); no modo balanceado, rack/slot/canal"
          }
         ],
         "mark": null
@@ -6173,7 +5818,7 @@
        {
         "spans": [
          {
-          "text": "numero do ponto da UTR no SCADA (ponto NM)"
+          "text": "número do ponto da UTR no SCADA (ponto NM)"
          }
         ],
         "mark": null
@@ -6191,7 +5836,7 @@
        {
         "spans": [
          {
-          "text": "numero da UTR no SCADA ("
+          "text": "número da UTR no SCADA ("
          },
          {
           "text": "SORTU.RTUNUM",
@@ -6216,7 +5861,7 @@
        {
         "spans": [
          {
-          "text": "Information Object Address, endereco do objeto de informacao no IEC 60870-5"
+          "text": "Information Object Address, endereço do objeto de informação no IEC 60870-5"
          }
         ],
         "mark": null
@@ -6252,7 +5897,7 @@
        {
         "spans": [
          {
-          "text": "ponto fugaz (fleeting); no NM, tratado como SWM, status com memoria"
+          "text": "ponto fugaz (fleeting); no NM, tratado como SWM, status com memória"
          }
         ],
         "mark": null
@@ -6316,7 +5961,7 @@
        {
         "spans": [
          {
-          "text": "UTR padrao"
+          "text": "UTR padrão"
          }
         ],
         "mark": null
@@ -6331,7 +5976,7 @@
           "code": true
          },
          {
-          "text": " REAL) que segue a Secao 21: todas exceto UTRCLP, SEMD1, SEMD3, SEMD4 e CAG60; 75 com pontos no DB4"
+          "text": " REAL) que segue a Seção 21: todas exceto UTRCLP, SEMD1, SEMD3, SEMD4 e CAG60; 75 com pontos no DB4"
          }
         ],
         "mark": null
@@ -6404,12 +6049,12 @@
      "items": [
       [
        {
-        "text": "SDRM NMR5 ITAIPU, documento 1KUS011893D0017 (2010-06-11, retomado da revisao F de 2001): Secao 5 (5.1.1 SORTU, 5.1.3 SOSTAT, 5.1.4 SOANLG, 5.1.5 SOACCU), Secao 21 (Appendix E, IEC-870-5 nao balanceado) e Secao 22 (Appendix F, balanceado). Trechos curtos citados em ingles, conforme o original."
+        "text": "SDRM NMR5 ITAIPU, documento 1KUS011893D0017 (2010-06-11, retomado da revisão F de 2001): Seção 5 (5.1.1 SORTU, 5.1.3 SOSTAT, 5.1.4 SOANLG, 5.1.5 SOACCU), Seção 21 (Appendix E, IEC-870-5 não balanceado) e Seção 22 (Appendix F, balanceado). Trechos curtos citados em inglês, conforme o original."
        }
       ],
       [
        {
-        "text": "Banco: copia do DB4 (2026-07-14), tabelas "
+        "text": "Banco: cópia do DB4 (2026-07-14), tabelas "
        },
        {
         "text": "RANGER_SORTU",
@@ -6437,12 +6082,12 @@
         "code": true
        },
        {
-        "text": ". Conferido com as copias DB3 e DB2 na auditoria do SOSTAT."
+        "text": ". Conferido com as cópias DB3 e DB2 na auditoria do SOSTAT."
        }
       ],
       [
        {
-        "text": "Planilha original \"Escala de conversao entre a UTR e o SCADA\" (Plan1: BIAS em B7, SCALE em B8, tabela de 5 pontos nas linhas 12 a 16; Plan2: Unipolar/Bipolar)."
+        "text": "Planilha original \"Escala de conversão entre a UTR e o SCADA\" (Plan1: BIAS em B7, SCALE em B8, tabela de 5 pontos nas linhas 12 a 16; Plan2: Unipolar/Bipolar)."
        }
       ],
       [
@@ -6454,7 +6099,7 @@
         "code": true
        },
        {
-        "text": " (calculadora analogica v2 e conversor BITBYT/PNTNO). Os 5 apps produzem os mesmos numeros."
+        "text": " (calculadora analógica v2 e conversor BITBYT/PNTNO). Os 5 apps produzem os mesmos números."
        }
       ]
      ]

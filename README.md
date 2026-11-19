@@ -61,7 +61,11 @@ O `.deb` ja instala as bibliotecas. Nos dois modos o desenho usa Vulkan (`libvul
 No WSLg (Windows) o modo Wayland nao abre: o GPUI 0.2.2 exige `xdg_wm_base` 2 ou mais e o compositor do WSLg nao
 oferece; la o programa usa o X11 do proprio WSLg.
 
-## Calculadora analogica
+## Pontos Analogicos (calculadora)
+
+Aba "Pontos Analógicos" desde a 0.5.0 (antes "Calculadora analogica"). Rotulos "Valor de ENG minimo", "Valor de ENG
+maximo" e "Valor de ENG"; BIAS e SCALE com borda de resultado (duas vezes mais grossa). "Valores dentro da escala" em
+verde escuro e "Fora da escala..." em vermelho escuro.
 
 Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banco RANGER_SOANLG):
 
@@ -91,20 +95,25 @@ Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banc
 Exibir > Grafico da escala (ou o botao Grafico na linha do transdutor, a direita) abre uma janela como o grafico da planilha:
 ENG (valor de engenharia do SCADA) x INT16 (com a corrente em mA embaixo), a reta da regra, os 5 pontos da
 tabela e, em vermelho, o valor atual da calculadora. Acompanha a calculadora ao vivo. Desde a 0.5.0 um grafico
-pequeno fica a direita dos campos Escala e Valor; o botao Grafico abre o grande.
+pequeno fica a direita dos campos Escala e Valor; o botao Grafico abre o grande. Tres tracos: moldura e linhas dos
+5 pontos finas e claras, zero tracejado, e do valor atual um pontilhado vermelho fino de cada eixo ate o ponto. O
+ponto atual e desenhado por ultimo e maior, entao fica na frente quando cai sobre um dos 5 pontos.
 
 A "Tabela" abaixo tem a coluna Ponto (0%, 25%, 50%, 75%, 100% da faixa) e a linha "Atual", com o valor da
-calculadora na ordem do INT16 (sobre um dos pontos, a linha do ponto vira "Atual (0%)", por exemplo). Valores
-centralizados, como na tabela de faixas do Conversor.
+calculadora na ordem do INT16 (sobre um dos pontos, a linha do ponto vira "Atual (0%)", por exemplo). Colunas
+"Valor de ENG" e "SCADA", valores centralizados; legenda embaixo: "Valor de ENG → Valor de Engenharia" e "SCADA →
+SCADA (INT16 → ENG)".
 
-## Conversor BITBYTE/PNTNO
+## Pontos Digitais (conversor BITBYTE/PNTNO)
 
-Conversor de pontos digitais (SOSTAT). Desde a 0.5.0, uma linha por sentido: "BITBYTE → PNTNO" e "PNTNO → BITBYTE",
-cada uma com campo, botao Converter (ou Enter) e o resultado ao lado, num campo so leitura que se seleciona e copia.
-Abaixo, a tabela "Faixas definidas" na largura da janela, a meia distancia entre o conversor (secao "Conversao") e o
-bloco "Referencia", que fica no fim da aba. Numeros com ponto nos milhares (10.000-11.023). Cada regra numa linha,
-com os "=" alinhados e o d em italico; embaixo da tabela, a legenda: d = BITBYTE - inicio da faixa BITBYTE da linha;
-div e mod = quociente e resto da divisao inteira.
+Aba "Pontos Digitais" desde a 0.5.0 (antes "Conversor BITBYT/PNTNO"). Conversor de pontos digitais (SOSTAT): uma
+linha por sentido, "BITBYTE → PNTNO" e "PNTNO → BITBYTE", cada uma com campo, botao Converter (ou Enter) e o
+resultado ao lado, num campo so leitura (borda de resultado) que se seleciona e copia.
+Abaixo, a tabela "Faixas definidas" na largura da janela, a meia distancia entre o conversor (secao "Conversão") e o
+bloco "Referência", que fica no fim da aba. Colunas Tipo, S_F (escrito S com F subscrito: inicio da faixa BITBYTE,
+so nas linhas com d), BITBYTE, PNTNO e Equação. Numeros com ponto nos milhares (10.000-11.023). Cada equacao numa
+linha, com os "=" alinhados e o d em italico; legenda embaixo, numa linha: "d = BITBYTE − S_F", um tab,
+"(ex.: 4WAY sem timestamp, S_F é 20.000)", dois tabs, "div e mod: quociente e resto da divisão inteira."
 Na tela o nome e BITBYTE (nome historico); a
 coluna do banco continua BITBYT. Ate a 0.2.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros
 sao os mesmos.
@@ -114,23 +123,23 @@ CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR
 UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY
 usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudo ponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com
 BITBYT preenchido: so o banco responde. Ha tambem pontos divergentes em UTRs padrao (ex.: UTR670-1): para um ponto
-especifico, o banco e a referencia. Na tela, no bloco Referencia, em fonte de 12 px: "SDRM Secao 21 e banco de dados
-do SCADA NMR5." e, embaixo, "SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao
-seguem a regra acima."
+especifico, o banco e a referencia. Na tela, no bloco Referência, em fonte de 12 px: "SDRM Seção 21 (ABB/Hitachi) e
+db SCADA NMR5." e, embaixo, "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR),
+CD-01 (4WAY), ECCANDE e 765kV."
 
 PNTNO 0-2047 (PNTNO → BITBYT) da o BITBYT do bloco 2WAY sem timestamp, com a mensagem "Bloco 2WAY sem timestamp
 (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
 
-| Tipo | BITBYT (endereco IEC) | PNTNO (ponto NM) | Regra |
-|---|---|---|---|
-| Analogico | 0-2047 | 0-2047 | PNTNO = BITBYT (so BITBYT → PNTNO) |
-| 2WAY sem timestamp | 10000-11023 | 0-2046 | PNTNO = (BITBYT - 10000) x 2 |
-| 2WAY com timestamp | 15000-16023 | 2048-4094 | PNTNO = (BITBYT - 15000) x 2 + 2048 |
-| 4WAY sem timestamp | 20000-20255 | 4096-4599 | d = BITBYT - 20000; PNTNO = int(d/8) x 16 + d mod 8 + 4096 |
-| 4WAY com timestamp | 25000-25255 | 4608-5111 | d = BITBYT - 25000; PNTNO = int(d/8) x 16 + d mod 8 + 4608 |
-| LACH sem timestamp | 33000-33255 | 5120-5623 | d = BITBYT - 33000; PNTNO = int(d/8) x 16 + d mod 8 + 5120 |
-| LACH com timestamp | 36000-36255 | 5632-6135 | d = BITBYT - 36000; PNTNO = int(d/8) x 16 + d mod 8 + 5632 |
-| Pseudo ponto | - | 7000-8192 | PNTNO → BITBYT da 0 |
+| Tipo | S_F | BITBYTE | PNTNO | Equação (d = BITBYTE - S_F) |
+|---|---|---|---|---|
+| Analógico | | 0-2.047 | 0-2.047 | PNTNO = BITBYTE |
+| 2WAY sem timestamp | 10.000 | 10.000-11.023 | 0-2.046 | PNTNO = 2·d |
+| 2WAY com timestamp | 15.000 | 15.000-16.023 | 2.048-4.094 | PNTNO = 2.048 + 2·d |
+| 4WAY sem timestamp | 20.000 | 20.000-20.255 | 4.096-4.599 | PNTNO = 4.096 + 16·(d div 8) + (d mod 8) |
+| 4WAY com timestamp | 25.000 | 25.000-25.255 | 4.608-5.111 | PNTNO = 4.608 + 16·(d div 8) + (d mod 8) |
+| LACH sem timestamp | 33.000 | 33.000-33.255 | 5.120-5.623 | PNTNO = 5.120 + 16·(d div 8) + (d mod 8) |
+| LACH com timestamp | 36.000 | 36.000-36.255 | 5.632-6.135 | PNTNO = 5.632 + 16·(d div 8) + (d mod 8) |
+| Pseudo ponto | | - | 7.000-8.192 | PNTNO → BITBYTE é 0 |
 
 - PNTNO -> BITBYT: PNTNO impar em 0-4095 e os restos 8 a 15 de cada grupo de 16 dos blocos de 2 bits dao erro.
   Exemplos: 36086 <-> 5798, 36087 <-> 5799, 25133 <-> 4869, 25143 <-> 4887.
@@ -148,7 +157,13 @@ O conteudo (`assets/guia/guia.json`, formato `guia-nmr5/1`) e as figuras (`@2x`)
 Localizacao das UTRs (66 linhas), Canais e protocolos (base de 2026-07-14) e Cabos (documento 6006-DC-7199-E R1;
 clique numa linha Laranja/Violeta abre os 9 condutores). Canais: tipo como na base (PCI = canal serial, TCP = canal
 de rede); Baud so em canal serial, IP e porta so em canal TCP. Os dados sao os mesmos arquivos `data/*.csv` da versao
-Python, embutidos no exe.
+Python, embutidos no exe; desde a 0.5.0 o SOM tem 3 digitos em cada numero, como no SSA (A01R01 virou A001R001,
+T75A03 virou T075A003).
+
+Desde a 0.5.0 as colunas sao espacadas pelo centro: larguras iguais, e a coluna cujo texto precisa de mais fica com
+o que precisa (as outras dividem o resto). UTRs, canais e cabos todas centralizadas; nos cabos, um quadradinho de cor
+em tom sobrio a direita de cada nome de cor (Cor, P&B, Cor an.). Janela maximizada: o conteudo para em 1240 px de
+largura, centralizado, e a aba Pontos Digitais para de crescer na altura em 680 px, para nao abrir vazios no meio.
 
 ## Registro de erro
 

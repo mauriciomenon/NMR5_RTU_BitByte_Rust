@@ -5,20 +5,20 @@ pub const RTU_HEADERS: [&str; 8] = [
     "SOM",
     "Logic",
     "Link",
-    "Localizacao",
+    "Localização",
     "Unidade",
     "Cota [m]",
     "Eixo",
 ];
 pub const RTU_NOTE: &str = "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link \
-     mantidos sao os do enlace anterior.";
+     mantidos são os do enlace anterior.";
 
 pub const CHANNEL_HEADERS: [&str; 10] = [
     "UTR",
     "Logic",
     "Canal",
     "Canal alternativo",
-    "Endereco no canal",
+    "Endereço no canal",
     "Protocolo",
     "Tipo do canal",
     "Baud",
@@ -28,7 +28,28 @@ pub const CHANNEL_HEADERS: [&str; 10] = [
 pub const CHANNEL_NOTE: &str = "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP).";
 
 pub const CABLE_HEADERS: [&str; 6] = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor an."];
-pub const CABLE_TITLE: &str = "Codigo e Cores dos Cabos de UTRs (6006-DC-7199-E R1)";
+pub const CABLE_TITLE: &str = "Código e Cores dos Cabos de UTRs (6006-DC-7199-E R1)";
+/// Columns of the cable table that hold a color name (Cor, P&B, Cor an.): a small square of the color follows it.
+pub const CABLE_COLOR_COLUMNS: [usize; 3] = [0, 1, 5];
+
+/// Sober tone of a cable color name, for the square beside it (owner 19/11: few, serious colors).
+pub fn color_swatch(name: &str) -> Option<u32> {
+    Some(match name {
+        "Azul" => 0x3d5a80,
+        "Vermelho" => 0x9b3b3b,
+        "Cinza" => 0x8a9099,
+        "Amarelo" => 0xc9a43a,
+        "Verde" => 0x4f7f5a,
+        "Marrom" => 0x6e4f3a,
+        "Preto" => 0x2b2b2b,
+        "Branco" => 0xffffff,
+        "Ciano" => 0x4f97a3,
+        "Rosa" => 0xc48b9f,
+        "Laranja" => 0xc27a3a,
+        "Violeta" => 0x6d5c94,
+        _ => return None,
+    })
+}
 /// Ring colors whose rows stand for a group of 9 conductors (4 pairs + Ciano).
 pub const CABLE_GROUP_RINGS: [&str; 2] = ["Laranja", "Violeta"];
 
@@ -133,7 +154,6 @@ pub fn cable_group_rows(cables: &Rows, group: &[String]) -> Rows {
 pub enum Align {
     Left,
     Center,
-    Right,
 }
 
 /// What a table cell holds; a column takes the highest kind of its cells (one text cell makes it a text column).
@@ -148,11 +168,10 @@ pub enum CellKind {
 }
 
 impl CellKind {
-    /// REGRA_VISUAL.md: numbers right, ranges and short codes centered, text left.
+    /// Owner 19/11 (REGRA_VISUAL.md updated): numbers, ranges and short codes centered, text left.
     pub fn align(self) -> Align {
         match self {
-            CellKind::Number => Align::Right,
-            CellKind::Code => Align::Center,
+            CellKind::Number | CellKind::Code => Align::Center,
             CellKind::Empty | CellKind::Text => Align::Left,
         }
     }
@@ -225,7 +244,7 @@ mod tests {
         ] {
             assert_eq!(cell_kind(cell), kind, "{cell}");
         }
-        assert_eq!(CellKind::Number.align(), Align::Right);
+        assert_eq!(CellKind::Number.align(), Align::Center);
         assert_eq!(CellKind::Code.align(), Align::Center);
         assert_eq!(CellKind::Text.align(), Align::Left);
         // A column of ranges with one "-" (pseudo point) stays a centered code column.
@@ -237,7 +256,7 @@ mod tests {
     fn rtu_note_text() {
         assert_eq!(
             RTU_NOTE,
-            "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos sao os do \
+            "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos são os do \
              enlace anterior."
         );
     }

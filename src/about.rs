@@ -67,7 +67,7 @@ impl Render for AboutView {
                     .child(app::APP_TITLE),
             )
             .child(div().font_weight(FontWeight::SEMIBOLD).child(format!(
-                "Versao {} - {}",
+                "Versão {} - {}",
                 app::APP_VERSION,
                 app::build_label()
             )))
@@ -85,7 +85,7 @@ impl Render for AboutView {
                     .pt_2()
                     .border_t_1()
                     .border_color(rgb(BORDER))
-                    .child("Codigo"),
+                    .child("Código"),
             )
             .child(link("GitHub", app::GITHUB_URL))
             .child(link("GitLab", app::GITLAB_URL))

@@ -6,65 +6,82 @@
 
 use crate::analog::trim_py;
 
-pub const INVALID_INPUT: &str = "Entrada invalida ou fora das faixas do SDRM.";
-pub const ANALOG: &str = "Faixa 0-2047: mesmo numero (analogico, SOANLG).";
-pub const TWO_WAY: &str = "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYTE = PNTNO.";
+pub const INVALID_INPUT: &str = "Entrada inválida ou fora das faixas do SDRM.";
+pub const ANALOG: &str = "Faixa 0-2047: mesmo número (analógico, SOANLG).";
+pub const TWO_WAY: &str = "Bloco 2WAY sem timestamp (Seção 21). Se for analógico (SOANLG): BITBYTE = PNTNO.";
 pub const PSEUDO: &str =
-    "Faixa de pseudo ponto: BITBYTE 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui.";
+    "Faixa de pseudo ponto: BITBYTE 0 nas UTRs padrão. SEMD1, SEMD3 e SEMD4 têm pontos reais aqui.";
 
-// Visible texts of the converter tab (TEXTOS_sostat.md sections 1, 2 and 4; 0.5.0: BITBYTE on screen).
-pub const TAB: &str = "Conversor BITBYTE/PNTNO";
-pub const TITLE: &str = "Conversao";
-pub const REFERENCE_TITLE: &str = "Referencia";
-pub const SCOPE_LINE: &str = "SDRM Secao 21 e banco de dados do SCADA NMR5.";
-pub const EXCEPTIONS: &str =
-    "SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao seguem a regra acima.";
+// Visible texts of the converter tab (TEXTOS_sostat.md sections 1, 2 and 4; 0.5.0: BITBYTE on screen, accents).
+pub const TAB: &str = "Pontos Digitais";
+pub const TITLE: &str = "Conversão";
+pub const REFERENCE_TITLE: &str = "Referência";
+pub const SCOPE_LINE: &str = "SDRM Seção 21 (ABB/Hitachi) e db SCADA NMR5.";
+pub const EXCEPTIONS: &str = "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), \
+                              CD-01 (4WAY), ECCANDE e 765kV.";
 pub const TO_PNTNO: &str = "BITBYTE \u{2192} PNTNO";
 pub const TO_BITBYT: &str = "PNTNO \u{2192} BITBYTE";
 pub const CONVERT: &str = "Converter";
 pub const RESULT: &str = "Resultado";
 pub const NO_NUMBER: &str = "--";
 pub const RANGE_TITLE: &str = "Faixas definidas";
-pub const RANGE_HEADERS: [&str; 4] = ["Tipo", "BITBYTE", "PNTNO", "Regra"];
-// Owner 19/11: one short line per rule, all with the same d (RANGE_NOTE), and a dot for thousands. U+2212 minus,
-// U+00B7 product; "div" (integer division) pairs with "mod" (floor brackets fell back to a font that drew L and J).
-pub const RANGES: [[&str; 4]; 8] = [
-    ["Analogico", "0-2.047", "0-2.047", "PNTNO = BITBYTE"],
-    ["2WAY sem timestamp", "10.000-11.023", "0-2.046", "PNTNO = 2\u{b7}d"],
+/// "S_F" is TeX notation: the screen writes S with a subscript F (start of the BITBYTE range of the row).
+pub const RANGE_HEADERS: [&str; 5] = ["Tipo", "S_F", "BITBYTE", "PNTNO", "Equação"];
+// Owner 19/11: one short line per equation, all with d = BITBYTE - S_F (RANGE_NOTE), and a dot for thousands. U+2212
+// minus, U+00B7 product; "div" (integer division) pairs with "mod" (floor brackets fell back to a font that drew L
+// and J). S_F only where an equation uses d.
+pub const RANGES: [[&str; 5]; 8] = [
+    ["Analógico", "", "0-2.047", "0-2.047", "PNTNO = BITBYTE"],
+    [
+        "2WAY sem timestamp",
+        "10.000",
+        "10.000-11.023",
+        "0-2.046",
+        "PNTNO = 2\u{b7}d",
+    ],
     [
         "2WAY com timestamp",
+        "15.000",
         "15.000-16.023",
         "2.048-4.094",
         "PNTNO = 2.048 + 2\u{b7}d",
     ],
     [
         "4WAY sem timestamp",
+        "20.000",
         "20.000-20.255",
         "4.096-4.599",
         "PNTNO = 4.096 + 16\u{b7}(d div 8) + (d mod 8)",
     ],
     [
         "4WAY com timestamp",
+        "25.000",
         "25.000-25.255",
         "4.608-5.111",
         "PNTNO = 4.608 + 16\u{b7}(d div 8) + (d mod 8)",
     ],
     [
         "LACH sem timestamp",
+        "33.000",
         "33.000-33.255",
         "5.120-5.623",
         "PNTNO = 5.120 + 16\u{b7}(d div 8) + (d mod 8)",
     ],
     [
         "LACH com timestamp",
+        "36.000",
         "36.000-36.255",
         "5.632-6.135",
         "PNTNO = 5.632 + 16\u{b7}(d div 8) + (d mod 8)",
     ],
-    ["Pseudo ponto", "-", "7.000-8.192", "PNTNO \u{2192} BITBYTE da 0"],
+    ["Pseudo ponto", "", "-", "7.000-8.192", "PNTNO \u{2192} BITBYTE é 0"],
 ];
-pub const RANGE_NOTE: &str = "d = BITBYTE \u{2212} inicio da faixa BITBYTE da linha (ex.: 4WAY sem timestamp, d = BITBYTE \
-                              \u{2212} 20.000). div e mod: quociente e resto da divisao inteira.";
+/// Legend under the table, one line: the definition of d, one tab, an example, two tabs, div and mod.
+pub const RANGE_NOTE: [&str; 3] = [
+    "d = BITBYTE \u{2212} S_F",
+    "(ex.: 4WAY sem timestamp, S_F é 20.000)",
+    "div e mod: quociente e resto da divisão inteira.",
+];
 
 /// Optional sign and ASCII digits after trimming; -1 for anything else (and for negatives' callers).
 pub fn parse_input(text: &str) -> i64 {
@@ -472,33 +489,34 @@ mod tests {
         }
     }
 
-    // TEXTOS_sostat.md, copied character by character.
+    // TEXTOS_sostat.md (0.5.0 with accents; the spec file follows when the other apps are ported).
     #[test]
     fn spec_texts() {
-        assert_eq!(INVALID_INPUT, "Entrada invalida ou fora das faixas do SDRM.");
-        assert_eq!(ANALOG, "Faixa 0-2047: mesmo numero (analogico, SOANLG).");
+        assert_eq!(INVALID_INPUT, "Entrada inválida ou fora das faixas do SDRM.");
+        assert_eq!(ANALOG, "Faixa 0-2047: mesmo número (analógico, SOANLG).");
         assert_eq!(
             TWO_WAY,
-            "Bloco 2WAY sem timestamp (Secao 21). Se for analogico (SOANLG): BITBYTE = PNTNO."
+            "Bloco 2WAY sem timestamp (Seção 21). Se for analógico (SOANLG): BITBYTE = PNTNO."
         );
         assert_eq!(ptno_from_bitbyte_result("2"), (10001, TWO_WAY, "Resultado"));
         assert_eq!(
             PSEUDO,
-            "Faixa de pseudo ponto: BITBYTE 0 nas UTRs padrao. SEMD1, SEMD3 e SEMD4 tem pontos reais aqui."
+            "Faixa de pseudo ponto: BITBYTE 0 nas UTRs padrão. SEMD1, SEMD3 e SEMD4 têm pontos reais aqui."
         );
         // Owner 2026-11-19: the reference says only these two lines (written, no tooltip).
-        assert_eq!(SCOPE_LINE, "SDRM Secao 21 e banco de dados do SCADA NMR5.");
+        assert_eq!(SCOPE_LINE, "SDRM Seção 21 (ABB/Hitachi) e db SCADA NMR5.");
         assert_eq!(
             EXCEPTIONS,
-            "SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV nao seguem a regra acima."
+            "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), \
+             ECCANDE e 765kV."
         );
         assert_eq!(TO_PNTNO, "BITBYTE → PNTNO");
         assert_eq!(TO_BITBYT, "PNTNO → BITBYTE");
-        assert_eq!(RANGES[3][3], "PNTNO = 4.096 + 16·(d div 8) + (d mod 8)");
+        assert_eq!(RANGES[3][4], "PNTNO = 4.096 + 16·(d div 8) + (d mod 8)");
     }
 
-    // Each written rule, with d = BITBYTE - start of its range, gives the converter's answer at both ends; the
-    // PNTNO range written next to it is what those ends give.
+    // Each written equation, with d = BITBYTE - S_F, gives the converter's answer at both ends; S_F is the start of
+    // the BITBYTE range and the PNTNO range written next to it is what those ends give.
     #[test]
     fn written_rules_match_the_converter() {
         let n = |s: &str| -> i64 { s.replace('.', "").parse().unwrap() };
@@ -517,10 +535,15 @@ mod tests {
             }
         };
         for row in &RANGES[..7] {
-            let (lo, hi) = row[1].split_once('-').unwrap();
-            let (p_lo, p_hi) = row[2].split_once('-').unwrap();
+            let (lo, hi) = row[2].split_once('-').unwrap();
+            let (p_lo, p_hi) = row[3].split_once('-').unwrap();
+            let uses_d = row[4].contains('d');
+            assert_eq!(row[1].is_empty(), !uses_d, "{}", row[0]);
+            if uses_d {
+                assert_eq!(n(row[1]), n(lo), "{}", row[0]);
+            }
             for (b, p) in [(n(lo), n(p_lo)), (n(hi), n(p_hi))] {
-                let got = eval(row[3], b - n(lo), b);
+                let got = eval(row[4], b - n(lo), b);
                 assert_eq!(got, bitbyte_from_ptno(&b.to_string()), "{} {b}", row[0]);
                 assert_eq!(got, p, "{} {b}", row[0]);
             }
@@ -566,9 +589,9 @@ mod tests {
             CONVERT,
             RESULT,
             RANGE_TITLE,
-            RANGE_NOTE,
             crate::APP_FUNCTION,
         ];
+        texts.extend(RANGE_NOTE);
         texts.extend(RANGE_HEADERS);
         texts.extend(RANGES.iter().flatten());
         for text in texts {

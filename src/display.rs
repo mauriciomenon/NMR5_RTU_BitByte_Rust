@@ -22,7 +22,7 @@ pub enum Choice {
 /// Fallback warning (REGRA_X11.md): 3 short lines; the dialog adds a clickable "Ajuda" and "Copiar".
 #[derive(Debug, PartialEq, Eq)]
 pub struct Warning {
-    /// Line 2, the fact itself (no "Falta:" label): "Servidor X nao definido (DISPLAY)".
+    /// Line 2, the fact itself (no "Falta:" label): "Servidor X não definido (DISPLAY)".
     pub cause: String,
     /// PRETTY_NAME and the install command; None for a distro family not in the table.
     pub install: Option<(String, &'static str)>,
@@ -41,10 +41,10 @@ impl Warning {
     }
 }
 
-pub const WARNING_FIRST: &str = "X11 indisponivel; usando Wayland.";
+pub const WARNING_FIRST: &str = "X11 indisponível; usando Wayland.";
 
 pub const USER_VAR: &str = "NMR5_BACKEND";
-pub const WARNING_TITLE: &str = "Modo de exibicao";
+pub const WARNING_TITLE: &str = "Modo de exibição";
 pub const HELP_URL: &str = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust#linux-x11-e-wayland";
 
 /// `var` reads the environment; `x_server` = the X server answered on DISPLAY; `os_release` = /etc/os-release.
@@ -58,7 +58,7 @@ pub fn decide(var: impl Fn(&str) -> Option<String>, x_server: bool, os_release: 
         Some(choice @ ("x11" | "wayland")) => {
             let needs = if choice == "x11" { "DISPLAY" } else { "WAYLAND_DISPLAY" };
             return Choice::Fail(format!(
-                "{USER_VAR}={choice}, mas {needs} nao esta definido. Ajuda: {HELP_URL}"
+                "{USER_VAR}={choice}, mas {needs} não está definido. Ajuda: {HELP_URL}"
             ));
         }
         Some(other) => return Choice::Fail(format!("{USER_VAR}={other}: use x11 ou wayland. Ajuda: {HELP_URL}")),
@@ -69,12 +69,12 @@ pub fn decide(var: impl Fn(&str) -> Option<String>, x_server: bool, os_release: 
     }
     // WAYLAND_DISPLAY set but empty is also a user choice (X11 only): no fallback then.
     let cause = match &display {
-        None => "Servidor X nao definido (DISPLAY)".to_string(),
+        None => "Servidor X não definido (DISPLAY)".to_string(),
         Some(d) => format!("Servidor X sem resposta (DISPLAY={d})"),
     };
     if wayland.is_none() {
         return Choice::Fail(format!(
-            "Sem X11 e sem Wayland. {cause}; WAYLAND_DISPLAY nao definido. Ajuda: {HELP_URL}"
+            "Sem X11 e sem Wayland. {cause}; WAYLAND_DISPLAY não definido. Ajuda: {HELP_URL}"
         ));
     }
     let install = install_command(os_release).map(|command| {
@@ -141,8 +141,8 @@ mod tests {
         assert_eq!(
             warning(debian),
             [
-                "X11 indisponivel; usando Wayland.",
-                "Servidor X nao definido (DISPLAY)",
+                "X11 indisponível; usando Wayland.",
+                "Servidor X não definido (DISPLAY)",
                 "Debian GNU/Linux 13 (trixie): sudo apt install xwayland"
             ]
         );
@@ -198,6 +198,6 @@ mod tests {
         let Choice::Fail(message) = run(&[], false, "ID=debian") else {
             panic!()
         };
-        assert!(message.starts_with("Sem X11 e sem Wayland. Servidor X nao definido (DISPLAY)"));
+        assert!(message.starts_with("Sem X11 e sem Wayland. Servidor X não definido (DISPLAY)"));
     }
 }

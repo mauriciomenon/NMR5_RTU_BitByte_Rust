@@ -66,6 +66,8 @@ pub struct TextInput {
     is_selecting: bool,
     /// Results: text can be selected and copied, not changed.
     read_only: bool,
+    /// Result box: border twice as thick (owner 19/11), same height as the other fields.
+    pub strong: bool,
 }
 
 impl EventEmitter<Changed> for TextInput {}
@@ -83,6 +85,7 @@ impl TextInput {
             last_bounds: None,
             is_selecting: false,
             read_only: false,
+            strong: false,
         }
     }
 
@@ -90,6 +93,7 @@ impl TextInput {
     pub fn read_only(text: &str, cx: &mut Context<Self>) -> Self {
         TextInput {
             read_only: true,
+            strong: true,
             ..Self::new(text, cx)
         }
     }
@@ -607,9 +611,10 @@ impl Render for TextInput {
             .on_mouse_move(cx.listener(Self::on_mouse_move))
             .w_full()
             .px_2()
-            .py_1()
+            // The thicker border takes 1 px of the padding on each side, so the box keeps its height.
+            .py(px(if self.strong { 3. } else { 4. }))
             .bg(rgb(if self.read_only { 0xf6f7f9 } else { 0xffffff }))
-            .border_1()
+            .map(|d| if self.strong { d.border_2() } else { d.border_1() })
             .border_color(if focused { rgb(0x2563eb) } else { rgb(0xb8c0cc) })
             .rounded_sm()
             .child(TextElement { input: cx.entity() })

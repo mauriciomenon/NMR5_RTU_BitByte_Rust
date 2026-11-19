@@ -56,7 +56,7 @@ pub fn open(
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
-            title: Some("Grafico da escala - NMR5 RTU BitByte".into()),
+            title: Some("Gráfico da escala - NMR5 RTU BitByte".into()),
             ..Default::default()
         }),
         ..Default::default()
@@ -98,7 +98,7 @@ impl Render for ChartView {
 pub fn body(calc: &Calc, w: f32, h: f32, small: bool) -> gpui::Div {
     let root = div().flex().flex_col().gap_2();
     let (Ok((min, max, bias, scale)), Some(rows)) = (calc.range(), calc.table()) else {
-        return root.child("Escala invalida.");
+        return root.child("Escala inválida.");
     };
     let (xmin, xmax) = match calc.polarity {
         Polarity::Unipolar => (0.0, analog::RAW_MAX as f64),
@@ -133,10 +133,12 @@ pub fn body(calc: &Calc, w: f32, h: f32, small: bool) -> gpui::Div {
         |_, _, _| {},
         move |bounds: Bounds<Pixels>, _, window, _| {
             let at = |x: f32, y: f32| point(bounds.origin.x + px(x), bounds.origin.y + px(y));
-            let stroke = |width: f32, dashed: bool, from: (f32, f32), to: (f32, f32), color: u32, w: &mut Window| {
+            // Three line patterns (owner 19/11): solid and light for the plot frame and the table points, dashed
+            // for zero, fine red dots for the current value.
+            let stroke = |width: f32, dash: &[f32], from: (f32, f32), to: (f32, f32), color: u32, w: &mut Window| {
                 let mut b = PathBuilder::stroke(px(width));
-                if dashed {
-                    b = b.dash_array(&[px(4.), px(3.)]);
+                if !dash.is_empty() {
+                    b = b.dash_array(&dash.iter().map(|&d| px(d)).collect::<Vec<_>>());
                 }
                 b.move_to(at(from.0, from.1));
                 b.line_to(at(to.0, to.1));
@@ -144,23 +146,31 @@ pub fn body(calc: &Calc, w: f32, h: f32, small: bool) -> gpui::Div {
                     w.paint_path(path, rgb(color));
                 }
             };
+            const SOLID: &[f32] = &[];
             let (x0, x1, y0, y1) = (LEFT, plot.w - RIGHT, TOP, plot.h - BOTTOM);
             for &(x, y, _) in &painted_points {
-                stroke(1., false, (plot.x(x), y0), (plot.x(x), y1), 0xe3e8ef, window);
-                stroke(1., false, (x0, plot.y(y)), (x1, plot.y(y)), 0xe3e8ef, window);
+                stroke(1., SOLID, (plot.x(x), y0), (plot.x(x), y1), 0xe3e8ef, window);
+                stroke(1., SOLID, (x0, plot.y(y)), (x1, plot.y(y)), 0xe3e8ef, window);
             }
+            stroke(1., SOLID, (x0, y0), (x1, y0), BORDER, window);
+            stroke(1., SOLID, (x1, y0), (x1, y1), BORDER, window);
             if plot.ymin < 0.0 && plot.ymax > 0.0 {
-                stroke(1., true, (x0, plot.y(0.0)), (x1, plot.y(0.0)), MUTED, window);
+                stroke(1., &[4., 3.], (x0, plot.y(0.0)), (x1, plot.y(0.0)), MUTED, window);
             }
             if plot.xmin < 0.0 {
-                stroke(1., true, (plot.x(0.0), y0), (plot.x(0.0), y1), MUTED, window);
+                stroke(1., &[4., 3.], (plot.x(0.0), y0), (plot.x(0.0), y1), MUTED, window);
             }
-            stroke(1.5, false, (x0, y1), (x1, y1), TEXT, window);
-            stroke(1.5, false, (x0, y0), (x0, y1), TEXT, window);
+            // From each axis to the current value, so both readings show.
+            if let Some((x, y)) = current {
+                stroke(1., &[1.5, 2.5], (plot.x(x), y1), (plot.x(x), plot.y(y)), ERROR, window);
+                stroke(1., &[1.5, 2.5], (x0, plot.y(y)), (plot.x(x), plot.y(y)), ERROR, window);
+            }
+            stroke(1.5, SOLID, (x0, y1), (x1, y1), TEXT, window);
+            stroke(1.5, SOLID, (x0, y0), (x0, y1), TEXT, window);
             let [(ax, ay), (bx, by)] = line;
             stroke(
                 2.5,
-                false,
+                SOLID,
                 (plot.x(ax), plot.y(ay)),
                 (plot.x(bx), plot.y(by)),
                 ACCENT,
@@ -175,6 +185,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, small: bool) -> gpui::Div {
             for &(x, y, _) in &painted_points {
                 square(plot.x(x), plot.y(y), 4.5, 0x1e3a8a, window);
             }
+            // Last, so on a table point the current value covers it (larger, in front).
             if let Some((x, y)) = current {
                 square(plot.x(x), plot.y(y), 6., ERROR, window);
             }
@@ -232,7 +243,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, small: bool) -> gpui::Div {
         analog::fmt_num(bias),
         analog::fmt_num(scale)
     );
-    let now = current.map_or("Valor atual: INT16 invalido na calculadora".to_string(), |(x, y)| {
+    let now = current.map_or("Valor atual: INT16 inválido na calculadora".to_string(), |(x, y)| {
         format!(
             "Valor atual (vermelho): INT16 {} → ENG {}",
             x as i64,
