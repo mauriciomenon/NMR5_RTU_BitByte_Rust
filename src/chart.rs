@@ -39,7 +39,15 @@ impl Plot {
 
 pub struct ChartView {
     main: Entity<MainView>,
+    /// What the window draws: the calculator of the main window, copied on each change while `auto` is on.
+    calc: Calc,
+    /// "Atualizar automaticamente": off, the chart keeps the values it had.
+    auto: bool,
 }
+
+const TITLE: &str = "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia";
+/// Space between the groups of a line ("Faixa", min/máx, BIAS/SCALE), one tab.
+const GROUP_GAP: f32 = 32.;
 
 /// Opens the chart window, or brings the open one to the front.
 pub fn open(
@@ -52,7 +60,7 @@ pub fn open(
     {
         return handle;
     }
-    let bounds = Bounds::centered(None, size(px(W + 40.), px(H + 150.)), cx);
+    let bounds = Bounds::centered(None, size(px(W + 40.), px(H + 210.)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
@@ -63,8 +71,15 @@ pub fn open(
     };
     cx.open_window(options, |_, cx| {
         cx.new(|cx| {
-            cx.observe(&main, |_, _, cx| cx.notify()).detach();
-            ChartView { main }
+            cx.observe(&main, |this: &mut ChartView, main, cx| {
+                if this.auto {
+                    this.calc = main.read(cx).calc.clone();
+                    cx.notify();
+                }
+            })
+            .detach();
+            let calc = main.read(cx).calc.clone();
+            ChartView { main, calc, auto: true }
         })
     })
     .expect("open the chart window")
@@ -80,17 +95,69 @@ fn label(x: f32, y: f32, w: f32, text: String) -> gpui::Div {
         .child(text)
 }
 
+/// "label value": label in bold, value regular (red for the calculated value).
+fn pair(label: &str, value: String, color: u32) -> gpui::Div {
+    div()
+        .flex()
+        .gap_1()
+        .child(div().font_weight(FontWeight::BOLD).child(label.to_string()))
+        .child(div().text_color(rgb(color)).child(value))
+}
+
+/// One line of groups, one tab apart; the items of a group a few spaces apart.
+fn groups(list: Vec<Vec<gpui::Div>>) -> gpui::Div {
+    div()
+        .flex()
+        .items_center()
+        .gap(px(GROUP_GAP))
+        .children(list.into_iter().map(|items| div().flex().gap_3().children(items)))
+}
+
 impl Render for ChartView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let calc = self.main.read(cx).calc.clone();
+        let auto = self.auto;
+        let check = div()
+            .id("auto-update")
+            .flex()
+            .items_center()
+            .gap_2()
+            .cursor_pointer()
+            .child(
+                div()
+                    .size(px(16.))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_sm()
+                    .border_1()
+                    .border_color(rgb(if auto { ACCENT } else { BORDER }))
+                    .bg(rgb(if auto { ACCENT } else { 0xffffff }))
+                    .text_color(rgb(0xffffff))
+                    .text_size(px(12.))
+                    .when(auto, |d| d.child("\u{2713}")),
+            )
+            .child("Atualizar automaticamente")
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.auto = !this.auto;
+                // Back on: show the calculator as it is now.
+                if this.auto {
+                    this.calc = this.main.read(cx).calc.clone();
+                }
+                cx.notify();
+            }));
         div()
             .size_full()
             .p_5()
+            .flex()
+            .flex_col()
+            .gap_4()
             .bg(rgb(0xffffff))
             .text_color(rgb(TEXT))
             .font_family("Segoe UI")
             .text_size(px(14.))
-            .child(body(&calc, W, H, false))
+            .child(div().text_size(px(17.)).font_weight(FontWeight::BOLD).child(TITLE))
+            .child(body(&self.calc, W, H, false))
+            .child(check)
     }
 }
 
@@ -228,37 +295,40 @@ pub fn body(calc: &Calc, w: f32, h: f32, small: bool) -> gpui::Div {
     for (x, y, ma, eng) in labeled {
         area = area
             .child(label(plot.x(x) - 50., h - BOTTOM + 6., 100., format!("{}", x as i64)).text_color(rgb(TEXT)))
-            .child(label(plot.x(x) - 50., h - BOTTOM + 24., 100., analog::fmt_num(ma)).text_color(rgb(MUTED)))
-            .child(label(0., plot.y(y) - 9., LEFT - 8., analog::fmt_num(eng)).text_right());
+            .child(label(plot.x(x) - 50., h - BOTTOM + 24., 100., analog::fmt4(ma)).text_color(rgb(MUTED)))
+            .child(label(0., plot.y(y) - 9., LEFT - 8., analog::fmt4(eng)).text_right());
     }
     if small {
         return root.child(area);
     }
-    let summary = format!(
-        "{} {}   min {}   max {}   BIAS {}   SCALE {}",
-        calc.transducer.label(),
-        calc.polarity.label(),
-        analog::fmt_num(min),
-        analog::fmt_num(max),
-        analog::fmt_num(bias),
-        analog::fmt_num(scale)
-    );
-    let now = current.map_or("Valor atual: INT16 inválido na calculadora".to_string(), |(x, y)| {
-        format!(
-            "Valor atual (vermelho): INT16 {} → ENG {}",
-            x as i64,
-            analog::fmt_num(y)
-        )
-    });
-    root.child(div().font_weight(FontWeight::BOLD).child(summary))
+    // Owner 20/11: three groups (range, min/máx, BIAS/SCALE), one tab apart; the same layout for the calculated value.
+    let summary = groups(vec![
+        vec![pair(
+            "Faixa:",
+            format!("{} {}", calc.transducer.label(), calc.polarity.label()),
+            TEXT,
+        )],
+        vec![
+            pair("mín:", analog::fmt4(min), TEXT),
+            pair("máx:", analog::fmt4(max), TEXT),
+        ],
+        vec![
+            pair("BIAS:", analog::fmt4(bias), TEXT),
+            pair("SCALE:", analog::fmt4(scale), TEXT),
+        ],
+    ]);
+    let now = match current {
+        Some((x, y)) => groups(vec![
+            vec![
+                div().font_weight(FontWeight::BOLD).child("Valor Calculado:"),
+                pair("INT16:", (x as i64).to_string(), ERROR),
+            ],
+            vec![pair("HEX16:", analog::hex16(x as i64), ERROR)],
+            vec![pair("SCADA:", analog::fmt4(y), ERROR)],
+        ]),
+        None => div().child("Valor Calculado: INT16 inválido na calculadora"),
+    };
+    root.child(summary)
         .child(area)
-        .child(
-            div()
-                .id("now")
-                .border_t_1()
-                .border_color(rgb(BORDER))
-                .pt_2()
-                .tooltip(crate::tip(crate::ENG_TIP))
-                .child(now),
-        )
+        .child(div().border_t_1().border_color(rgb(BORDER)).pt_2().child(now))
 }

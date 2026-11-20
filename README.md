@@ -99,10 +99,15 @@ pequeno fica a direita dos campos Escala e Valor; o botao Grafico abre o grande.
 5 pontos finas e claras, zero tracejado, e do valor atual um pontilhado vermelho fino de cada eixo ate o ponto. O
 ponto atual e desenhado por ultimo e maior, entao fica na frente quando cai sobre um dos 5 pontos.
 
+Janela do grafico: titulo "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia", a linha "Faixa: 4-20 mA
+Unipolar", "mín: 0  máx: 100", "BIAS: -25  SCALE: 100" (grupos a um tab), o grafico e embaixo "Valor Calculado:
+INT16: ...  HEX16: ...  SCADA: ..." com os valores em vermelho. Numeros com no maximo 4 casas decimais. Caixa
+"Atualizar automaticamente" (marcada ao abrir): desmarcada, o grafico fica com os valores que tinha.
+
 A "Tabela" abaixo tem a coluna Ponto (0%, 25%, 50%, 75%, 100% da faixa) e a linha "Atual", com o valor da
 calculadora na ordem do INT16 (sobre um dos pontos, a linha do ponto vira "Atual (0%)", por exemplo). Colunas
-"Valor de ENG" e "SCADA", valores centralizados; legenda embaixo: "Valor de ENG → Valor de Engenharia" e "SCADA →
-SCADA (INT16 → ENG)".
+"Valor de ENG" e "SCADA", valores centralizados com no maximo 4 casas decimais; legenda embaixo (13 px):
+"Legenda: Valor de ENG: Valor de Engenharia" e, dois tabs depois, "SCADA: SCADA (INT16 → ENG)".
 
 ## Pontos Digitais (conversor BITBYTE/PNTNO)
 
@@ -111,9 +116,10 @@ linha por sentido, "BITBYTE → PNTNO" e "PNTNO → BITBYTE", cada uma com campo
 resultado ao lado, num campo so leitura (borda de resultado) que se seleciona e copia.
 Abaixo, a tabela "Faixas definidas" na largura da janela, a meia distancia entre o conversor (secao "Conversão") e o
 bloco "Referência", que fica no fim da aba. Colunas Tipo, S_F (escrito S com F subscrito: inicio da faixa BITBYTE,
-so nas linhas com d), BITBYTE, PNTNO e Equação. Numeros com ponto nos milhares (10.000-11.023). Cada equacao numa
-linha, com os "=" alinhados e o d em italico; legenda embaixo, numa linha: "d = BITBYTE − S_F", um tab,
-"(ex.: 4WAY sem timestamp, S_F é 20.000)", dois tabs, "div e mod: quociente e resto da divisão inteira."
+so nas linhas com d), BITBYTE, PNTNO e Equação. Numeros sem ponto nos milhares (o ponto confundia).
+Tabela em 13 px. Cada equacao numa linha, com os "=" alinhados e o d em italico; legenda embaixo, numa linha,
+em 13 px: "Legenda: d = BITBYTE − S_F (Exemplo: no 4WAY sem timestamp S_F é 20000)", uns 5 tabs, "div e mod:
+quociente e resto da divisão inteira."
 Na tela o nome e BITBYTE (nome historico); a
 coluna do banco continua BITBYT. Ate a 0.2.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros
 sao os mesmos.
@@ -123,23 +129,23 @@ CAG60 e UTRCLP (numeracao propria: consultar o banco), nem para UTRs pseudo (CCR
 UTRIDB, UTRIBCAL, AGC*, STAUTR: BITBYT = 0). Nas UTRs CD01, ECCANDE (em parte), 765kV-P e 765kV-A os pontos 4WAY
 usam PNTNO = 4096 + 2 x (BITBYT - 25000). Na faixa de pseudo ponto, SEMD1, SEMD3 e SEMD4 tem pontos reais com
 BITBYT preenchido: so o banco responde. Ha tambem pontos divergentes em UTRs padrao (ex.: UTR670-1): para um ponto
-especifico, o banco e a referencia. Na tela, no bloco Referência, em fonte de 12 px: "SDRM Seção 21 (ABB/Hitachi) e
-db SCADA NMR5." e, embaixo, "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR),
-CD-01 (4WAY), ECCANDE e 765kV."
+especifico, o banco e a referencia. Na tela, no bloco Referência, em fonte de 12 px: "Atenção: cálculo não aplicável
+para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV." e, embaixo, "SDRM Seção 21
+(ABB/Hitachi) e database SCADA NMR5."
 
 PNTNO 0-2047 (PNTNO → BITBYT) da o BITBYT do bloco 2WAY sem timestamp, com a mensagem "Bloco 2WAY sem timestamp
 (Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
 
 | Tipo | S_F | BITBYTE | PNTNO | Equação (d = BITBYTE - S_F) |
 |---|---|---|---|---|
-| Analógico | | 0-2.047 | 0-2.047 | PNTNO = BITBYTE |
-| 2WAY sem timestamp | 10.000 | 10.000-11.023 | 0-2.046 | PNTNO = 2·d |
-| 2WAY com timestamp | 15.000 | 15.000-16.023 | 2.048-4.094 | PNTNO = 2.048 + 2·d |
-| 4WAY sem timestamp | 20.000 | 20.000-20.255 | 4.096-4.599 | PNTNO = 4.096 + 16·(d div 8) + (d mod 8) |
-| 4WAY com timestamp | 25.000 | 25.000-25.255 | 4.608-5.111 | PNTNO = 4.608 + 16·(d div 8) + (d mod 8) |
-| LACH sem timestamp | 33.000 | 33.000-33.255 | 5.120-5.623 | PNTNO = 5.120 + 16·(d div 8) + (d mod 8) |
-| LACH com timestamp | 36.000 | 36.000-36.255 | 5.632-6.135 | PNTNO = 5.632 + 16·(d div 8) + (d mod 8) |
-| Pseudo ponto | | - | 7.000-8.192 | PNTNO → BITBYTE é 0 |
+| Analógico | | 0-2047 | 0-2047 | PNTNO = BITBYTE |
+| 2WAY sem timestamp | 10000 | 10000-11023 | 0-2046 | PNTNO = 2·d |
+| 2WAY com timestamp | 15000 | 15000-16023 | 2048-4094 | PNTNO = 2048 + 2·d |
+| 4WAY sem timestamp | 20000 | 20000-20255 | 4096-4599 | PNTNO = 4096 + 16·(d div 8) + (d mod 8) |
+| 4WAY com timestamp | 25000 | 25000-25255 | 4608-5111 | PNTNO = 4608 + 16·(d div 8) + (d mod 8) |
+| LACH sem timestamp | 33000 | 33000-33255 | 5120-5623 | PNTNO = 5120 + 16·(d div 8) + (d mod 8) |
+| LACH com timestamp | 36000 | 36000-36255 | 5632-6135 | PNTNO = 5632 + 16·(d div 8) + (d mod 8) |
+| Pseudo ponto | | - | 7000-8192 | PNTNO → BITBYTE é 0 |
 
 - PNTNO -> BITBYT: PNTNO impar em 0-4095 e os restos 8 a 15 de cada grupo de 16 dos blocos de 2 bits dao erro.
   Exemplos: 36086 <-> 5798, 36087 <-> 5799, 25133 <-> 4869, 25143 <-> 4887.

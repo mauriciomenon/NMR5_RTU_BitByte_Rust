@@ -16,7 +16,7 @@ pub const PSEUDO: &str =
 pub const TAB: &str = "Pontos Digitais";
 pub const TITLE: &str = "Conversão";
 pub const REFERENCE_TITLE: &str = "Referência";
-pub const SCOPE_LINE: &str = "SDRM Seção 21 (ABB/Hitachi) e db SCADA NMR5.";
+pub const SCOPE_LINE: &str = "SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.";
 pub const EXCEPTIONS: &str = "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), \
                               CD-01 (4WAY), ECCANDE e 765kV.";
 pub const TO_PNTNO: &str = "BITBYTE \u{2192} PNTNO";
@@ -27,59 +27,58 @@ pub const NO_NUMBER: &str = "--";
 pub const RANGE_TITLE: &str = "Faixas definidas";
 /// "S_F" is TeX notation: the screen writes S with a subscript F (start of the BITBYTE range of the row).
 pub const RANGE_HEADERS: [&str; 5] = ["Tipo", "S_F", "BITBYTE", "PNTNO", "Equação"];
-// Owner 19/11: one short line per equation, all with d = BITBYTE - S_F (RANGE_NOTE), and a dot for thousands. U+2212
-// minus, U+00B7 product; "div" (integer division) pairs with "mod" (floor brackets fell back to a font that drew L
+// Owner 19/11: one short line per equation, all with d = BITBYTE - S_F (RANGE_NOTE); 20/11: no dot for thousands
+// (confusing). U+2212 minus, U+00B7 product; "div" (integer division) pairs with "mod" (floor brackets fell back to a font that drew L
 // and J). S_F only where an equation uses d.
 pub const RANGES: [[&str; 5]; 8] = [
-    ["Analógico", "", "0-2.047", "0-2.047", "PNTNO = BITBYTE"],
+    ["Analógico", "", "0-2047", "0-2047", "PNTNO = BITBYTE"],
     [
         "2WAY sem timestamp",
-        "10.000",
-        "10.000-11.023",
-        "0-2.046",
+        "10000",
+        "10000-11023",
+        "0-2046",
         "PNTNO = 2\u{b7}d",
     ],
     [
         "2WAY com timestamp",
-        "15.000",
-        "15.000-16.023",
-        "2.048-4.094",
-        "PNTNO = 2.048 + 2\u{b7}d",
+        "15000",
+        "15000-16023",
+        "2048-4094",
+        "PNTNO = 2048 + 2\u{b7}d",
     ],
     [
         "4WAY sem timestamp",
-        "20.000",
-        "20.000-20.255",
-        "4.096-4.599",
-        "PNTNO = 4.096 + 16\u{b7}(d div 8) + (d mod 8)",
+        "20000",
+        "20000-20255",
+        "4096-4599",
+        "PNTNO = 4096 + 16\u{b7}(d div 8) + (d mod 8)",
     ],
     [
         "4WAY com timestamp",
-        "25.000",
-        "25.000-25.255",
-        "4.608-5.111",
-        "PNTNO = 4.608 + 16\u{b7}(d div 8) + (d mod 8)",
+        "25000",
+        "25000-25255",
+        "4608-5111",
+        "PNTNO = 4608 + 16\u{b7}(d div 8) + (d mod 8)",
     ],
     [
         "LACH sem timestamp",
-        "33.000",
-        "33.000-33.255",
-        "5.120-5.623",
-        "PNTNO = 5.120 + 16\u{b7}(d div 8) + (d mod 8)",
+        "33000",
+        "33000-33255",
+        "5120-5623",
+        "PNTNO = 5120 + 16\u{b7}(d div 8) + (d mod 8)",
     ],
     [
         "LACH com timestamp",
-        "36.000",
-        "36.000-36.255",
-        "5.632-6.135",
-        "PNTNO = 5.632 + 16\u{b7}(d div 8) + (d mod 8)",
+        "36000",
+        "36000-36255",
+        "5632-6135",
+        "PNTNO = 5632 + 16\u{b7}(d div 8) + (d mod 8)",
     ],
-    ["Pseudo ponto", "", "-", "7.000-8.192", "PNTNO \u{2192} BITBYTE é 0"],
+    ["Pseudo ponto", "", "-", "7000-8192", "PNTNO \u{2192} BITBYTE é 0"],
 ];
-/// Legend under the table, one line: the definition of d, one tab, an example, two tabs, div and mod.
-pub const RANGE_NOTE: [&str; 3] = [
-    "d = BITBYTE \u{2212} S_F",
-    "(ex.: 4WAY sem timestamp, S_F é 20.000)",
+/// Legend under the table, one line: d with its example, a wide gap (about 5 tabs), div and mod.
+pub const RANGE_NOTE: [&str; 2] = [
+    "Legenda: d = BITBYTE \u{2212} S_F (Exemplo: no 4WAY sem timestamp S_F é 20000)",
     "div e mod: quociente e resto da divisão inteira.",
 ];
 
@@ -504,7 +503,7 @@ mod tests {
             "Faixa de pseudo ponto: BITBYTE 0 nas UTRs padrão. SEMD1, SEMD3 e SEMD4 têm pontos reais aqui."
         );
         // Owner 2026-11-19: the reference says only these two lines (written, no tooltip).
-        assert_eq!(SCOPE_LINE, "SDRM Seção 21 (ABB/Hitachi) e db SCADA NMR5.");
+        assert_eq!(SCOPE_LINE, "SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.");
         assert_eq!(
             EXCEPTIONS,
             "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), \
@@ -512,7 +511,7 @@ mod tests {
         );
         assert_eq!(TO_PNTNO, "BITBYTE → PNTNO");
         assert_eq!(TO_BITBYT, "PNTNO → BITBYTE");
-        assert_eq!(RANGES[3][4], "PNTNO = 4.096 + 16·(d div 8) + (d mod 8)");
+        assert_eq!(RANGES[3][4], "PNTNO = 4096 + 16·(d div 8) + (d mod 8)");
     }
 
     // Each written equation, with d = BITBYTE - S_F, gives the converter's answer at both ends; S_F is the start of

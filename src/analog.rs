@@ -199,6 +199,20 @@ pub fn fmt_num(x: f64) -> String {
     fmt_g(x, 6)
 }
 
+/// Table and chart text of the Pontos Analógicos tab (owner 20/11): fmt_num with at most 4 decimal places. Scientific
+/// notation (very large or very small values) stays as fmt_num writes it.
+pub fn fmt4(x: f64) -> String {
+    let s = fmt_num(x);
+    match s.split_once('.') {
+        Some((_, decimals)) if decimals.len() > 4 && !s.contains('e') => {
+            let fixed = format!("{x:.4}");
+            let fixed = fixed.trim_end_matches('0').trim_end_matches('.');
+            if fixed == "-0" { "0".into() } else { fixed.into() }
+        }
+        _ => s,
+    }
+}
+
 // ---- input grammar (same table as the Python, Java and C++ versions) ----
 
 /// Python str.strip(): Unicode whitespace plus the ASCII separators 0x1C-0x1F.
@@ -455,6 +469,22 @@ impl Calc {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fmt4_keeps_at_most_four_decimals() {
+        for (x, want) in [
+            (-0.0015259255, "-0.0015"),
+            (24.996948, "24.9969"),
+            (-2760.0842, "-2760.08"),
+            (100.0, "100"),
+            (-0.00001, "-1e-05"),
+            (-0.00004, "-4e-05"),
+            (0.123456, "0.1235"),
+            (-0.000049, "-4.9e-05"),
+        ] {
+            assert_eq!(fmt4(x), want, "{x}");
+        }
+    }
     use Polarity::*;
     use Transducer::*;
 

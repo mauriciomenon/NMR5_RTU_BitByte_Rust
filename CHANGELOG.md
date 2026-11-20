@@ -14,11 +14,12 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   selecionavel, com borda de resultado (duas vezes mais grossa); sem Limpar. Secao "Conversão"; a tabela "Faixas
   definidas", na largura da janela, fica a meia distancia entre o conversor e o bloco "Referência", que vai para o
   fim da aba. Colunas Tipo, S_F (S com F subscrito: inicio da faixa BITBYTE, so onde ha d), BITBYTE, PNTNO e
-  "Equação"; ponto nos milhares; uma equacao por linha, "=" alinhados, d em italico:
-  PNTNO = 4.096 + 16·(d div 8) + (d mod 8). Legenda numa linha: "d = BITBYTE − S_F", "(ex.: 4WAY sem timestamp, S_F
-  é 20.000)" e "div e mod: quociente e resto da divisão inteira." Pseudo ponto: "PNTNO → BITBYTE é 0". Referência
-  em 12 px: "SDRM Seção 21 (ABB/Hitachi) e db SCADA NMR5." e "Atenção: cálculo não aplicável para SEMD1, SEMD3,
-  SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV."
+  "Equação"; tabela em 13 px, numeros sem ponto nos milhares; uma equacao por linha, "=" alinhados, d em italico:
+  PNTNO = 4096 + 16·(d div 8) + (d mod 8). Legenda numa linha, em 13 px: "Legenda: d = BITBYTE − S_F (Exemplo: no
+  4WAY sem timestamp S_F é 20000)" e, uns 5 tabs depois, "div e mod: quociente e resto da divisão inteira." Pseudo
+  ponto: "PNTNO → BITBYTE é 0". Referência em 12 px: "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4,
+  CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV." e embaixo "SDRM Seção 21 (ABB/Hitachi) e database
+  SCADA NMR5."
 - Todas as tabelas: linhas mais fortes e mais espaco antes e depois do texto de cada celula. Colunas espacadas pelo
   centro (larguras iguais; a coluna cujo texto precisa de mais fica com o que precisa) e numeros centralizados;
   UTRs, canais e cabos todas centralizadas.
@@ -33,9 +34,13 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   outros blocos (24 px). Rotulos "Valor de ENG mínimo", "Valor de ENG máximo" e "Valor de ENG"; BIAS e SCALE com
   borda de resultado. "Valores dentro da escala" em verde escuro, fora da escala em vermelho escuro. "Tabela de 5
   pontos" virou "Tabela", com a coluna Ponto (0% a 100%), a linha "Atual" com o valor calculado, colunas "Valor de
-  ENG" e "SCADA" e a legenda "Valor de ENG → Valor de Engenharia" / "SCADA → SCADA (INT16 → ENG)".
+  ENG" e "SCADA", no maximo 4 casas decimais, e a legenda (13 px) "Legenda: Valor de ENG: Valor de Engenharia" /
+  "SCADA: SCADA (INT16 → ENG)".
 - Grafico (pequeno e grande): moldura fina em volta da area, zero tracejado e, do valor atual, um pontilhado vermelho
-  fino de cada eixo ate o ponto; o ponto atual fica na frente quando cai sobre um dos 5 pontos.
+  fino de cada eixo ate o ponto; o ponto atual fica na frente quando cai sobre um dos 5 pontos. Janela do grafico:
+  titulo "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"; linha "Faixa: ...  mín: ... máx: ...  BIAS: ...
+  SCALE: ..." em tres grupos; embaixo "Valor Calculado: INT16 ... HEX16 ... SCADA ..." com os valores em vermelho; 4 casas
+  decimais; caixa "Atualizar automaticamente" (desmarcada, o grafico fica parado).
 - Todas as abas: espaco entre a barra de abas e o primeiro conteudo.
 - Guia NMR5: figuras e tabelas cabem na largura da janela (a linha "4-20 mA a partir de 0 ..." passava da borda
   direita; agora o texto quebra dentro da celula), mais espaco em volta das caixas, botao "Abrir no navegador"

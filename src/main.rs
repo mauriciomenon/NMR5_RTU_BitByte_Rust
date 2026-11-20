@@ -168,9 +168,15 @@ fn tab_table(tab: Tab) -> &'static str {
 
 const ANALOG_HEADERS: [&str; 6] = ["Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "SCADA"];
 /// Legend under the calculator table, two entries two tabs apart.
-const ANALOG_NOTE: [&str; 2] = ["Valor de ENG → Valor de Engenharia", "SCADA → SCADA (INT16 → ENG)"];
+const ANALOG_NOTE: [&str; 2] = [
+    "Legenda: Valor de ENG: Valor de Engenharia",
+    "SCADA: SCADA (INT16 → ENG)",
+];
 /// One tab of a legend line.
 const TAB_W: f32 = 32.;
+/// Text of the legends under the tables; the Pontos Digitais table itself is one size down (owner 20/11).
+const LEGEND_PX: f32 = 13.;
+const RANGES_PX: f32 = 13.;
 /// Widest content of a tab (owner 19/11: a maximized window keeps the layout, the rest stays empty); the Pontos
 /// Digitais tab, which spreads its blocks over the height, also stops growing at MAX_TAB_H.
 const MAX_W: f32 = 1240.;
@@ -517,7 +523,7 @@ impl MainView {
     }
 
     fn render_bitbyte(&self, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
-        let [d, example, div_mod] = bitbyte::RANGE_NOTE;
+        let [d, div_mod] = bitbyte::RANGE_NOTE;
         div()
             .flex()
             .flex_col()
@@ -532,14 +538,13 @@ impl MainView {
             .child(div().flex_1())
             .child(section(bitbyte::RANGE_TITLE))
             .child(self.table_view(T_RANGES, false, width, cx))
+            // Owner 20/11: legend one size up (13 px), about 5 tabs between its two parts.
             .child(
                 div()
                     .flex()
-                    .text_size(px(12.))
-                    .child(math(d, 12.))
-                    .child(div().w(px(TAB_W)))
-                    .child(math(example, 12.))
-                    .child(div().w(px(2. * TAB_W)))
+                    .text_size(px(LEGEND_PX))
+                    .child(math(d, LEGEND_PX))
+                    .child(div().w(px(5. * TAB_W)))
                     .child(div_mod),
             )
             .child(div().flex_1())
@@ -549,8 +554,8 @@ impl MainView {
                     .flex()
                     .flex_col()
                     .text_size(px(12.))
-                    .child(bitbyte::SCOPE_LINE)
-                    .child(bitbyte::EXCEPTIONS),
+                    .child(bitbyte::EXCEPTIONS)
+                    .child(bitbyte::SCOPE_LINE),
             )
     }
 
@@ -696,7 +701,7 @@ impl MainView {
                     .child(
                         div()
                             .flex()
-                            .text_size(px(12.))
+                            .text_size(px(LEGEND_PX))
                             .child(ANALOG_NOTE[0])
                             .child(div().w(px(2. * TAB_W)))
                             .child(ANALOG_NOTE[1]),
@@ -833,6 +838,7 @@ impl MainView {
             .border_1()
             .border_color(rgb(BORDER))
             .bg(rgb(0xffffff))
+            .when(id == T_RANGES, |d| d.text_size(px(RANGES_PX)))
             .child(header);
         if scroll {
             table.flex_1().min_h_0().child(
@@ -897,11 +903,11 @@ fn analog_rows(c: &Calc) -> data::Rows {
                 r.int16,
                 vec![
                     format!("{}%", k * 25),
-                    analog::fmt_num(r.eng),
-                    analog::fmt_num(r.ma),
+                    analog::fmt4(r.eng),
+                    analog::fmt4(r.ma),
                     r.int16.map_or("--".into(), |v| v.to_string()),
                     r.int16.map_or("--".into(), analog::hex16),
-                    r.scada_eng.map_or("--".into(), analog::fmt_num),
+                    r.scada_eng.map_or("--".into(), analog::fmt4),
                 ],
             )
         })
@@ -918,17 +924,19 @@ fn analog_rows(c: &Calc) -> data::Rows {
                     .take_while(|(int16, _)| int16.is_some_and(|v| v < raw))
                     .count();
                 let text = |f: Field| c.text(f).to_string();
+                // The typed or computed value, cut to 4 decimals like the rest of the table.
+                let value = |f: Field| analog::parse_finite_float(c.text(f), "").map_or(text(f), analog::fmt4);
                 rows.insert(
                     at,
                     (
                         Some(raw),
                         vec![
                             "Atual".into(),
-                            text(Field::Eng),
-                            text(Field::Ma),
+                            value(Field::Eng),
+                            value(Field::Ma),
                             text(Field::Int16),
                             text(Field::Hex16),
-                            analog::fmt_num(analog::eng_from_int16(bias, scale, raw)),
+                            analog::fmt4(analog::eng_from_int16(bias, scale, raw)),
                         ],
                     ),
                 );
@@ -1258,7 +1266,8 @@ fn cell(text: &str, (w, align): Col, content: Content) -> gpui::Div {
                 .child(text.to_string()),
         ),
         _ if text.contains("S_F") => {
-            cell.child(math(text, 14.).when(align == data::Align::Center, |d| d.justify_center()))
+            // S_F is only in the Pontos Digitais table.
+            cell.child(math(text, RANGES_PX).when(align == data::Align::Center, |d| d.justify_center()))
         }
         _ => cell.child(text.to_string()),
     };
