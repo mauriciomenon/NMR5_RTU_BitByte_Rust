@@ -45,8 +45,8 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   decimais; o grafico sempre acompanha a aba.
 - Todas as abas: espaco entre a barra de abas e o primeiro conteudo. Textos embaixo das tabelas, legendas e mensagens
   do conversor em 12 px, como a Referencia.
-- Pontos Digitais: a mensagem (Resultado/Aviso/Erro) fica a direita do resultado, numa caixa de altura fixa; a tela
-  nao se mexe mais quando ela aparece.
+- Pontos Digitais: sairam as mensagens informativas (faixa analogica, bloco 2WAY, pseudo ponto); fica so o erro
+  "Entrada inválida.", a direita do resultado, numa caixa de altura fixa; a tela nao se mexe quando ele aparece.
 - Grafico: o ponto vermelho nunca sai da area do grafico (INT16 negativo no Unipolar alarga o eixo; o desenho e
   recortado na area); rotulos dos eixos proximos demais sao omitidos (os das pontas ficam). Na janela: linha da Faixa
   logo abaixo do grafico, valores calculados em vermelho e negrito, e o ponto vermelho se arrasta com o mouse ao longo

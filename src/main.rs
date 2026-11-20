@@ -24,7 +24,6 @@ const MUTED: u32 = 0x5b6773;
 const BORDER: u32 = 0xa9b2bd;
 const ACCENT: u32 = 0x2563eb;
 const ERROR: u32 = 0xb91c1c;
-const WARN: u32 = 0x92400e;
 // Status of the calculator: dark text with a light green or red tint (owner 19/11).
 const IN_SCALE: u32 = 0x2e6b3f;
 const OUT_OF_SCALE: u32 = 0x8f2d2d;
@@ -198,8 +197,8 @@ struct Selection {
 struct Converter {
     input: Entity<TextInput>,
     output: Entity<TextInput>,
-    /// (title, message): "Erro"/"Aviso"/"Resultado" and one of the 5 texts of TEXTOS_sostat.md.
-    message: (&'static str, &'static str),
+    /// Error of the last conversion ("Entrada inválida."), empty when it gave a number.
+    message: &'static str,
 }
 
 struct MainView {
@@ -234,7 +233,7 @@ impl MainView {
             Converter {
                 input,
                 output: cx.new(|cx| TextInput::read_only("", cx)),
-                message: ("", ""),
+                message: "",
             }
         });
         let calc = Calc::default();
@@ -456,18 +455,18 @@ impl MainView {
     fn convert(&mut self, to_pntno: bool, cx: &mut Context<Self>) {
         let c = &mut self.converters[usize::from(!to_pntno)];
         let text = c.input.read(cx).content.to_string();
-        let (value, message, title) = if to_pntno {
-            bitbyte::bitbyte_from_ptno_result(&text)
+        let value = if to_pntno {
+            bitbyte::bitbyte_from_ptno(&text)
         } else {
-            bitbyte::ptno_from_bitbyte_result(&text)
+            bitbyte::ptno_from_bitbyte(&text)
         };
-        let number = if value < 0 {
-            bitbyte::NO_NUMBER.to_string()
+        let (number, message) = if value < 0 {
+            (bitbyte::NO_NUMBER.to_string(), bitbyte::INVALID_INPUT)
         } else {
-            value.to_string()
+            (value.to_string(), "")
         };
         c.output.update(cx, |o, cx| o.set_text(&number, cx));
-        c.message = (title, message);
+        c.message = message;
         cx.notify();
     }
 
@@ -490,12 +489,7 @@ impl MainView {
         } else {
             (bitbyte::TO_BITBYT, "convert-to-bitbyte")
         };
-        let (title, message) = c.message;
-        let color = match title {
-            "Erro" => ERROR,
-            "Aviso" => WARN,
-            _ => MUTED,
-        };
+        let message = c.message;
         // Label 150, two fields 170, Converter about 100, four 12 px gaps and the 12 px margin of the message.
         let message_w = (width - 150. - 2. * 170. - 100. - 5. * 12.).max(120.);
         // Owner 20/11: the message sits right of the result, after a comfortable gap, in a box of fixed height (two
@@ -526,8 +520,8 @@ impl MainView {
                             .w(px(message_w))
                             .text_size(px(NOTE_PX))
                             .line_height(px(15.))
-                            .text_color(rgb(color))
-                            .when(!message.is_empty(), |d| d.child(format!("{title}: {message}"))),
+                            .text_color(rgb(ERROR))
+                            .child(message),
                     ),
             )
     }

@@ -6,11 +6,8 @@
 
 use crate::analog::trim_py;
 
-pub const INVALID_INPUT: &str = "Entrada inválida ou fora das faixas do SDRM.";
-pub const ANALOG: &str = "Faixa 0-2047: mesmo número (analógico, SOANLG).";
-pub const TWO_WAY: &str = "Bloco 2WAY sem timestamp (Seção 21). Se for analógico (SOANLG): BITBYTE = PNTNO.";
-pub const PSEUDO: &str =
-    "Faixa de pseudo ponto: BITBYTE 0 nas UTRs padrão. SEMD1, SEMD3 e SEMD4 têm pontos reais aqui.";
+/// The only message of the converter (owner 20/11: no informative texts, a short error only).
+pub const INVALID_INPUT: &str = "Entrada inválida.";
 
 // Visible texts of the converter tab (TEXTOS_sostat.md sections 1, 2 and 4; 0.5.0: BITBYTE on screen, accents).
 pub const TAB: &str = "Pontos Digitais";
@@ -22,7 +19,6 @@ pub const EXCEPTIONS: &str = "Atenção: cálculo não aplicável para SEMD1, SE
 pub const TO_PNTNO: &str = "BITBYTE \u{2192} PNTNO";
 pub const TO_BITBYT: &str = "PNTNO \u{2192} BITBYTE";
 pub const CONVERT: &str = "Converter";
-pub const RESULT: &str = "Resultado";
 pub const NO_NUMBER: &str = "--";
 pub const RANGE_TITLE: &str = "Faixas definidas";
 /// "S_F" is TeX notation: the screen writes S with a subscript F (start of the BITBYTE range of the row).
@@ -121,33 +117,6 @@ pub fn ptno_from_bitbyte(text: &str) -> i64 {
     }
 }
 
-/// (result, message, title) as the Python *_result functions.
-pub fn bitbyte_from_ptno_result(text: &str) -> (i64, &'static str, &'static str) {
-    let ptno = parse_input(text);
-    let result = bitbyte_from_ptno(text);
-    if result < 0 {
-        (-1, INVALID_INPUT, "Erro")
-    } else if (0..=2047).contains(&ptno) {
-        (result, ANALOG, RESULT)
-    } else {
-        (result, "", RESULT)
-    }
-}
-
-pub fn ptno_from_bitbyte_result(text: &str) -> (i64, &'static str, &'static str) {
-    let bitbyte = parse_input(text);
-    let result = ptno_from_bitbyte(text);
-    if result < 0 {
-        (-1, INVALID_INPUT, "Erro")
-    } else if (0..=2047).contains(&bitbyte) {
-        (result, TWO_WAY, RESULT)
-    } else if (7000..=8192).contains(&bitbyte) {
-        (result, PSEUDO, "Aviso")
-    } else {
-        (result, "", RESULT)
-    }
-}
-
 fn from_ptno_block(value: i64, start: i64, offset: i64) -> i64 {
     (value - start) / 8 * 16 + (value - start) % 8 + offset
 }
@@ -219,12 +188,8 @@ mod tests {
     }
 
     #[test]
-    fn bitbyte_from_ptno_result_messages() {
-        assert_eq!(bitbyte_from_ptno_result("0"), (0, ANALOG, "Resultado"));
-        assert_eq!(bitbyte_from_ptno_result("2047"), (2047, ANALOG, "Resultado"));
-        assert_eq!(bitbyte_from_ptno_result("10000"), (0, "", "Resultado"));
-        assert_eq!(bitbyte_from_ptno_result(" 15100 "), (2248, "", "Resultado"));
-        assert_eq!(bitbyte_from_ptno_result("36095"), (5815, "", "Resultado"));
+    fn errors_of_each_direction() {
+        assert_eq!(bitbyte_from_ptno(" 15100 "), 2248);
         for value in [
             "-1",
             "abc",
@@ -235,33 +200,14 @@ mod tests {
             " 99999 ",
             "99999999999999999999999",
         ] {
-            assert_eq!(
-                bitbyte_from_ptno_result(value),
-                (-1, INVALID_INPUT, "Erro"),
-                "{value:?}"
-            );
+            assert_eq!(bitbyte_from_ptno(value), -1, "{value:?}");
         }
-    }
-
-    #[test]
-    fn ptno_from_bitbyte_result_messages() {
-        assert_eq!(ptno_from_bitbyte_result("0"), (10000, TWO_WAY, "Resultado"));
-        assert_eq!(ptno_from_bitbyte_result("2046"), (11023, TWO_WAY, "Resultado"));
-        assert_eq!(ptno_from_bitbyte_result("2048"), (15000, "", "Resultado"));
-        assert_eq!(ptno_from_bitbyte_result("4727"), (25063, "", "Resultado"));
         for value in ["-5", "abc", "", "1", "4095", "6999", "8193"] {
-            assert_eq!(
-                ptno_from_bitbyte_result(value),
-                (-1, INVALID_INPUT, "Erro"),
-                "{value:?}"
-            );
+            assert_eq!(ptno_from_bitbyte(value), -1, "{value:?}");
         }
-    }
-
-    #[test]
-    fn pseudo_point_result_zero_is_not_an_error() {
+        // Pseudo point range: 0 is a result, not an error.
         for value in ["7000", "7001", "8192"] {
-            assert_eq!(ptno_from_bitbyte_result(value), (0, PSEUDO, "Aviso"));
+            assert_eq!(ptno_from_bitbyte(value), 0, "{value}");
         }
     }
 
@@ -351,8 +297,8 @@ mod tests {
             "\u{200b}7",
         ] {
             assert_eq!(parse_input(text), -1, "{text:?}");
-            assert_eq!(bitbyte_from_ptno_result(text).2, "Erro");
-            assert_eq!(ptno_from_bitbyte_result(text).2, "Erro");
+            assert_eq!(bitbyte_from_ptno(text), -1, "{text:?}");
+            assert_eq!(ptno_from_bitbyte(text), -1, "{text:?}");
         }
     }
 
@@ -412,12 +358,6 @@ mod tests {
             ("", -1),
         ] {
             assert_eq!(bitbyte_from_ptno(ptno), expected, "{ptno:?}");
-            let want = match (expected, parse_input(ptno)) {
-                (..=-1, _) => (-1, INVALID_INPUT, "Erro"),
-                (_, 0..=2047) => (expected, ANALOG, "Resultado"),
-                _ => (expected, "", "Resultado"),
-            };
-            assert_eq!(bitbyte_from_ptno_result(ptno), want, "{ptno:?}");
         }
     }
 
@@ -476,32 +416,17 @@ mod tests {
             ("8193", -1),
         ] {
             assert_eq!(ptno_from_bitbyte(bitbyte), expected, "{bitbyte:?}");
-            let want = match (expected, parse_input(bitbyte)) {
-                (..=-1, _) => (-1, INVALID_INPUT, "Erro"),
-                (_, 0..=2047) => (expected, TWO_WAY, "Resultado"),
-                _ => (expected, "", "Resultado"),
-            };
-            assert_eq!(ptno_from_bitbyte_result(bitbyte), want, "{bitbyte:?}");
         }
         for bitbyte in ["7000", "7934", "8192"] {
-            assert_eq!(ptno_from_bitbyte_result(bitbyte), (0, PSEUDO, "Aviso"), "{bitbyte}");
+            assert_eq!(ptno_from_bitbyte(bitbyte), 0, "{bitbyte}");
         }
     }
 
     // TEXTOS_sostat.md (0.5.0 with accents; the spec file follows when the other apps are ported).
     #[test]
     fn spec_texts() {
-        assert_eq!(INVALID_INPUT, "Entrada inválida ou fora das faixas do SDRM.");
-        assert_eq!(ANALOG, "Faixa 0-2047: mesmo número (analógico, SOANLG).");
-        assert_eq!(
-            TWO_WAY,
-            "Bloco 2WAY sem timestamp (Seção 21). Se for analógico (SOANLG): BITBYTE = PNTNO."
-        );
-        assert_eq!(ptno_from_bitbyte_result("2"), (10001, TWO_WAY, "Resultado"));
-        assert_eq!(
-            PSEUDO,
-            "Faixa de pseudo ponto: BITBYTE 0 nas UTRs padrão. SEMD1, SEMD3 e SEMD4 têm pontos reais aqui."
-        );
+        // Owner 2026-11-20: the informative messages (analog range, 2WAY block, pseudo point) are gone.
+        assert_eq!(INVALID_INPUT, "Entrada inválida.");
         // Owner 2026-11-19: the reference says only these two lines (written, no tooltip).
         assert_eq!(SCOPE_LINE, "SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.");
         assert_eq!(
@@ -549,35 +474,12 @@ mod tests {
         }
     }
 
-    // Sweeping -5..9000 in both directions shows only the 5 title + text pairs of TEXTOS_sostat.md section 3.
-    #[test]
-    fn only_the_five_messages() {
-        let mut seen = std::collections::BTreeSet::new();
-        for x in -5..=9000_i64 {
-            let text = x.to_string();
-            for (_, message, title) in [bitbyte_from_ptno_result(&text), ptno_from_bitbyte_result(&text)] {
-                seen.insert((title, message));
-            }
-        }
-        let want = [
-            ("Aviso", PSEUDO),
-            ("Erro", INVALID_INPUT),
-            ("Resultado", ""),
-            ("Resultado", ANALOG),
-            ("Resultado", TWO_WAY),
-        ];
-        assert_eq!(seen, want.into_iter().collect());
-    }
-
     // No visible text says "PTNO" or "BitByte" (the app name "NMR5 RTU BitByte" is the only exception), and each
     // converter button has its own label.
     #[test]
     fn visible_texts_use_the_database_names() {
         let mut texts = vec![
             INVALID_INPUT,
-            ANALOG,
-            TWO_WAY,
-            PSEUDO,
             TAB,
             TITLE,
             REFERENCE_TITLE,
@@ -586,7 +488,6 @@ mod tests {
             TO_PNTNO,
             TO_BITBYT,
             CONVERT,
-            RESULT,
             RANGE_TITLE,
             crate::APP_FUNCTION,
         ];
