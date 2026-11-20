@@ -517,10 +517,16 @@ impl MainView {
                     .h(px(30.))
                     .flex()
                     .items_center()
-                    .text_size(px(NOTE_PX))
-                    .line_height(px(15.))
-                    .text_color(rgb(color))
-                    .when(!message.is_empty(), |d| d.child(format!("{title}: {message}"))),
+                    // The text sits in a full-width block, so it wraps instead of widening the row.
+                    .child(
+                        div()
+                            .w_full()
+                            .min_w_0()
+                            .text_size(px(NOTE_PX))
+                            .line_height(px(15.))
+                            .text_color(rgb(color))
+                            .when(!message.is_empty(), |d| d.child(format!("{title}: {message}"))),
+                    ),
             )
     }
 
