@@ -40,7 +40,7 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   "SCADA: SCADA (INT16 → ENG)".
 - Grafico (pequeno e grande): moldura fina em volta da area, zero tracejado e, do valor atual, um pontilhado vermelho
   fino de cada eixo ate o ponto; o ponto atual fica na frente quando cai sobre um dos 5 pontos. Janela do grafico:
-  titulo "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"; linha "Faixa: ...  mín: ... máx: ...  BIAS: ...
+  titulo centralizado "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"; linha "Faixa: ...  mín: ... máx: ...  BIAS: ...
   SCALE: ..." em tres grupos; embaixo "Valor Calculado: INT16 ... HEX16 ... SCADA ..." com os valores em vermelho; 4 casas
   decimais; o grafico sempre acompanha a aba.
 - Todas as abas: espaco entre a barra de abas e o primeiro conteudo. Textos embaixo das tabelas, legendas e mensagens

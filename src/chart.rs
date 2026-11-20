@@ -269,7 +269,13 @@ impl Render for ChartView {
             )
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| this.drag(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.dragging = false))
-            .child(div().text_size(px(17.)).font_weight(FontWeight::BOLD).child(TITLE))
+            .child(
+                div()
+                    .text_center()
+                    .text_size(px(17.))
+                    .font_weight(FontWeight::BOLD)
+                    .child(TITLE),
+            )
             .child(body(&self.calc, W, H, Some(self.area.clone())))
     }
 }
