@@ -78,7 +78,7 @@ pub const RANGES: [[&str; 5]; 8] = [
 ];
 /// Legend under the table, one line: d with its example, a wide gap (about 5 tabs), div and mod.
 pub const RANGE_NOTE: [&str; 2] = [
-    "Legenda: d = BITBYTE \u{2212} S_F (Exemplo: no 4WAY sem timestamp S_F é 20000)",
+    "Legenda: d = BITBYTE \u{2212} S_F  (Exemplo: no 4WAY sem timestamp S_F é 20000)",
     "div e mod: quociente e resto da divisão inteira.",
 ];
 

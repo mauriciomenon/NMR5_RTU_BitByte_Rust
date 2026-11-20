@@ -99,15 +99,17 @@ pequeno fica a direita dos campos Escala e Valor; o botao Grafico abre o grande.
 5 pontos finas e claras, zero tracejado, e do valor atual um pontilhado vermelho fino de cada eixo ate o ponto. O
 ponto atual e desenhado por ultimo e maior, entao fica na frente quando cai sobre um dos 5 pontos.
 
-Janela do grafico: titulo "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia", a linha "Faixa: 4-20 mA
-Unipolar", "mín: 0  máx: 100", "BIAS: -25  SCALE: 100" (grupos a um tab), o grafico e embaixo "Valor Calculado:
+Janela do grafico: titulo "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia", o grafico, logo abaixo a linha "Faixa: 4-20 mA
+Unipolar", "mín: 0  máx: 100", "BIAS: -25  SCALE: 100" (grupos a um tab) e "Valor Calculado:
 INT16: ...  HEX16: ...  SCADA: ..." com os valores em vermelho. Numeros com no maximo 4 casas decimais. Caixa
-"Atualizar automaticamente" (marcada ao abrir): desmarcada, o grafico fica com os valores que tinha.
+"Atualizar automaticamente" (marcada ao abrir): desmarcada, o grafico fica com os valores que tinha. O ponto vermelho se
+arrasta com o mouse ao longo da reta (pega a 14 px dele), contagem a contagem, e atualiza a aba e os campos mesmo
+com a caixa desmarcada. O desenho nunca sai da area do grafico, e rotulos de eixo proximos demais sao omitidos.
 
 A "Tabela" abaixo tem a coluna Ponto (0%, 25%, 50%, 75%, 100% da faixa) e a linha "Atual", com o valor da
 calculadora na ordem do INT16 (sobre um dos pontos, a linha do ponto vira "Atual (0%)", por exemplo). Colunas
-"Valor de ENG" e "SCADA", valores centralizados com no maximo 4 casas decimais; legenda embaixo (13 px):
-"Legenda: Valor de ENG: Valor de Engenharia" e, dois tabs depois, "SCADA: SCADA (INT16 → ENG)".
+"Valor de ENG" e "SCADA", valores centralizados com no maximo 4 casas decimais; legenda embaixo (12 px):
+"Legenda: valor de ENG: Valor de Engenharia" e, dois tabs depois, "SCADA: SCADA (INT16 → ENG)".
 
 ## Pontos Digitais (conversor BITBYTE/PNTNO)
 
@@ -118,7 +120,7 @@ Abaixo, a tabela "Faixas definidas" na largura da janela, a meia distancia entre
 bloco "Referência", que fica no fim da aba. Colunas Tipo, S_F (escrito S com F subscrito: inicio da faixa BITBYTE,
 so nas linhas com d), BITBYTE, PNTNO e Equação. Numeros sem ponto nos milhares (o ponto confundia).
 Tabela em 13 px. Cada equacao numa linha, com os "=" alinhados e o d em italico; legenda embaixo, numa linha,
-em 13 px: "Legenda: d = BITBYTE − S_F (Exemplo: no 4WAY sem timestamp S_F é 20000)", uns 5 tabs, "div e mod:
+em 12 px: "Legenda: d = BITBYTE − S_F  (Exemplo: no 4WAY sem timestamp S_F é 20000)", uns 5 tabs, "div e mod:
 quociente e resto da divisão inteira."
 Na tela o nome e BITBYTE (nome historico); a
 coluna do banco continua BITBYT. Ate a 0.2.0 a tela chamava o BITBYT de "PTNO" e o PNTNO de "BitByte"; os numeros
@@ -168,7 +170,7 @@ T75A03 virou T075A003).
 
 Desde a 0.5.0 as colunas sao espacadas pelo centro: larguras iguais, e a coluna cujo texto precisa de mais fica com
 o que precisa (as outras dividem o resto). UTRs, canais e cabos todas centralizadas; nos cabos, um quadradinho de cor
-em tom sobrio a esquerda de cada nome de cor (Cor, P&B, Cor an.). Janela maximizada: o conteudo para em 1240 px de
+em tom sobrio a esquerda de cada nome de cor (Cor, P&B, Cor Anilha), alinhados na vertical. Janela maximizada: o conteudo para em 1240 px de
 largura, centralizado, e a aba Pontos Digitais para de crescer na altura em 680 px, para nao abrir vazios no meio.
 
 ## Registro de erro

@@ -10,9 +10,6 @@ pub const RTU_HEADERS: [&str; 8] = [
     "Cota [m]",
     "Eixo",
 ];
-pub const RTU_NOTE: &str =
-    "Obs: UTR506 e UTR506-1 atualmente utilizam o protocolo IEC 60870-5-104 e não IEC 60870-5-101.";
-
 pub const CHANNEL_HEADERS: [&str; 10] = [
     "UTR",
     "Logic",
@@ -25,11 +22,16 @@ pub const CHANNEL_HEADERS: [&str; 10] = [
     "IP",
     "Porta",
 ];
-pub const CHANNEL_NOTE: &str = "Fonte: database SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP).";
+/// Lines under the channel table (owner 20/11: the IEC 104 note moved here from the UTR tab; its UTRs get a "*").
+pub const CHANNEL_NOTES: [&str; 2] = [
+    "Fonte: database SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP).",
+    "Obs: UTR-506 e UTR-506-1 utilizam o protocolo IEC 60870-5-104 atualmente.",
+];
 
-pub const CABLE_HEADERS: [&str; 6] = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor an."];
+pub const CABLE_HEADERS: [&str; 6] = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor Anilha"];
 pub const CABLE_TITLE: &str = "Código e Cores dos Cabos de UTRs (6006-DC-7199-E R1)";
-/// Columns of the cable table that hold a color name (Cor, P&B, Cor an.): a small square of the color comes before it.
+/// Columns of the cable table that hold a color name (Cor, P&B, Cor Anilha): a small square of the color comes
+/// before it.
 pub const CABLE_COLOR_COLUMNS: [usize; 3] = [0, 1, 5];
 
 /// Sober tone of a cable color name, for the square beside it (owner 19/11: few, serious colors).
@@ -253,11 +255,18 @@ mod tests {
     }
 
     #[test]
-    fn rtu_note_text() {
+    fn channel_notes_text() {
         assert_eq!(
-            RTU_NOTE,
-            "Obs: UTR506 e UTR506-1 atualmente utilizam o protocolo IEC 60870-5-104 e não IEC 60870-5-101."
+            CHANNEL_NOTES[1],
+            "Obs: UTR-506 e UTR-506-1 utilizam o protocolo IEC 60870-5-104 atualmente."
         );
+        // The "*" of the table marks exactly the rows the note is about (the IEC 104 ones).
+        let marked: Vec<String> = channel_rows()
+            .into_iter()
+            .filter(|r| channel_tip(r).is_some())
+            .map(|r| r[0].clone())
+            .collect();
+        assert_eq!(marked, ["UTR506", "UTR506-1"]);
     }
 
     #[test]

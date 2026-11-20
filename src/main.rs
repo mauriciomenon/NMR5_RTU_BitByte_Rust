@@ -169,13 +169,14 @@ fn tab_table(tab: Tab) -> &'static str {
 const ANALOG_HEADERS: [&str; 6] = ["Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "SCADA"];
 /// Legend under the calculator table, two entries two tabs apart.
 const ANALOG_NOTE: [&str; 2] = [
-    "Legenda: Valor de ENG: Valor de Engenharia",
+    "Legenda: valor de ENG: Valor de Engenharia",
     "SCADA: SCADA (INT16 → ENG)",
 ];
 /// One tab of a legend line.
 const TAB_W: f32 = 32.;
-/// Text of the legends under the tables; the Pontos Digitais table itself is one size down (owner 20/11).
-const LEGEND_PX: f32 = 13.;
+/// Owner 20/11: every text under a table, legend, note, status message and the chart checkbox in the size of the
+/// Referência lines of Pontos Digitais; the Pontos Digitais table itself one size below the app's 14 px.
+const NOTE_PX: f32 = 12.;
 const RANGES_PX: f32 = 13.;
 /// Widest content of a tab (owner 19/11: a maximized window keeps the layout, the rest stays empty); the Pontos
 /// Digitais tab, which spreads its blocks over the height, also stops growing at MAX_TAB_H.
@@ -495,31 +496,32 @@ impl MainView {
             "Aviso" => WARN,
             _ => MUTED,
         };
+        // Owner 20/11: the message sits right of the result, after a comfortable gap, in a box of fixed height (two
+        // lines of note text), so a message coming or going never moves the rest of the tab.
         div()
             .flex()
-            .flex_col()
-            .gap_1()
+            .gap_3()
+            .items_center()
+            .child(div().w(px(150.)).font_weight(FontWeight::SEMIBOLD).child(label))
+            .child(self.copyable(&c.input, cx).w(px(170.)))
+            .child(
+                segment(id.into(), bitbyte::CONVERT, true)
+                    .on_click(cx.listener(move |this, _, _, cx| this.convert(to_pntno, cx))),
+            )
+            .child(self.copyable(&c.output, cx).w(px(170.)).font_weight(FontWeight::BOLD))
             .child(
                 div()
+                    .ml_3()
+                    .flex_1()
+                    .min_w_0()
+                    .h(px(30.))
                     .flex()
-                    .gap_3()
                     .items_center()
-                    .child(div().w(px(150.)).font_weight(FontWeight::SEMIBOLD).child(label))
-                    .child(self.copyable(&c.input, cx).w(px(170.)))
-                    .child(
-                        segment(id.into(), bitbyte::CONVERT, true)
-                            .on_click(cx.listener(move |this, _, _, cx| this.convert(to_pntno, cx))),
-                    )
-                    .child(self.copyable(&c.output, cx).w(px(170.)).font_weight(FontWeight::BOLD)),
+                    .text_size(px(NOTE_PX))
+                    .line_height(px(15.))
+                    .text_color(rgb(color))
+                    .when(!message.is_empty(), |d| d.child(format!("{title}: {message}"))),
             )
-            .when(!message.is_empty(), |d| {
-                d.child(
-                    div()
-                        .ml(px(162.))
-                        .text_color(rgb(color))
-                        .child(format!("{title}: {message}")),
-                )
-            })
     }
 
     fn render_bitbyte(&self, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
@@ -542,8 +544,8 @@ impl MainView {
             .child(
                 div()
                     .flex()
-                    .text_size(px(LEGEND_PX))
-                    .child(math(d, LEGEND_PX))
+                    .text_size(px(NOTE_PX))
+                    .child(math(d, NOTE_PX))
                     .child(div().w(px(5. * TAB_W)))
                     .child(div_mod),
             )
@@ -553,7 +555,7 @@ impl MainView {
                 div()
                     .flex()
                     .flex_col()
-                    .text_size(px(12.))
+                    .text_size(px(NOTE_PX))
                     .child(bitbyte::EXCEPTIONS)
                     .child(bitbyte::SCOPE_LINE),
             )
@@ -688,7 +690,7 @@ impl MainView {
                             ),
                     )
                     .when(chart_w >= 240., |d| {
-                        d.child(chart::body(&self.calc, chart_w, SMALL_CHART_H, true))
+                        d.child(chart::body(&self.calc, chart_w, SMALL_CHART_H, None))
                     }),
             )
             .child(
@@ -701,7 +703,7 @@ impl MainView {
                     .child(
                         div()
                             .flex()
-                            .text_size(px(LEGEND_PX))
+                            .text_size(px(NOTE_PX))
                             .child(ANALOG_NOTE[0])
                             .child(div().w(px(2. * TAB_W)))
                             .child(ANALOG_NOTE[1]),
@@ -722,7 +724,8 @@ impl MainView {
         let shown: data::Rows = rows
             .iter()
             .zip(&groups)
-            .map(|(row, group)| {
+            .enumerate()
+            .map(|(n, (row, group))| {
                 let mut row = row.clone();
                 if let Some(i) = group {
                     let mark = if self.open_groups.contains(i) {
@@ -731,6 +734,10 @@ impl MainView {
                         "\u{25b8}"
                     };
                     row[2] = format!("{mark} {}", row[2]);
+                }
+                // "*" on the IEC 104 UTRs, explained by the note under the table (screen only, not copied).
+                if id == T_CHANNELS && self.channels.get(n).and_then(|r| data::channel_tip(r)).is_some() {
+                    row[0].push('*');
                 }
                 row
             })
@@ -752,7 +759,20 @@ impl MainView {
         let fitted = fit_widths(&widths.iter().map(|w| w.0).collect::<Vec<_>>(), width - 2.);
         widths.iter_mut().zip(fitted).for_each(|(w, f)| w.0 = f);
         let formula = headers.iter().position(|h| h == "Equação");
-        let swatches = |c: usize| id == T_CABLES && data::CABLE_COLOR_COLUMNS.contains(&c);
+        // Owner 20/11: in a color column the squares line up vertically; square and name form one block as wide as the
+        // longest name of the column, left aligned inside and centered in the cell.
+        let color_block = |c: usize| {
+            (id == T_CABLES && data::CABLE_COLOR_COLUMNS.contains(&c)).then(|| {
+                let chars = rows
+                    .iter()
+                    .filter(|r| data::color_swatch(&r[c]).is_some())
+                    .map(|r| r[c].chars().count())
+                    .max()
+                    .unwrap_or(0);
+                // shortcut: 7.5 px per character of 14 px Segoe UI; a wrong guess moves the block, never the squares.
+                SWATCH + 8. + chars as f32 * 7.5
+            })
+        };
         let all = self.selection.is_some_and(|s| s.table == id && s.row.is_none());
         let body = shown.into_iter().enumerate().map(|(n, cells)| {
             let picked = self
@@ -766,12 +786,10 @@ impl MainView {
                 .border_color(rgb(BORDER))
                 .when(all, |d| d.bg(rgb(SELECTED)))
                 .children(cells.iter().zip(&widths).enumerate().map(|(c, (text, col))| {
-                    let content = if Some(c) == formula {
-                        Content::Equation
-                    } else if swatches(c) {
-                        Content::Color
-                    } else {
-                        Content::Plain
+                    let content = match color_block(c) {
+                        _ if Some(c) == formula => Content::Equation,
+                        Some(w) => Content::Color(w),
+                        None => Content::Plain,
                     };
                     cell(text, *col, content)
                         .when(picked == Some(c), |d| d.bg(rgb(SELECTED)))
@@ -871,10 +889,12 @@ impl MainView {
         &self,
         id: &'static str,
         title: Option<&'static str>,
-        note: Option<&'static str>,
+        notes: &[&'static str],
         width: f32,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
+        // Without notes, one empty note line keeps the table off the bottom edge of the window (owner 20/11).
+        let lines: &[&str] = if notes.is_empty() { &["\u{a0}"] } else { notes };
         div()
             .flex()
             .flex_col()
@@ -883,7 +903,14 @@ impl MainView {
             .gap_2()
             .children(title.map(section))
             .child(self.table_view(id, true, width, cx))
-            .children(note.map(|n| div().text_color(rgb(MUTED)).child(n)))
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .text_size(px(NOTE_PX))
+                    .text_color(rgb(MUTED))
+                    .children(lines.iter().map(|n| div().child(*n))),
+            )
     }
 }
 
@@ -1138,16 +1165,13 @@ impl Render for MainView {
             .map(|d| match self.tab {
                 Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
                 Tab::BitByte => d.child(self.render_bitbyte(width, cx).into_any_element()),
-                Tab::Rtu => d.child(
-                    self.render_plain(T_RTU, None, Some(data::RTU_NOTE), width, cx)
-                        .into_any_element(),
-                ),
+                Tab::Rtu => d.child(self.render_plain(T_RTU, None, &[], width, cx).into_any_element()),
                 Tab::Channels => d.child(
-                    self.render_plain(T_CHANNELS, None, Some(data::CHANNEL_NOTE), width, cx)
+                    self.render_plain(T_CHANNELS, None, &data::CHANNEL_NOTES, width, cx)
                         .into_any_element(),
                 ),
                 Tab::Cables => d.child(
-                    self.render_plain(T_CABLES, Some(data::CABLE_TITLE), None, width, cx)
+                    self.render_plain(T_CABLES, Some(data::CABLE_TITLE), &[], width, cx)
                         .into_any_element(),
                 ),
             });
@@ -1239,31 +1263,38 @@ enum Content {
     Plain,
     /// An equation of the ranges table (see `equation`).
     Equation,
-    /// A cable color name, after a small square of that color.
-    Color,
+    /// A cable color name after a small square of that color, in a block of the given width (same in the whole
+    /// column, so the squares line up).
+    Color(f32),
 }
+
+/// Side of the color square of the cable table.
+const SWATCH: f32 = 10.;
 
 fn cell(text: &str, (w, align): Col, content: Content) -> gpui::Div {
     // Values never wrap; the widths come from fit_widths.
     let cell = div().w(px(w)).flex_none().px_3().py_1().whitespace_nowrap();
     let cell = match (content, data::color_swatch(text)) {
         (Content::Equation, _) => cell.child(equation(text)),
-        (Content::Color, Some(color)) => cell.child(
-            div()
-                .flex()
-                .items_center()
-                .gap_2()
-                .when(align == data::Align::Center, |d| d.justify_center())
-                .child(
-                    div()
-                        .size(px(10.))
-                        .flex_none()
-                        .rounded(px(2.))
-                        .border_1()
-                        .border_color(rgb(BORDER))
-                        .bg(rgb(color)),
-                )
-                .child(text.to_string()),
+        (Content::Color(block), Some(color)) => cell.child(
+            div().flex().justify_center().child(
+                div()
+                    .w(px(block))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .gap_2()
+                    .child(
+                        div()
+                            .size(px(SWATCH))
+                            .flex_none()
+                            .rounded(px(2.))
+                            .border_1()
+                            .border_color(rgb(BORDER))
+                            .bg(rgb(color)),
+                    )
+                    .child(text.to_string()),
+            ),
         ),
         _ if text.contains("S_F") => {
             // S_F is only in the Pontos Digitais table.

@@ -15,7 +15,7 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   definidas", na largura da janela, fica a meia distancia entre o conversor e o bloco "Referência", que vai para o
   fim da aba. Colunas Tipo, S_F (S com F subscrito: inicio da faixa BITBYTE, so onde ha d), BITBYTE, PNTNO e
   "Equação"; tabela em 13 px, numeros sem ponto nos milhares; uma equacao por linha, "=" alinhados, d em italico:
-  PNTNO = 4096 + 16·(d div 8) + (d mod 8). Legenda numa linha, em 13 px: "Legenda: d = BITBYTE − S_F (Exemplo: no
+  PNTNO = 4096 + 16·(d div 8) + (d mod 8). Legenda numa linha: "Legenda: d = BITBYTE − S_F  (Exemplo: no
   4WAY sem timestamp S_F é 20000)" e, uns 5 tabs depois, "div e mod: quociente e resto da divisão inteira." Pseudo
   ponto: "PNTNO → BITBYTE é 0". Referência em 12 px: "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4,
   CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV." e embaixo "SDRM Seção 21 (ABB/Hitachi) e database
@@ -25,23 +25,32 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   UTRs, canais e cabos todas centralizadas.
 - Janela maximizada: o conteudo para em 1240 px de largura, centralizado, e a aba Pontos Digitais para de crescer na
   altura em 680 px (sem vazios no meio da tela).
-- Localizacao das UTRs: nota "Obs: UTR506 e UTR506-1 atualmente utilizam o protocolo IEC 60870-5-104 e não IEC 60870-5-101."; SOM com 3 digitos em cada numero, como no SSA (A01R01 → A001R001); "Casa de Força".
-- Cabos: quadradinho de cor em tom sobrio a esquerda de cada nome de cor (Cor, P&B, Cor an.), como na versao Web.
-- Canais e Protocolos (titulo da aba): nota "Fonte: database SCADA NMR5 de 2026-07-14 (...)"; IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
+- Localizacao das UTRs: SOM com 3 digitos em cada numero, como no SSA (A01R01 → A001R001); "Casa de Força".
+- Cabos: quadradinho de cor em tom sobrio a esquerda de cada nome de cor (Cor, P&B, Cor Anilha), como na versao Web,
+  com os quadradinhos alinhados na vertical (bloco do nome mais longo, centralizado na coluna); "Cor an." virou "Cor
+  Anilha"; uma linha vazia de nota entre a tabela e a borda da janela (tambem em Localizacao das UTRs).
+- Canais e Protocolos (titulo da aba): notas "Fonte: database SCADA NMR5 de 2026-07-14 (...)" e "Obs: UTR-506 e`n  UTR-506-1 utilizam o protocolo IEC 60870-5-104 atualmente.", com * no nome das duas na tabela; IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
 - Cabos: marcas ▸/▾ no numero do par; linhas de grupo e condutores abertos com o visual das linhas comuns.
 - Pontos Analógicos: campos mais estreitos e um grafico pequeno a direita deles, que acompanha o calculo; o botao
   Gráfico continua na linha do transdutor e abre o grande. Escala e Valor mais proximos entre si (16 px) que dos
   outros blocos (24 px). Rotulos "Valor de ENG mínimo", "Valor de ENG máximo" e "Valor de ENG"; BIAS e SCALE com
   borda de resultado. "Valores dentro da escala" em verde escuro, fora da escala em vermelho escuro. "Tabela de 5
   pontos" virou "Tabela", com a coluna Ponto (0% a 100%), a linha "Atual" com o valor calculado, colunas "Valor de
-  ENG" e "SCADA", no maximo 4 casas decimais, e a legenda (13 px) "Legenda: Valor de ENG: Valor de Engenharia" /
+  ENG" e "SCADA", no maximo 4 casas decimais, e a legenda "Legenda: valor de ENG: Valor de Engenharia" /
   "SCADA: SCADA (INT16 → ENG)".
 - Grafico (pequeno e grande): moldura fina em volta da area, zero tracejado e, do valor atual, um pontilhado vermelho
   fino de cada eixo ate o ponto; o ponto atual fica na frente quando cai sobre um dos 5 pontos. Janela do grafico:
   titulo "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"; linha "Faixa: ...  mín: ... máx: ...  BIAS: ...
   SCALE: ..." em tres grupos; embaixo "Valor Calculado: INT16 ... HEX16 ... SCADA ..." com os valores em vermelho; 4 casas
   decimais; caixa "Atualizar automaticamente" (desmarcada, o grafico fica parado).
-- Todas as abas: espaco entre a barra de abas e o primeiro conteudo.
+- Todas as abas: espaco entre a barra de abas e o primeiro conteudo. Textos embaixo das tabelas, legendas, mensagens
+  do conversor e a caixa do grafico em 12 px, como a Referencia.
+- Pontos Digitais: a mensagem (Resultado/Aviso/Erro) fica a direita do resultado, numa caixa de altura fixa; a tela
+  nao se mexe mais quando ela aparece.
+- Grafico: o ponto vermelho nunca sai da area do grafico (INT16 negativo no Unipolar alarga o eixo; o desenho e
+  recortado na area); rotulos dos eixos proximos demais sao omitidos (os das pontas ficam). Na janela: linha da Faixa
+  logo abaixo do grafico, valores calculados em vermelho e negrito, e o ponto vermelho se arrasta com o mouse ao longo
+  da reta (pega a 14 px dele), contagem a contagem, atualizando a aba e os campos.
 - Guia NMR5: figuras e tabelas cabem na largura da janela (a linha "4-20 mA a partir de 0 ..." passava da borda
   direita; agora o texto quebra dentro da celula), mais espaco em volta das caixas, botao "Abrir no navegador"
   (Ajuda > Guia no navegador) com a versao web, de texto selecionavel. Tabelas com fonte menor, titulo em
