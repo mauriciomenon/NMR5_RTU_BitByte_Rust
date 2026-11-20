@@ -553,14 +553,7 @@ impl MainView {
             )
             .child(div().flex_1())
             .child(section(bitbyte::REFERENCE_TITLE))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .text_size(px(NOTE_PX))
-                    .child(bitbyte::EXCEPTIONS)
-                    .child(bitbyte::SCOPE_LINE),
-            )
+            .child(note_line(bitbyte::SCOPE_LINE, bitbyte::EXCEPTIONS))
     }
 
     /// Show the computed texts; the field being typed already holds its own text.
@@ -692,20 +685,13 @@ impl MainView {
                             ),
                     )
                     .when(chart_w >= 240., |d| {
-                        // Owner 20/11: after one empty line, "BIAS: b  SCALE: s  (x, y)" centered under the chart.
+                        // Owner 20/11: "BIAS: b   SCALE: s   (x, y)" right under the chart, centered on the plot.
                         d.child(
                             div()
                                 .flex()
                                 .flex_col()
                                 .child(chart::body(&self.calc, chart_w, SMALL_CHART_H, None))
-                                .children(chart::caption(&self.calc).map(|text| {
-                                    div()
-                                        .mt(px(16.))
-                                        .w(px(chart_w))
-                                        .text_center()
-                                        .text_size(px(NOTE_PX))
-                                        .child(text)
-                                })),
+                                .children(chart::caption_line(&self.calc, chart_w)),
                         )
                     }),
             )
@@ -808,8 +794,8 @@ impl MainView {
                         None => Content::Plain,
                     };
                     cell(text, *col, content)
-                        // Owner 20/11: the values of the calculator row ("Atual") in bold, not its label.
-                        .when(id == T_ANALOG && c > 0 && cells[0].starts_with("Atual"), |d| {
+                        // Owner 20/11: the calculator row ("Atual"), label and values, in bold.
+                        .when(id == T_ANALOG && cells[0].starts_with("Atual"), |d| {
                             d.font_weight(FontWeight::BOLD)
                         })
                         .when(picked == Some(c), |d| d.bg(rgb(SELECTED)))
@@ -914,7 +900,11 @@ impl MainView {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         // Without notes, one empty note line keeps the table off the bottom edge of the window (owner 20/11).
-        let lines: &[&str] = if notes.is_empty() { &["\u{a0}"] } else { notes };
+        let (left, right) = match notes {
+            [] => ("\u{a0}", ""),
+            [one] => (*one, ""),
+            [left, right, ..] => (*left, *right),
+        };
         div()
             .flex()
             .flex_col()
@@ -923,14 +913,7 @@ impl MainView {
             .gap_2()
             .children(title.map(section))
             .child(self.table_view(id, true, width, cx))
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .text_size(px(NOTE_PX))
-                    .text_color(rgb(MUTED))
-                    .children(lines.iter().map(|n| div().child(*n))),
-            )
+            .child(note_line(left, right).text_color(rgb(MUTED)))
     }
 }
 
@@ -1020,6 +1003,18 @@ fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> gpui:
         let text = text.clone();
         cx.new(|_| Tip(text)).into()
     }
+}
+
+/// One note line under a block (owner 20/11): `left` at the left edge, `right` ending at the right edge; when both do
+/// not fit, `right` goes to the next line, still right aligned.
+fn note_line(left: &'static str, right: &'static str) -> gpui::Div {
+    div()
+        .flex()
+        .flex_wrap()
+        .gap_x(px(24.))
+        .text_size(px(NOTE_PX))
+        .child(div().child(left))
+        .child(div().ml_auto().child(right))
 }
 
 fn section(title: &'static str) -> gpui::Div {

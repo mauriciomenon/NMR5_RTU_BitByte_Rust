@@ -13,7 +13,7 @@ pub const INVALID_INPUT: &str = "Entrada inválida.";
 pub const TAB: &str = "Pontos Digitais";
 pub const TITLE: &str = "Conversão";
 pub const REFERENCE_TITLE: &str = "Referência";
-pub const SCOPE_LINE: &str = "SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.";
+pub const SCOPE_LINE: &str = "Fonte: SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.";
 pub const EXCEPTIONS: &str = "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), \
                               CD-01 (4WAY), ECCANDE e 765kV.";
 pub const TO_PNTNO: &str = "BITBYTE \u{2192} PNTNO";
@@ -428,7 +428,7 @@ mod tests {
         // Owner 2026-11-20: the informative messages (analog range, 2WAY block, pseudo point) are gone.
         assert_eq!(INVALID_INPUT, "Entrada inválida.");
         // Owner 2026-11-19: the reference says only these two lines (written, no tooltip).
-        assert_eq!(SCOPE_LINE, "SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.");
+        assert_eq!(SCOPE_LINE, "Fonte: SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.");
         assert_eq!(
             EXCEPTIONS,
             "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), \

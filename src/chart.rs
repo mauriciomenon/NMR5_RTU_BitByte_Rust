@@ -103,16 +103,31 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
     })
 }
 
-/// Line under the small chart: "BIAS: b  SCALE: s  (INT16, ENG)" of the calculated point, two spaces apart; without
-/// the point when its INT16 is invalid. None when the scale is invalid (the chart says so).
+/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, ENG)" of the calculated point, three spaces apart, in
+/// the number format of the calculator fields; without the point when its INT16 is invalid. None when the scale is
+/// invalid (the chart says so).
 pub fn caption(calc: &Calc) -> Option<String> {
     let (_, _, bias, scale) = calc.range().ok()?;
-    let mut text = format!("BIAS: {}  SCALE: {}", analog::fmt4(bias), analog::fmt4(scale));
+    let mut text = format!("BIAS: {}   SCALE: {}", analog::fmt_num(bias), analog::fmt_num(scale));
     if let Ok(raw) = analog::parse_int16(calc.text(Field::Int16)) {
         let eng = analog::eng_from_int16(bias, scale, raw);
-        text += &format!("  ({raw}, {})", analog::fmt4(eng));
+        text += &format!("   ({raw}, {})", analog::fmt_num(eng));
     }
     Some(text)
+}
+
+/// The caption right under a chart `w` px wide, bold, centered on the plot (not on the axis labels).
+pub fn caption_line(calc: &Calc, w: f32) -> Option<gpui::Div> {
+    caption(calc).map(|text| {
+        div()
+            .w(px(w))
+            .pl(px(LEFT))
+            .pr(px(RIGHT))
+            .text_center()
+            .text_size(px(crate::NOTE_PX))
+            .font_weight(FontWeight::BOLD)
+            .child(text)
+    })
 }
 
 /// Which labels at positions `pos` (pixels along one axis) stay: none closer than `gap` to another. The last one
@@ -484,10 +499,10 @@ mod tests {
         let mut calc = Calc::default();
         assert_eq!(
             caption(&calc).as_deref(),
-            Some("BIAS: -25  SCALE: 100  (6553, -0.0015)")
+            Some("BIAS: -25   SCALE: 100   (6553, -0.00152593)")
         );
         calc.edit(Field::Int16, "abc");
-        assert_eq!(caption(&calc).as_deref(), Some("BIAS: -25  SCALE: 100"));
+        assert_eq!(caption(&calc).as_deref(), Some("BIAS: -25   SCALE: 100"));
     }
 
     #[test]

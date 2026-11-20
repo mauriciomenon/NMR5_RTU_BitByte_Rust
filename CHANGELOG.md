@@ -38,8 +38,11 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   pontos" virou "Tabela", com a coluna Ponto (0% a 100%), a linha "Atual" com o valor calculado, colunas "Valor de
   ENG" e "SCADA", no maximo 4 casas decimais, e a legenda "Legenda: valor de ENG: Valor de Engenharia" /
   "SCADA: SCADA (INT16 → ENG)".
-- Pontos Analógicos: valores da linha "Atual" da tabela em negrito; abaixo do grafico pequeno, centralizado,
-  "BIAS: -25  SCALE: 100  (16383, 37.4981)" (ponto calculado).
+- Pontos Analógicos: linha "Atual" da tabela em negrito; logo abaixo do grafico pequeno, centralizada no grafico e em
+  negrito, "BIAS: -25   SCALE: 100   (16383, 37.4981)" (ponto calculado, no formato dos campos).
+- Notas numa linha: "Fonte: ..." a esquerda e "Obs. ..." / "Atenção: ..." a direita, em Canais e Protocolos (sem a
+  data da base) e na Referencia de Pontos Digitais ("Fonte: SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.").
+- Sobre: "Versão 0.5.0 - <commit> - <data>" (antes "build N (data)").
 - Grafico (pequeno e grande): moldura fina em volta da area, zero tracejado e, do valor atual, um pontilhado vermelho
   fino de cada eixo ate o ponto; o ponto atual fica na frente quando cai sobre um dos 5 pontos. Janela do grafico:
   titulo centralizado "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"; linha "Faixa: ...  mín: ... máx: ...  BIAS: ...

@@ -52,11 +52,11 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 source_id=$(git describe --tags --always --long 2>/dev/null || git rev-parse --short HEAD)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
-NMR5_BUILD_NUMBER=$(git rev-list --count HEAD)
+NMR5_BUILD_COMMIT=$(git rev-parse --short HEAD)
 NMR5_BUILD_DATE=$(date -u +%F)
 NMR5_RUSTC_VERSION=$rustc_version
-export NMR5_BUILD_NUMBER NMR5_BUILD_DATE NMR5_RUSTC_VERSION
-echo "Source: $source_id  versao $version  build $NMR5_BUILD_NUMBER ($NMR5_BUILD_DATE)  rustc $rustc_version"
+export NMR5_BUILD_COMMIT NMR5_BUILD_DATE NMR5_RUSTC_VERSION
+echo "Source: $source_id  versao $version - $NMR5_BUILD_COMMIT - $NMR5_BUILD_DATE  rustc $rustc_version"
 
 # Neutral paths in the binary (the last matching prefix wins, so the most specific ones come last).
 export RUSTFLAGS="--remap-path-prefix=$HOME=~ --remap-path-prefix=$cargo_home=cargo --remap-path-prefix=$rustup_home=rustup --remap-path-prefix=$root=$slug"

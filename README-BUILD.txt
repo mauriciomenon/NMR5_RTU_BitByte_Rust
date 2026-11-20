@@ -11,9 +11,9 @@ Nomes: todo produto comeca com nmr5-rtu-bitbyte-rust; a janela se chama "NMR5 RT
   confere que o binario nao tem dado pessoal e so no fim troca dist\<os>\<arch>\. Se algo falhar, os produtos
   anteriores ficam intactos em dist\.
 - Commite antes. Com alteracao nao commitada o comando para (codigo 2) e mostra os arquivos. Ele imprime
-  "Source: <tag>-<n>-g<commit>" (ou o commit) e "build N (AAAA-MM-DD)": N = git rev-list --count HEAD e a
-  data UTC, gravados no exe e mostrados em Ajuda > Sobre. Fora do comando oficial (cargo run) o Sobre diz
-  "build dev".
+  "Source: <tag>-<n>-g<commit>" (ou o commit); o commit curto e a data UTC vao para o exe e Ajuda > Sobre
+  mostra "Versão 0.5.0 - <commit> - AAAA-MM-DD". Fora do comando oficial (cargo run) o Sobre diz
+  "Versão 0.5.0 - dev".
 - Caminhos neutros: o comando passa --remap-path-prefix (pasta do usuario, ~/.cargo, ~/.rustup e a pasta do
   repo) e, no Windows, /PDBALTPATH:%_PDB% ao linker; o binario nao guarda C:\Users\<usuario> nem
   /home/<usuario>, e o comando falha (codigo 1) se achar um desses caminhos nele.
