@@ -24,6 +24,9 @@ const MUTED: u32 = 0x5b6773;
 const BORDER: u32 = 0xa9b2bd;
 const ACCENT: u32 = 0x2563eb;
 const ERROR: u32 = 0xb91c1c;
+/// Linux display warning (notice.rs).
+#[cfg(target_os = "linux")]
+const WARN: u32 = 0x92400e;
 // Status of the calculator: dark text with a light green or red tint (owner 19/11).
 const IN_SCALE: u32 = 0x2e6b3f;
 const OUT_OF_SCALE: u32 = 0x8f2d2d;
