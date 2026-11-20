@@ -145,7 +145,7 @@ const TABS: [(Tab, &str); 5] = [
     (Tab::Analog, "Pontos Analógicos"),
     (Tab::BitByte, bitbyte::TAB),
     (Tab::Rtu, "Localização das UTRs"),
-    (Tab::Channels, "Canais e protocolos"),
+    (Tab::Channels, "Canais e Protocolos"),
     (Tab::Cables, "Cabos"),
 ];
 
@@ -1231,7 +1231,7 @@ enum Content {
     Plain,
     /// An equation of the ranges table (see `equation`).
     Equation,
-    /// A cable color name, followed by a small square of that color.
+    /// A cable color name, after a small square of that color.
     Color,
 }
 
@@ -1246,7 +1246,6 @@ fn cell(text: &str, (w, align): Col, content: Content) -> gpui::Div {
                 .items_center()
                 .gap_2()
                 .when(align == data::Align::Center, |d| d.justify_center())
-                .child(text.to_string())
                 .child(
                     div()
                         .size(px(10.))
@@ -1255,7 +1254,8 @@ fn cell(text: &str, (w, align): Col, content: Content) -> gpui::Div {
                         .border_1()
                         .border_color(rgb(BORDER))
                         .bg(rgb(color)),
-                ),
+                )
+                .child(text.to_string()),
         ),
         _ if text.contains("S_F") => {
             cell.child(math(text, 14.).when(align == data::Align::Center, |d| d.justify_center()))

@@ -24,9 +24,9 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   UTRs, canais e cabos todas centralizadas.
 - Janela maximizada: o conteudo para em 1240 px de largura, centralizado, e a aba Pontos Digitais para de crescer na
   altura em 680 px (sem vazios no meio da tela).
-- Localizacao das UTRs: SOM com 3 digitos em cada numero, como no SSA (A01R01 → A001R001); "Casa de Força".
-- Cabos: quadradinho de cor em tom sobrio a direita de cada nome de cor (Cor, P&B, Cor an.).
-- Canais e protocolos: IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
+- Localizacao das UTRs: nota "Obs: UTR506 e UTR506-1 atualmente utilizam o protocolo IEC 60870-5-104 e não IEC 60870-5-101."; SOM com 3 digitos em cada numero, como no SSA (A01R01 → A001R001); "Casa de Força".
+- Cabos: quadradinho de cor em tom sobrio a esquerda de cada nome de cor (Cor, P&B, Cor an.), como na versao Web.
+- Canais e Protocolos (titulo da aba): nota "Fonte: database SCADA NMR5 de 2026-07-14 (...)"; IP e Porta sairam das colunas; viram dica na linha da UTR506 e UTR506-1 e "Copiar IP e porta".
 - Cabos: marcas ▸/▾ no numero do par; linhas de grupo e condutores abertos com o visual das linhas comuns.
 - Pontos Analógicos: campos mais estreitos e um grafico pequeno a direita deles, que acompanha o calculo; o botao
   Gráfico continua na linha do transdutor e abre o grande. Escala e Valor mais proximos entre si (16 px) que dos

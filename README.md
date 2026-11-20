@@ -162,7 +162,7 @@ T75A03 virou T075A003).
 
 Desde a 0.5.0 as colunas sao espacadas pelo centro: larguras iguais, e a coluna cujo texto precisa de mais fica com
 o que precisa (as outras dividem o resto). UTRs, canais e cabos todas centralizadas; nos cabos, um quadradinho de cor
-em tom sobrio a direita de cada nome de cor (Cor, P&B, Cor an.). Janela maximizada: o conteudo para em 1240 px de
+em tom sobrio a esquerda de cada nome de cor (Cor, P&B, Cor an.). Janela maximizada: o conteudo para em 1240 px de
 largura, centralizado, e a aba Pontos Digitais para de crescer na altura em 680 px, para nao abrir vazios no meio.
 
 ## Registro de erro

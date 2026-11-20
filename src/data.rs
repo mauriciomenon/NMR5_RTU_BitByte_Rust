@@ -10,8 +10,8 @@ pub const RTU_HEADERS: [&str; 8] = [
     "Cota [m]",
     "Eixo",
 ];
-pub const RTU_NOTE: &str = "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link \
-     mantidos são os do enlace anterior.";
+pub const RTU_NOTE: &str =
+    "Obs: UTR506 e UTR506-1 atualmente utilizam o protocolo IEC 60870-5-104 e não IEC 60870-5-101.";
 
 pub const CHANNEL_HEADERS: [&str; 10] = [
     "UTR",
@@ -25,11 +25,11 @@ pub const CHANNEL_HEADERS: [&str; 10] = [
     "IP",
     "Porta",
 ];
-pub const CHANNEL_NOTE: &str = "Fonte: base SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP).";
+pub const CHANNEL_NOTE: &str = "Fonte: database SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP).";
 
 pub const CABLE_HEADERS: [&str; 6] = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor an."];
 pub const CABLE_TITLE: &str = "Código e Cores dos Cabos de UTRs (6006-DC-7199-E R1)";
-/// Columns of the cable table that hold a color name (Cor, P&B, Cor an.): a small square of the color follows it.
+/// Columns of the cable table that hold a color name (Cor, P&B, Cor an.): a small square of the color comes before it.
 pub const CABLE_COLOR_COLUMNS: [usize; 3] = [0, 1, 5];
 
 /// Sober tone of a cable color name, for the square beside it (owner 19/11: few, serious colors).
@@ -256,8 +256,7 @@ mod tests {
     fn rtu_note_text() {
         assert_eq!(
             RTU_NOTE,
-            "Obs.: UTR506 e UTR506-1 utilizam o protocolo IEC 60870-5-104 (TCP); os valores de Link mantidos são os do \
-             enlace anterior."
+            "Obs: UTR506 e UTR506-1 atualmente utilizam o protocolo IEC 60870-5-104 e não IEC 60870-5-101."
         );
     }
 
