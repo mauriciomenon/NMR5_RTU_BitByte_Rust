@@ -270,10 +270,11 @@ fn pair(label: &str, value: String, color: u32) -> gpui::Div {
         )
 }
 
-/// One line of groups, one tab apart; the items of a group a few spaces apart.
+/// One centered line of groups (owner 20/11), one tab apart; the items of a group a few spaces apart.
 fn groups(list: Vec<Vec<gpui::Div>>) -> gpui::Div {
     div()
         .flex()
+        .justify_center()
         .items_center()
         .gap(px(GROUP_GAP))
         .children(list.into_iter().map(|items| div().flex().gap_3().children(items)))
@@ -474,7 +475,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
             vec![pair("HEX16:", analog::hex16(x as i64), ERROR)],
             vec![pair("SCADA:", analog::fmt4(y), ERROR)],
         ]),
-        None => div().child("INT16 inválido."),
+        None => div().text_center().child("INT16 inválido."),
     };
     root.child(plot_area).child(
         div()
