@@ -1005,16 +1005,15 @@ fn tip(text: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> gpui:
     }
 }
 
-/// One note line under a block (owner 20/11): `left` at the left edge, `right` ending at the right edge; when both do
-/// not fit, `right` goes to the next line, still right aligned.
+/// One note line under a block (owner 20/11): `left` at the left edge, `right` on the same line ending at the right
+/// edge (it wraps inside its own space only if the window is too narrow).
 fn note_line(left: &'static str, right: &'static str) -> gpui::Div {
     div()
         .flex()
-        .flex_wrap()
-        .gap_x(px(24.))
+        .gap_x(px(16.))
         .text_size(px(NOTE_PX))
-        .child(div().child(left))
-        .child(div().ml_auto().child(right))
+        .child(div().flex_none().child(left))
+        .child(div().flex_1().min_w_0().text_right().child(right))
 }
 
 fn section(title: &'static str) -> gpui::Div {
