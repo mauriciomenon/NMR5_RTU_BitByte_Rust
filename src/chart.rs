@@ -103,14 +103,15 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
     })
 }
 
-/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, ENG)" of the calculated point, three spaces apart, in
+/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)" of the calculator, three spaces apart, in
 /// the number format of the calculator fields; without the point when its INT16 is invalid. None when the scale is
 /// invalid (the chart says so).
 pub fn caption(calc: &Calc) -> Option<String> {
     let (_, _, bias, scale) = calc.range().ok()?;
     let mut text = format!("BIAS: {}   SCALE: {}", analog::fmt_num(bias), analog::fmt_num(scale));
-    if let Ok(raw) = analog::parse_int16(calc.text(Field::Int16)) {
-        let eng = analog::eng_from_int16(bias, scale, raw);
+    // The pair is the calculator's own INT16 and Valor de ENG (owner 20/11: 0, not the SCADA -0.00152593).
+    let eng = analog::parse_finite_float(calc.text(Field::Eng), "");
+    if let (Ok(raw), Ok(eng)) = (analog::parse_int16(calc.text(Field::Int16)), eng) {
         text += &format!("   ({raw}, {})", analog::fmt_num(eng));
     }
     Some(text)
@@ -497,10 +498,7 @@ mod tests {
     fn caption_of_the_small_chart() {
         // Default calculator: 4-20 mA, 0..100, ENG 0 (INT16 6553).
         let mut calc = Calc::default();
-        assert_eq!(
-            caption(&calc).as_deref(),
-            Some("BIAS: -25   SCALE: 100   (6553, -0.00152593)")
-        );
+        assert_eq!(caption(&calc).as_deref(), Some("BIAS: -25   SCALE: 100   (6553, 0)"));
         calc.edit(Field::Int16, "abc");
         assert_eq!(caption(&calc).as_deref(), Some("BIAS: -25   SCALE: 100"));
     }
