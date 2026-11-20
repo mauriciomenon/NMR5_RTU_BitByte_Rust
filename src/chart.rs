@@ -423,13 +423,13 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
         &labeled.iter().map(|l| plot.y(l.1)).collect::<Vec<_>>(),
         Y_LABEL_GAP * axis_px / 14.,
     );
-    // "INT16" and "mA" end just left of the first tick label (half its estimated width and a 6 px gap), so they
+    // "INT16" and "mA" end just left of the first tick label (half its estimated width and a 12 px gap), so they
     // never reach far into the fields beside the small chart nor overlap a long first number (-32768).
     let first_w = labeled
         .first()
         .map_or(0, |l| (format!("{}", l.0 as i64).len()).max(analog::fmt4(l.2).len())) as f32
         * char_w;
-    let names_right = (LEFT - first_w / 2. - 6.).max(0.);
+    let names_right = (LEFT - first_w / 2. - 12.).max(0.);
     // Vertical axis title (owner 20/11: "Valor no SCADA"); INT16 and mA rows left of the first tick label.
     let mut plot_area = div()
         .relative()
