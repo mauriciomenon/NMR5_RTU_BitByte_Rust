@@ -122,6 +122,8 @@ pub fn caption_line(calc: &Calc, w: f32) -> Option<gpui::Div> {
     caption(calc).map(|text| {
         div()
             .w(px(w))
+            // Owner 20/11: close to the mA row; the 11 px axis rows leave about 25 px of BOTTOM empty.
+            .mt(px(-18.))
             .pl(px(LEFT))
             .pr(px(RIGHT))
             .text_center()
