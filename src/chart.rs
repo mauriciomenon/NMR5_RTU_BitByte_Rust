@@ -125,10 +125,8 @@ fn spaced(pos: &[f32], gap: f32) -> Vec<bool> {
 
 pub struct ChartView {
     main: Entity<MainView>,
-    /// What the window draws: the calculator of the main window, copied on each change while `auto` is on.
+    /// What the window draws: the calculator of the main window, copied on each change.
     calc: Calc,
-    /// "Atualizar automaticamente": off, the chart keeps the values it had (dragging the point still updates both).
-    auto: bool,
     /// Window bounds of the plot area, written when it paints (the drag needs them).
     area: Rc<Cell<Option<Bounds<Pixels>>>>,
     dragging: bool,
@@ -149,7 +147,7 @@ pub fn open(
     {
         return handle;
     }
-    let bounds = Bounds::centered(None, size(px(W + 40.), px(H + 220.)), cx);
+    let bounds = Bounds::centered(None, size(px(W + 40.), px(H + 190.)), cx);
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
@@ -161,17 +159,14 @@ pub fn open(
     cx.open_window(options, |_, cx| {
         cx.new(|cx| {
             cx.observe(&main, |this: &mut ChartView, main, cx| {
-                if this.auto {
-                    this.calc = main.read(cx).calc.clone();
-                    cx.notify();
-                }
+                this.calc = main.read(cx).calc.clone();
+                cx.notify();
             })
             .detach();
             let calc = main.read(cx).calc.clone();
             ChartView {
                 main,
                 calc,
-                auto: true,
                 area: Rc::default(),
                 dragging: false,
             }
@@ -258,37 +253,6 @@ fn groups(list: Vec<Vec<gpui::Div>>) -> gpui::Div {
 
 impl Render for ChartView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let auto = self.auto;
-        let check = div()
-            .id("auto-update")
-            .flex()
-            .items_center()
-            .gap_2()
-            .text_size(px(crate::NOTE_PX))
-            .cursor_pointer()
-            .child(
-                div()
-                    .size(px(14.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_sm()
-                    .border_1()
-                    .border_color(rgb(if auto { ACCENT } else { BORDER }))
-                    .bg(rgb(if auto { ACCENT } else { 0xffffff }))
-                    .text_color(rgb(0xffffff))
-                    .text_size(px(11.))
-                    .when(auto, |d| d.child("\u{2713}")),
-            )
-            .child("Atualizar automaticamente")
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.auto = !this.auto;
-                // Back on: show the calculator as it is now.
-                if this.auto {
-                    this.calc = this.main.read(cx).calc.clone();
-                }
-                cx.notify();
-            }));
         div()
             .size_full()
             .p_5()
@@ -307,7 +271,6 @@ impl Render for ChartView {
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.dragging = false))
             .child(div().text_size(px(17.)).font_weight(FontWeight::BOLD).child(TITLE))
             .child(body(&self.calc, W, H, Some(self.area.clone())))
-            .child(check)
     }
 }
 

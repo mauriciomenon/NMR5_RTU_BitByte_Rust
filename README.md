@@ -101,10 +101,10 @@ ponto atual e desenhado por ultimo e maior, entao fica na frente quando cai sobr
 
 Janela do grafico: titulo "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia", o grafico, logo abaixo a linha "Faixa: 4-20 mA
 Unipolar", "mín: 0  máx: 100", "BIAS: -25  SCALE: 100" (grupos a um tab) e "Valor Calculado:
-INT16: ...  HEX16: ...  SCADA: ..." com os valores em vermelho. Numeros com no maximo 4 casas decimais. Caixa
-"Atualizar automaticamente" (marcada ao abrir): desmarcada, o grafico fica com os valores que tinha. O ponto vermelho se
-arrasta com o mouse ao longo da reta (pega a 14 px dele), contagem a contagem, e atualiza a aba e os campos mesmo
-com a caixa desmarcada. O desenho nunca sai da area do grafico, e rotulos de eixo proximos demais sao omitidos.
+INT16: ...  HEX16: ...  SCADA: ..." com os valores em vermelho. Numeros com no maximo 4 casas decimais. O grafico
+sempre acompanha a aba. O ponto vermelho se arrasta com o mouse ao longo da reta (pega a 14 px dele), contagem a
+contagem, e atualiza a aba e os campos. O desenho nunca sai da area do grafico, e rotulos de eixo proximos demais sao
+omitidos.
 
 A "Tabela" abaixo tem a coluna Ponto (0%, 25%, 50%, 75%, 100% da faixa) e a linha "Atual", com o valor da
 calculadora na ordem do INT16 (sobre um dos pontos, a linha do ponto vira "Atual (0%)", por exemplo). Colunas

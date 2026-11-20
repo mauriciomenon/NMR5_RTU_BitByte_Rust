@@ -174,7 +174,7 @@ const ANALOG_NOTE: [&str; 2] = [
 ];
 /// One tab of a legend line.
 const TAB_W: f32 = 32.;
-/// Owner 20/11: every text under a table, legend, note, status message and the chart checkbox in the size of the
+/// Owner 20/11: every text under a table, legend, note and status message in the size of the
 /// Referência lines of Pontos Digitais; the Pontos Digitais table itself one size below the app's 14 px.
 const NOTE_PX: f32 = 12.;
 const RANGES_PX: f32 = 13.;
@@ -483,7 +483,7 @@ impl MainView {
         )
     }
 
-    fn render_converter_line(&self, to_pntno: bool, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_converter_line(&self, to_pntno: bool, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
         let c = &self.converters[usize::from(!to_pntno)];
         let (label, id) = if to_pntno {
             (bitbyte::TO_PNTNO, "convert-to-pntno")
@@ -496,6 +496,8 @@ impl MainView {
             "Aviso" => WARN,
             _ => MUTED,
         };
+        // Label 150, two fields 170, Converter about 100, four 12 px gaps and the 12 px margin of the message.
+        let message_w = (width - 150. - 2. * 170. - 100. - 5. * 12.).max(120.);
         // Owner 20/11: the message sits right of the result, after a comfortable gap, in a box of fixed height (two
         // lines of note text), so a message coming or going never moves the rest of the tab.
         div()
@@ -517,11 +519,11 @@ impl MainView {
                     .h(px(30.))
                     .flex()
                     .items_center()
-                    // The text sits in a full-width block, so it wraps instead of widening the row.
+                    // A definite width (what the fields leave of the tab), so the text wraps instead of widening
+                    // the row; a flexible width is not passed to the text measure here.
                     .child(
                         div()
-                            .w_full()
-                            .min_w_0()
+                            .w(px(message_w))
                             .text_size(px(NOTE_PX))
                             .line_height(px(15.))
                             .text_color(rgb(color))
@@ -540,8 +542,8 @@ impl MainView {
             .max_h(px(MAX_TAB_H))
             .gap_2()
             .child(section(bitbyte::TITLE))
-            .child(self.render_converter_line(true, cx))
-            .child(self.render_converter_line(false, cx))
+            .child(self.render_converter_line(true, width, cx))
+            .child(self.render_converter_line(false, width, cx))
             // Owner 19/11: the ranges sit halfway between the converter and the reference, which is at the bottom.
             .child(div().flex_1())
             .child(section(bitbyte::RANGE_TITLE))

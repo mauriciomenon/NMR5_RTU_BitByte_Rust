@@ -42,9 +42,9 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   fino de cada eixo ate o ponto; o ponto atual fica na frente quando cai sobre um dos 5 pontos. Janela do grafico:
   titulo "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"; linha "Faixa: ...  mín: ... máx: ...  BIAS: ...
   SCALE: ..." em tres grupos; embaixo "Valor Calculado: INT16 ... HEX16 ... SCADA ..." com os valores em vermelho; 4 casas
-  decimais; caixa "Atualizar automaticamente" (desmarcada, o grafico fica parado).
-- Todas as abas: espaco entre a barra de abas e o primeiro conteudo. Textos embaixo das tabelas, legendas, mensagens
-  do conversor e a caixa do grafico em 12 px, como a Referencia.
+  decimais; o grafico sempre acompanha a aba.
+- Todas as abas: espaco entre a barra de abas e o primeiro conteudo. Textos embaixo das tabelas, legendas e mensagens
+  do conversor em 12 px, como a Referencia.
 - Pontos Digitais: a mensagem (Resultado/Aviso/Erro) fica a direita do resultado, numa caixa de altura fixa; a tela
   nao se mexe mais quando ela aparece.
 - Grafico: o ponto vermelho nunca sai da area do grafico (INT16 negativo no Unipolar alarga o eixo; o desenho e
