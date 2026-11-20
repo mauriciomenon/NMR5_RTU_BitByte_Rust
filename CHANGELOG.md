@@ -2,9 +2,6 @@
 
 ## 1.0.0 - 2026-11-20
 
-Nova interface, revisada com o dono em 19-20/11 a partir da prova de conceito 0.5.0 (nao publicada). A mesma
-interface vai para Python, C++, Java e Web, cada uma numa nova versao maior.
-
 - Copiar em tudo: menu Editar (Copiar Ctrl+C, Copiar tabela Ctrl+Shift+C em TSV que cola no Excel, Selecionar tudo
   Ctrl+A); clique seleciona a celula; clique direito em celulas (Copiar valor / linha / tabela), cabecalhos
   (Copiar cabecalho / tabela) e campos (Copiar valor). Duplo clique num campo seleciona o texto.
