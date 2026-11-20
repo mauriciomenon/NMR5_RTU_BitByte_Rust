@@ -1,8 +1,9 @@
 # Changelog
 
-## 0.5.0 - 2026-11-18
+## 1.0.0 - 2026-11-20
 
-Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai para Python, C++, Java e Web.
+Nova interface, revisada com o dono em 19-20/11 a partir da prova de conceito 1.0.0 (nao publicada). A mesma
+interface vai para Python, C++, Java e Web, cada uma numa nova versao maior.
 
 - Copiar em tudo: menu Editar (Copiar Ctrl+C, Copiar tabela Ctrl+Shift+C em TSV que cola no Excel, Selecionar tudo
   Ctrl+A); clique seleciona a celula; clique direito em celulas (Copiar valor / linha / tabela), cabecalhos
@@ -42,7 +43,7 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
   negrito, "BIAS: -25   SCALE: 100   (16383, 37.4981)" (ponto calculado, no formato dos campos).
 - Notas numa linha: "Fonte: ..." a esquerda e "Obs. ..." / "Atenção: ..." a direita, em Canais e Protocolos (sem a
   data da base) e na Referencia de Pontos Digitais ("Fonte: SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.").
-- Sobre: "Versão 0.5.0 - <commit> - <data>" (antes "build N (data)").
+- Sobre: "Versão 1.0.0 - commit <hash completo> - <data>" (antes "build N (data)").
 - Grafico (pequeno e grande): moldura fina em volta da area, zero tracejado e, do valor atual, um pontilhado vermelho
   fino de cada eixo ate o ponto; o ponto atual fica na frente quando cai sobre um dos 5 pontos. Janela do grafico:
   titulo centralizado "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"; linha "Faixa: ...  mín: ... máx: ...  BIAS: ...

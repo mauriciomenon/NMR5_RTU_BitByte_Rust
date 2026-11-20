@@ -52,7 +52,7 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 source_id=$(git describe --tags --always --long 2>/dev/null || git rev-parse --short HEAD)
 version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
-NMR5_BUILD_COMMIT=$(git rev-parse --short HEAD)
+NMR5_BUILD_COMMIT=$(git rev-parse HEAD)
 NMR5_BUILD_DATE=$(date -u +%F)
 NMR5_RUSTC_VERSION=$rustc_version
 export NMR5_BUILD_COMMIT NMR5_BUILD_DATE NMR5_RUSTC_VERSION

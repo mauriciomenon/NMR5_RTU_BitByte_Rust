@@ -20,11 +20,11 @@ pub fn window_title() -> String {
     format!("NMR5 RTU BitByte {APP_VERSION} - Rust")
 }
 
-/// "commit - AAAA-MM-DD" from the official build (the build_* scripts set the variables), else "dev". The Sobre
-/// window shows "Versão 0.5.0 - <commit> - <date>" (owner 20/11).
+/// "commit <full hash> - AAAA-MM-DD" from the official build (the build_* scripts set the variables), else "dev".
+/// The Sobre window shows "Versão 1.0.0 - commit <full hash> - <date>" (owner 20/11).
 pub fn build_label() -> String {
     match (option_env!("NMR5_BUILD_COMMIT"), option_env!("NMR5_BUILD_DATE")) {
-        (Some(c), Some(d)) => format!("{c} - {d}"),
+        (Some(c), Some(d)) => format!("commit {c} - {d}"),
         _ => "dev".into(),
     }
 }
@@ -73,7 +73,7 @@ mod tests {
             include_str!("../Cargo.toml").contains(&pin),
             "Cargo.toml must pin {pin}"
         );
-        assert_eq!(super::window_title(), "NMR5 RTU BitByte 0.5.0 - Rust");
+        assert_eq!(super::window_title(), "NMR5 RTU BitByte 1.0.0 - Rust");
         let label = super::build_label();
         assert!(label == "dev" || label.split(" - ").count() == 2, "{label}");
     }

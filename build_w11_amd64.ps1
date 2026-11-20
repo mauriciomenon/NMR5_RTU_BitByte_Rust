@@ -69,7 +69,7 @@ $source = git describe --tags --always --long 2>$null
 if (-not $source) { $source = git rev-parse --short HEAD }
 $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.+)"' | Select-Object -First 1).Matches[0].Groups[1].Value
 $rustc = ((rustc --version) -split " ")[1]
-$env:NMR5_BUILD_COMMIT = (git rev-parse --short HEAD).Trim()
+$env:NMR5_BUILD_COMMIT = (git rev-parse HEAD).Trim()
 $env:NMR5_BUILD_DATE = (Get-Date).ToUniversalTime().ToString("yyyy-MM-dd")
 $env:NMR5_RUSTC_VERSION = $rustc
 Write-Host "Source: $source  versao $version - $env:NMR5_BUILD_COMMIT - $env:NMR5_BUILD_DATE  rustc $rustc"
