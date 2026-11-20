@@ -70,7 +70,7 @@ pub const RANGES: [[&str; 5]; 8] = [
         "5632-6135",
         "PNTNO = 5632 + 16\u{b7}(d div 8) + (d mod 8)",
     ],
-    ["Pseudo ponto", "", "-", "7000-8192", "PNTNO \u{2192} BITBYTE é 0"],
+    ["Pseudoponto", "", "-", "7000-8192", "PNTNO \u{2192} BITBYTE é 0"],
 ];
 /// Legend under the table, one line: d with its example, a wide gap (about 5 tabs), div and mod.
 pub const RANGE_NOTE: [&str; 2] = [

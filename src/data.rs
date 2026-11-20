@@ -25,7 +25,7 @@ pub const CHANNEL_HEADERS: [&str; 10] = [
 /// Lines under the channel table (owner 20/11: the IEC 104 note moved here from the UTR tab; its UTRs get a "*").
 pub const CHANNEL_NOTES: [&str; 2] = [
     "Fonte: database SCADA NMR5 de 2026-07-14 (RANGER_SORTU + RANGER_SOPCP).",
-    "Obs: UTR-506 e UTR-506-1 utilizam o protocolo IEC 60870-5-104 atualmente.",
+    "Obs. UTR-506 e UTR-506-1 utilizam o protocolo IEC 60870-5-104 atualmente.",
 ];
 
 pub const CABLE_HEADERS: [&str; 6] = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor Anilha"];
@@ -258,7 +258,7 @@ mod tests {
     fn channel_notes_text() {
         assert_eq!(
             CHANNEL_NOTES[1],
-            "Obs: UTR-506 e UTR-506-1 utilizam o protocolo IEC 60870-5-104 atualmente."
+            "Obs. UTR-506 e UTR-506-1 utilizam o protocolo IEC 60870-5-104 atualmente."
         );
         // The "*" of the table marks exactly the rows the note is about (the IEC 104 ones).
         let marked: Vec<String> = channel_rows()

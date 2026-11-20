@@ -230,22 +230,31 @@ fn split_sign(s: &str) -> (bool, &str) {
 
 /// Decimal number; the comma is a decimal point (operators type PT-BR numbers).
 pub fn parse_finite_float(text: &str, field: &str) -> Result<f64, String> {
+    // Owner 20/11: short, no lecturing ("Valor de ENG inválido."); "Corrente (mA)" is feminine.
+    let invalid = || {
+        let adjective = if field.starts_with("Corrente") {
+            "inválida"
+        } else {
+            "inválido"
+        };
+        format!("{field} {adjective}.")
+    };
     let t = trim_py(text).replace(',', ".");
     let (_, body) = split_sign(&t);
     let digits = body.bytes().filter(u8::is_ascii_digit).count();
     let dots = body.bytes().filter(|b| *b == b'.').count();
     if digits == 0 || dots > 1 || digits + dots != body.len() {
-        return Err(format!("{field}: valor numérico inválido."));
+        return Err(invalid());
     }
-    let n: f64 = t.parse().map_err(|_| format!("{field}: valor numérico inválido."))?;
+    let n: f64 = t.parse().map_err(|_| invalid())?;
     if !n.is_finite() {
-        return Err(format!("{field}: valor deve ser um número finito."));
+        return Err(invalid());
     }
     Ok(n)
 }
 
 pub fn parse_int16(text: &str) -> Result<i64, String> {
-    let msg = || format!("INT16 deve ser um inteiro entre {RAW_MIN} e {RAW_MAX}.");
+    let msg = || format!("INT16 fora de {RAW_MIN} a {RAW_MAX}.");
     let t = trim_py(text);
     let (_, body) = split_sign(t);
     if body.is_empty() || !body.bytes().all(|b| b.is_ascii_digit()) {
@@ -260,7 +269,7 @@ pub fn parse_int16(text: &str) -> Result<i64, String> {
 
 /// 0x0000..0xffff, read as two's complement 16 bits.
 pub fn parse_hex16(text: &str) -> Result<i64, String> {
-    let msg = || "HEX16 deve estar entre 0x0000 e 0xffff.".to_string();
+    let msg = || "HEX16 fora de 0x0000 a 0xffff.".to_string();
     let lower = trim_py(text).to_ascii_lowercase();
     let (negative, body) = split_sign(&lower);
     let digits = body.strip_prefix("0x").unwrap_or(body);
@@ -379,7 +388,7 @@ impl Calc {
         let min = parse_finite_float(self.text(Field::Min), "Valor de ENG mínimo")?;
         let max = parse_finite_float(self.text(Field::Max), "Valor de ENG máximo")?;
         if (max - min).abs() <= 1e-12 {
-            return Err("Máximo deve ser diferente do mínimo".into());
+            return Err("Mínimo igual ao máximo.".into());
         }
         Ok(Scaling::new(self.transducer, self.polarity, min, max))
     }
@@ -402,7 +411,7 @@ impl Calc {
         let bias = parse_finite_float(self.text(Field::Bias), "BIAS")?;
         let scale = parse_finite_float(self.text(Field::Scale), "SCALE")?;
         if (scale - bias).abs() <= 1e-12 {
-            return Err("SCALE deve ser diferente de BIAS".into());
+            return Err("BIAS igual a SCALE.".into());
         }
         let (min, max) = range_from_bias_scale(self.transducer, self.polarity, bias, scale);
         self.put(Field::Min, fmt_g(min, 10));
@@ -448,11 +457,7 @@ impl Calc {
             }
         }
         self.status = if self.out_of_scale {
-            format!(
-                "Fora da escala do transdutor {} {}",
-                self.transducer.label(),
-                self.polarity.label()
-            )
+            format!("Fora da escala ({} {})", self.transducer.label(), self.polarity.label())
         } else {
             String::new()
         };
@@ -826,18 +831,16 @@ mod tests {
             "+",
             "\u{200b}7",
         ] {
-            assert!(
-                parse_int16(t).unwrap_err().starts_with("INT16 deve ser um inteiro"),
+            assert_eq!(parse_int16(t).unwrap_err(), "INT16 fora de -32768 a 32767.", "{t:?}");
+            assert_eq!(parse_hex16(t).unwrap_err(), "HEX16 fora de 0x0000 a 0xffff.", "{t:?}");
+            assert_eq!(
+                parse_finite_float(t, "Valor de ENG").unwrap_err(),
+                "Valor de ENG inválido.",
                 "{t:?}"
             );
-            assert!(
-                parse_hex16(t).unwrap_err().starts_with("HEX16 deve estar entre"),
-                "{t:?}"
-            );
-            assert!(
-                parse_finite_float(t, "Valor")
-                    .unwrap_err()
-                    .starts_with("Valor: valor numérico inválido"),
+            assert_eq!(
+                parse_finite_float(t, "Corrente (mA)").unwrap_err(),
+                "Corrente (mA) inválida.",
                 "{t:?}"
             );
         }

@@ -103,6 +103,18 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
     })
 }
 
+/// Line under the small chart: "BIAS: b  SCALE: s  (INT16, ENG)" of the calculated point, two spaces apart; without
+/// the point when its INT16 is invalid. None when the scale is invalid (the chart says so).
+pub fn caption(calc: &Calc) -> Option<String> {
+    let (_, _, bias, scale) = calc.range().ok()?;
+    let mut text = format!("BIAS: {}  SCALE: {}", analog::fmt4(bias), analog::fmt4(scale));
+    if let Ok(raw) = analog::parse_int16(calc.text(Field::Int16)) {
+        let eng = analog::eng_from_int16(bias, scale, raw);
+        text += &format!("  ({raw}, {})", analog::fmt4(eng));
+    }
+    Some(text)
+}
+
 /// Which labels at positions `pos` (pixels along one axis) stay: none closer than `gap` to another. The last one
 /// always stays, the first too unless it is the only one near the last; intermediate ones go first.
 fn spaced(pos: &[f32], gap: f32) -> Vec<bool> {
@@ -446,7 +458,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
             vec![pair("HEX16:", analog::hex16(x as i64), ERROR)],
             vec![pair("SCADA:", analog::fmt4(y), ERROR)],
         ]),
-        None => div().child("Valor Calculado: INT16 inválido na calculadora"),
+        None => div().child("INT16 inválido."),
     };
     root.child(plot_area).child(
         div()
@@ -463,7 +475,20 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
 
 #[cfg(test)]
 mod tests {
-    use super::spaced;
+    use super::{caption, spaced};
+    use nmr5_rtu_bitbyte_rust::analog::{Calc, Field};
+
+    #[test]
+    fn caption_of_the_small_chart() {
+        // Default calculator: 4-20 mA, 0..100, ENG 0 (INT16 6553).
+        let mut calc = Calc::default();
+        assert_eq!(
+            caption(&calc).as_deref(),
+            Some("BIAS: -25  SCALE: 100  (6553, -0.0015)")
+        );
+        calc.edit(Field::Int16, "abc");
+        assert_eq!(caption(&calc).as_deref(), Some("BIAS: -25  SCALE: 100"));
+    }
 
     #[test]
     fn axis_labels_never_overlap_and_keep_the_ends() {

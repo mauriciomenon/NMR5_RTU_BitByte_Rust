@@ -34,10 +34,12 @@ Prova de conceito de interface (TAREFA_rust_poc_ui.md); depois de aprovada, vai 
 - Pontos Analógicos: campos mais estreitos e um grafico pequeno a direita deles, que acompanha o calculo; o botao
   Gráfico continua na linha do transdutor e abre o grande. Escala e Valor mais proximos entre si (16 px) que dos
   outros blocos (24 px). Rotulos "Valor de ENG mínimo", "Valor de ENG máximo" e "Valor de ENG"; BIAS e SCALE com
-  borda de resultado. "Valores dentro da escala" em verde escuro, fora da escala em vermelho escuro. "Tabela de 5
+  borda de resultado. "Dentro da escala" em verde escuro, "Fora da escala (4-20 mA Unipolar)" em vermelho escuro; erros curtos, sem tom de instrucao ("Valor de ENG inválido.", "INT16 fora de -32768 a 32767.", "Mínimo igual ao máximo.", "BIAS igual a SCALE."). "Tabela de 5
   pontos" virou "Tabela", com a coluna Ponto (0% a 100%), a linha "Atual" com o valor calculado, colunas "Valor de
   ENG" e "SCADA", no maximo 4 casas decimais, e a legenda "Legenda: valor de ENG: Valor de Engenharia" /
   "SCADA: SCADA (INT16 → ENG)".
+- Pontos Analógicos: valores da linha "Atual" da tabela em negrito; abaixo do grafico pequeno, centralizado,
+  "BIAS: -25  SCALE: 100  (16383, 37.4981)" (ponto calculado).
 - Grafico (pequeno e grande): moldura fina em volta da area, zero tracejado e, do valor atual, um pontilhado vermelho
   fino de cada eixo ate o ponto; o ponto atual fica na frente quando cai sobre um dos 5 pontos. Janela do grafico:
   titulo centralizado "Pontos Analógicos: BIAS, SCALE e Valores de Engenharia"; linha "Faixa: ...  mín: ... máx: ...  BIAS: ...

@@ -624,7 +624,7 @@ impl MainView {
         });
         let status_color = if c.status.is_empty() { IN_SCALE } else { OUT_OF_SCALE };
         let status = if c.status.is_empty() {
-            "Valores dentro da escala".to_string()
+            "Dentro da escala".to_string()
         } else {
             c.status.clone()
         };
@@ -692,7 +692,21 @@ impl MainView {
                             ),
                     )
                     .when(chart_w >= 240., |d| {
-                        d.child(chart::body(&self.calc, chart_w, SMALL_CHART_H, None))
+                        // Owner 20/11: after one empty line, "BIAS: b  SCALE: s  (x, y)" centered under the chart.
+                        d.child(
+                            div()
+                                .flex()
+                                .flex_col()
+                                .child(chart::body(&self.calc, chart_w, SMALL_CHART_H, None))
+                                .children(chart::caption(&self.calc).map(|text| {
+                                    div()
+                                        .mt(px(16.))
+                                        .w(px(chart_w))
+                                        .text_center()
+                                        .text_size(px(NOTE_PX))
+                                        .child(text)
+                                })),
+                        )
                     }),
             )
             .child(
@@ -794,6 +808,10 @@ impl MainView {
                         None => Content::Plain,
                     };
                     cell(text, *col, content)
+                        // Owner 20/11: the values of the calculator row ("Atual") in bold, not its label.
+                        .when(id == T_ANALOG && c > 0 && cells[0].starts_with("Atual"), |d| {
+                            d.font_weight(FontWeight::BOLD)
+                        })
                         .when(picked == Some(c), |d| d.bg(rgb(SELECTED)))
                         .on_mouse_down(
                             MouseButton::Left,

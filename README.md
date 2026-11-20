@@ -64,8 +64,8 @@ oferece; la o programa usa o X11 do proprio WSLg.
 ## Pontos Analogicos (calculadora)
 
 Aba "Pontos Analógicos" desde a 0.5.0 (antes "Calculadora analogica"). Rotulos "Valor de ENG minimo", "Valor de ENG
-maximo" e "Valor de ENG"; BIAS e SCALE com borda de resultado (duas vezes mais grossa). "Valores dentro da escala" em
-verde escuro e "Fora da escala..." em vermelho escuro.
+maximo" e "Valor de ENG"; BIAS e SCALE com borda de resultado (duas vezes mais grossa). "Dentro da escala" em
+verde escuro e "Fora da escala (4-20 mA Unipolar)" em vermelho escuro. Erros curtos: "Valor de ENG inválido.", "INT16 fora de -32768 a 32767.", "HEX16 fora de 0x0000 a 0xffff.", "Mínimo igual ao máximo.", "BIAS igual a SCALE.".
 
 Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banco RANGER_SOANLG):
 
@@ -147,7 +147,7 @@ PNTNO 0-2047 (PNTNO → BITBYT) da o BITBYT do bloco 2WAY sem timestamp, com a m
 | 4WAY com timestamp | 25000 | 25000-25255 | 4608-5111 | PNTNO = 4608 + 16·(d div 8) + (d mod 8) |
 | LACH sem timestamp | 33000 | 33000-33255 | 5120-5623 | PNTNO = 5120 + 16·(d div 8) + (d mod 8) |
 | LACH com timestamp | 36000 | 36000-36255 | 5632-6135 | PNTNO = 5632 + 16·(d div 8) + (d mod 8) |
-| Pseudo ponto | | - | 7000-8192 | PNTNO → BITBYTE é 0 |
+| Pseudoponto | | - | 7000-8192 | PNTNO → BITBYTE é 0 |
 
 - PNTNO -> BITBYT: PNTNO impar em 0-4095 e os restos 8 a 15 de cada grupo de 16 dos blocos de 2 bits dao erro.
   Exemplos: 36086 <-> 5798, 36087 <-> 5799, 25133 <-> 4869, 25143 <-> 4887.
