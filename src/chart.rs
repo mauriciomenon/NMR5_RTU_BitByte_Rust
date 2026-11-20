@@ -397,29 +397,6 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
     )
     .size_full();
 
-    // Axis titles: ENG over the vertical axis; INT16 and mA rows left of the first tick label (as the C++ app).
-    let mut plot_area = div()
-        .relative()
-        .w(px(w))
-        .h(px(h))
-        .flex_none()
-        .child(chart)
-        .child(
-            div()
-                .id("eng-axis")
-                .absolute()
-                .left(px(LEFT))
-                .top(px(6.))
-                .font_weight(FontWeight::SEMIBOLD)
-                .tooltip(crate::tip(crate::ENG_TIP))
-                .child("ENG (SCADA)"),
-        )
-        .child(label(0., h - BOTTOM + 6., LEFT - 32., "INT16".into()).text_right())
-        .child(
-            label(0., h - BOTTOM + 24., LEFT - 32., "mA".into())
-                .text_right()
-                .text_color(rgb(MUTED)),
-        );
     // Labels: start of the line (INT16 0 = BIAS when unipolar) and the 5 points with their table eng values; labels
     // too close to another are left out (owner 20/11: no overlapping numbers on the axes).
     let xmin = plot.xmin;
@@ -434,16 +411,71 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
                 .filter_map(|r| Some((r.int16? as f64, r.scada_eng?, r.ma, r.eng))),
         )
         .collect();
-    let keep_x = spaced(&labeled.iter().map(|l| plot.x(l.0)).collect::<Vec<_>>(), X_LABEL_GAP);
-    let keep_y = spaced(&labeled.iter().map(|l| plot.y(l.1)).collect::<Vec<_>>(), Y_LABEL_GAP);
+    // Owner 20/11: smaller axis numbers in the small chart.
+    let axis_px: f32 = if full { 14. } else { 11. };
+    let char_w = axis_px * 0.6;
+    let row_gap = axis_px + 4.;
+    let keep_x = spaced(
+        &labeled.iter().map(|l| plot.x(l.0)).collect::<Vec<_>>(),
+        X_LABEL_GAP * axis_px / 14.,
+    );
+    let keep_y = spaced(
+        &labeled.iter().map(|l| plot.y(l.1)).collect::<Vec<_>>(),
+        Y_LABEL_GAP * axis_px / 14.,
+    );
+    // "INT16" and "mA" end just left of the first tick label (half its estimated width and a 6 px gap), so they
+    // never reach far into the fields beside the small chart nor overlap a long first number (-32768).
+    let first_w = labeled
+        .first()
+        .map_or(0, |l| (format!("{}", l.0 as i64).len()).max(analog::fmt4(l.2).len())) as f32
+        * char_w;
+    let names_right = (LEFT - first_w / 2. - 6.).max(0.);
+    // Vertical axis title (owner 20/11: "Valor no SCADA"); INT16 and mA rows left of the first tick label.
+    let mut plot_area = div()
+        .relative()
+        .w(px(w))
+        .h(px(h))
+        .flex_none()
+        .child(chart)
+        .child(
+            div()
+                .absolute()
+                .left(px(LEFT))
+                .top(px(6.))
+                .font_weight(FontWeight::SEMIBOLD)
+                .child("Valor no SCADA"),
+        )
+        .child(
+            label(0., h - BOTTOM + 6., names_right, "INT16".into())
+                .text_right()
+                .text_size(px(axis_px)),
+        )
+        .child(
+            label(0., h - BOTTOM + 6. + row_gap, names_right, "mA".into())
+                .text_right()
+                .text_size(px(axis_px))
+                .text_color(rgb(MUTED)),
+        );
     for (i, &(x, y, ma, eng)) in labeled.iter().enumerate() {
         if keep_x[i] {
             plot_area = plot_area
-                .child(label(plot.x(x) - 50., h - BOTTOM + 6., 100., format!("{}", x as i64)).text_color(rgb(TEXT)))
-                .child(label(plot.x(x) - 50., h - BOTTOM + 24., 100., analog::fmt4(ma)).text_color(rgb(MUTED)));
+                .child(
+                    label(plot.x(x) - 50., h - BOTTOM + 6., 100., format!("{}", x as i64))
+                        .text_size(px(axis_px))
+                        .text_color(rgb(TEXT)),
+                )
+                .child(
+                    label(plot.x(x) - 50., h - BOTTOM + 6. + row_gap, 100., analog::fmt4(ma))
+                        .text_size(px(axis_px))
+                        .text_color(rgb(MUTED)),
+                );
         }
         if keep_y[i] {
-            plot_area = plot_area.child(label(0., plot.y(y) - 9., LEFT - 8., analog::fmt4(eng)).text_right());
+            plot_area = plot_area.child(
+                label(0., plot.y(y) - axis_px * 0.65, LEFT - 8., analog::fmt4(eng))
+                    .text_right()
+                    .text_size(px(axis_px)),
+            );
         }
     }
     if !full {
