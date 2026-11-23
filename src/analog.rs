@@ -402,6 +402,10 @@ impl Calc {
 
     fn range_changed(&mut self) -> Result<(), String> {
         let (_, _, bias, scale) = self.range()?;
+        // A range near f64::MAX gives an infinite BIAS: a message, as the value fields, never a crash in fmt_g.
+        if !bias.is_finite() || !scale.is_finite() {
+            return Err("Resultado fora da faixa numérica.".into());
+        }
         self.put(Field::Bias, fmt_num(bias));
         self.put(Field::Scale, fmt_num(scale));
         Ok(())
@@ -414,6 +418,9 @@ impl Calc {
             return Err("BIAS igual a SCALE.".into());
         }
         let (min, max) = range_from_bias_scale(self.transducer, self.polarity, bias, scale);
+        if !min.is_finite() || !max.is_finite() {
+            return Err("Resultado fora da faixa numérica.".into());
+        }
         self.put(Field::Min, fmt_g(min, 10));
         self.put(Field::Max, fmt_g(max, 10));
         Ok(())
@@ -851,6 +858,13 @@ mod tests {
     fn numeric_overflow_and_zero_span() {
         let mut c = calc(Ma4To20, Unipolar, "0", "0.00000000001");
         c.edit(Field::Eng, &format!("1{}", "0".repeat(308))); // 1e308 * 16 / 1e-11 overflows
+        assert_eq!(c.status, "Resultado fora da faixa numérica.");
+        // A range or a BIAS near f64::MAX gave an infinite result that crashed fmt_g: now the same message.
+        let mut c = calc(Ma4To20, Unipolar, "0", "100");
+        c.edit(Field::Max, &format!("1{}", "0".repeat(308)));
+        assert_eq!(c.status, "Resultado fora da faixa numérica.");
+        let mut c = calc(Ma4To20, Unipolar, "0", "100");
+        c.edit(Field::Bias, &format!("-1{}", "0".repeat(308)));
         assert_eq!(c.status, "Resultado fora da faixa numérica.");
         for max in ["0.000000000001", "-0.000000000001", "0.0000000000001", "0"] {
             let c = calc(Ma4To20, Unipolar, "0", max);

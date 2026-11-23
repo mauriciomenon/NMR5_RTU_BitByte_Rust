@@ -16,6 +16,8 @@
 - Cinza: texto escuro na celula selecionada (branco nao se lia). Selecionar tudo tira as marcas do `Ir`.
 - Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).
 - Gruvbox: celula selecionada com fundo #504945 (amarelo legivel, 5,2:1; era 3,8:1).
+- Corrigido: valor enorme (perto de 1e308) em Valor de ENG maximo ou em BIAS fechava o app; agora mostra "Resultado
+  fora da faixa numerica.".
 - Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador e no menu do Linux.
 - Duplo clique numa celula copia o valor, como no app Python.
 - Clique no cabecalho ordena as tabelas de UTRs, canais e cabos, como no app Python: numeros pelo valor (`127,6`),
