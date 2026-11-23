@@ -355,7 +355,8 @@ impl MainView {
             .collect()
     }
 
-    /// "Ir" (or Enter in the search field): marks every cell of the rows on screen that holds the text.
+    /// "Ir" (or Enter in the search field): every cell of the rows on screen that holds the text gets the theme's
+    /// `found` text color, with no background.
     fn find(&mut self, cx: &mut Context<Self>) {
         let needle = search::fold(self.search.read(cx).content.trim());
         self.selection = None;
@@ -929,13 +930,14 @@ impl MainView {
                         Some(w) => Content::Color(w),
                         None => Content::Plain,
                     };
-                    let marked = picked == Some(c) || (id == T_RTU && self.found.contains(&(n, c)));
+                    let found = id == T_RTU && self.found.contains(&(n, c));
                     cell(text, *col, content)
                         // Owner 20/11: the calculator row ("Atual"), label and values, in bold.
                         .when(id == T_ANALOG && cells[0].starts_with("Atual"), |d| {
                             d.font_weight(FontWeight::BOLD)
                         })
-                        .when(marked, |d| {
+                        .when(found, |d| d.text_color(rgb(colors.found)))
+                        .when(picked == Some(c), |d| {
                             d.bg(rgb(colors.selected)).text_color(rgb(colors.selected_text))
                         })
                         .on_mouse_down(
@@ -1071,7 +1073,7 @@ impl MainView {
             .flex()
             .gap_2()
             .items_center()
-            .child(div().flex_1().child(self.search.clone()))
+            .child(self.copyable(&self.search, cx).flex_1())
             .child(
                 div()
                     .text_size(px(NOTE_PX))

@@ -7,7 +7,9 @@
   volta na proxima execucao.
 - Busca na aba Localizacao das UTRs, no mesmo lugar e formato do app Python: "Buscar na tabela" (com "×" para
   limpar), "Filtro ativo" e "Ir". Filtra por qualquer coluna sem diferenciar maiusculas nem acentos; "Ir" (ou
-  Enter) marca as celulas encontradas.
+  Enter) marca as celulas encontradas so pela cor do texto, sem fundo.
+- Clique direito no campo de busca: `Copiar valor`, como nos outros campos.
+- Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador e no menu do Linux.
 - Duplo clique numa celula copia o valor, como no app Python.
 - Arquivo > Limpar filtros/calculos.
 - Legenda da tabela de Pontos Analogicos: "Legenda: Valor de ENG → Valor de Engenharia".

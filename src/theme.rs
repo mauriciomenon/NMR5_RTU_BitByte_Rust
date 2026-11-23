@@ -32,6 +32,8 @@ pub struct Palette {
     pub header_text: u32,
     pub selected: u32,
     pub selected_text: u32,
+    /// Text of the cells "Ir" found, with no background (owner 23/11: a colored column was too much).
+    pub found: u32,
     /// Menu bar, open menus and hover texts; the Sobre and Gráfico windows.
     pub menu: u32,
     pub dialog: u32,
@@ -68,7 +70,7 @@ const fn dark_family(
     button: (u32, u32, u32),
     table: (u32, u32),
     header: (u32, u32),
-    selected: (u32, u32),
+    selected: (u32, u32, u32),
     colors: [u32; 8],
     accent: (u32, u32),
 ) -> Palette {
@@ -91,6 +93,7 @@ const fn dark_family(
         header_text: header.1,
         selected: selected.0,
         selected_text: selected.1,
+        found: selected.2,
         menu: bg,
         dialog: bg,
         primary,
@@ -118,7 +121,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             (0x3c3836, 0x665c54, 0x504945),
             (0x1d2021, 0x282828),
             (0x3c3836, 0xfbf1c7),
-            (0x665c54, 0xfabd2f),
+            (0x665c54, 0xfabd2f, 0xfabd2f),
             [
                 0x458588, 0xfbf1c7, 0x665c54, 0xbdae93, 0xb8bb26, 0xfb5a45, 0xfb5a45, 0x83a598,
             ],
@@ -136,7 +139,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             (0x4d5358, 0x626970, 0x5c646b),
             (0x151719, 0x1b1e20),
             (0x2f3438, 0xf1f3f5),
-            (0x005f88, 0xffffff),
+            (0x005f88, 0xffffff, 0x9cc1ff),
             [
                 0x3d6fd1, 0xffffff, 0x4c535a, 0xb8c0c7, 0x8fcf9f, 0xf08a8a, 0xf08a8a, 0x9cc1ff,
             ],
@@ -154,7 +157,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             (0xedf2f7, 0x9ca6b2, 0xe3e9f0),
             (0xf7f8fa, 0xeceff4),
             (0xe5eaf2, 0x1f2a32),
-            (0xa0b7d6, 0x1f2a32),
+            (0xa0b7d6, 0x1f2a32, 0x2563eb),
             [
                 0x2563eb, 0xffffff, 0xa9b2bd, 0x5b6773, 0x2e6b3f, 0x8f2d2d, 0xb91c1c, 0x1e3a8a,
             ],
@@ -172,7 +175,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             (0xf0f2f5, 0x8f969f, 0xdfe3e8),
             (0xf5f6f8, 0xedf0f3),
             (0xd2d8de, 0x20252b),
-            (0x8d99aa, 0xffffff),
+            (0x8d99aa, 0xffffff, 0x2563eb),
             [
                 0x4b6f8f, 0xffffff, 0x8f969f, 0x4a535c, 0x2e6b3f, 0x8f2d2d, 0xb91c1c, 0x2d4a63,
             ],
@@ -190,7 +193,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             (0x2f6891, 0x4e7ca4, 0x3e84ad),
             (0x163f5f, 0x194b75),
             (0x275f87, 0xecf4ff),
-            (0x2f6891, 0xecf4ff),
+            (0x2f6891, 0xecf4ff, 0xfabd2f),
             [
                 0x3e84ad, 0xffffff, 0x4d7190, 0xc3d7ea, 0x9fdcae, 0xffb0a8, 0xffb0a8, 0xcfe6ff,
             ],
@@ -208,7 +211,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             (0x44475a, 0x6272a4, 0x6272a4),
             (0x191a21, 0x21222c),
             (0x343746, 0xf8f8f2),
-            (0x44475a, 0xf1fa8c),
+            (0x44475a, 0xf1fa8c, 0xf1fa8c),
             [
                 0x6272a4, 0xf8f8f2, 0x6272a4, 0xc0c4d6, 0x50fa7b, 0xff5555, 0xff5555, 0x8be9fd,
             ],
@@ -237,6 +240,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             header_text: 0x1f2a32,
             selected: 0xdbe4f0,
             selected_text: 0x1f2a32,
+            found: 0x2563eb,
             menu: 0xffffff,
             dialog: 0xffffff,
             primary: 0x2563eb,
@@ -362,6 +366,11 @@ mod tests {
                 assert!(contrast(color, p.bg) >= 4.5, "{key} {color:06x}");
             }
             assert!(contrast(p.on_primary, p.primary) >= 3., "{key}");
+            // A found cell is told apart from the others by its text alone, on both row colors.
+            assert_ne!(p.found, p.text, "{key}");
+            for row in [p.table, p.table_alt] {
+                assert!(contrast(p.found, row) >= 3., "{key} found {:06x} on {row:06x}", p.found);
+            }
         }
     }
 
