@@ -11,7 +11,7 @@ use gpui::{
 };
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, Field, Polarity};
 
-use crate::{ACCENT, BORDER, ERROR, MUTED, MainView, TEXT};
+use crate::{MainView, p};
 
 /// Plot size in the chart window.
 pub const W: f32 = 760.;
@@ -258,16 +258,17 @@ fn label(x: f32, y: f32, w: f32, text: String) -> gpui::Div {
         .child(text)
 }
 
-/// "label value": label in bold; the calculated values in red and bold.
-fn pair(label: &str, value: String, color: u32) -> gpui::Div {
+/// "label value": label in bold; a calculated value (`calculated`) in the error color of the theme and bold.
+fn pair(label: &str, value: String, calculated: bool) -> gpui::Div {
     div()
         .flex()
         .gap_1()
         .child(div().font_weight(FontWeight::BOLD).child(label.to_string()))
         .child(
             div()
-                .text_color(rgb(color))
-                .when(color == ERROR, |d| d.font_weight(FontWeight::BOLD))
+                .when(calculated, |d| {
+                    d.text_color(rgb(p().error)).font_weight(FontWeight::BOLD)
+                })
                 .child(value),
         )
 }
@@ -290,8 +291,8 @@ impl Render for ChartView {
             .flex()
             .flex_col()
             .gap_4()
-            .bg(rgb(0xffffff))
-            .text_color(rgb(TEXT))
+            .bg(rgb(p().dialog))
+            .text_color(rgb(p().text))
             .font_family("Segoe UI")
             .text_size(px(14.))
             .on_mouse_down(
@@ -328,6 +329,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
     let full = area.is_some();
 
     let painted_points = points.clone();
+    let c = *p();
     let chart = canvas(
         |_, _, _| {},
         move |bounds: Bounds<Pixels>, _, window, _| {
@@ -354,31 +356,45 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
                 const SOLID: &[f32] = &[];
                 let (x0, x1, y0, y1) = (LEFT, plot.w - RIGHT, TOP, plot.h - BOTTOM);
                 for &(x, y, _) in &painted_points {
-                    stroke(1., SOLID, (plot.x(x), y0), (plot.x(x), y1), 0xe3e8ef, window);
-                    stroke(1., SOLID, (x0, plot.y(y)), (x1, plot.y(y)), 0xe3e8ef, window);
+                    stroke(1., SOLID, (plot.x(x), y0), (plot.x(x), y1), c.grid, window);
+                    stroke(1., SOLID, (x0, plot.y(y)), (x1, plot.y(y)), c.grid, window);
                 }
-                stroke(1., SOLID, (x0, y0), (x1, y0), BORDER, window);
-                stroke(1., SOLID, (x1, y0), (x1, y1), BORDER, window);
+                stroke(1., SOLID, (x0, y0), (x1, y0), c.line, window);
+                stroke(1., SOLID, (x1, y0), (x1, y1), c.line, window);
                 if plot.ymin < 0.0 && plot.ymax > 0.0 {
-                    stroke(1., &[4., 3.], (x0, plot.y(0.0)), (x1, plot.y(0.0)), MUTED, window);
+                    stroke(1., &[4., 3.], (x0, plot.y(0.0)), (x1, plot.y(0.0)), c.muted, window);
                 }
                 if plot.xmin < 0.0 {
-                    stroke(1., &[4., 3.], (plot.x(0.0), y0), (plot.x(0.0), y1), MUTED, window);
+                    stroke(1., &[4., 3.], (plot.x(0.0), y0), (plot.x(0.0), y1), c.muted, window);
                 }
                 // From each axis to the current value, so both readings show.
                 if let Some((x, y)) = current {
-                    stroke(1., &[1.5, 2.5], (plot.x(x), y1), (plot.x(x), plot.y(y)), ERROR, window);
-                    stroke(1., &[1.5, 2.5], (x0, plot.y(y)), (plot.x(x), plot.y(y)), ERROR, window);
+                    stroke(
+                        1.,
+                        &[1.5, 2.5],
+                        (plot.x(x), y1),
+                        (plot.x(x), plot.y(y)),
+                        c.error,
+                        window,
+                    );
+                    stroke(
+                        1.,
+                        &[1.5, 2.5],
+                        (x0, plot.y(y)),
+                        (plot.x(x), plot.y(y)),
+                        c.error,
+                        window,
+                    );
                 }
-                stroke(1.5, SOLID, (x0, y1), (x1, y1), TEXT, window);
-                stroke(1.5, SOLID, (x0, y0), (x0, y1), TEXT, window);
+                stroke(1.5, SOLID, (x0, y1), (x1, y1), c.text, window);
+                stroke(1.5, SOLID, (x0, y0), (x0, y1), c.text, window);
                 let [(ax, ay), (bx, by)] = line;
                 stroke(
                     2.5,
                     SOLID,
                     (plot.x(ax), plot.y(ay)),
                     (plot.x(bx), plot.y(by)),
-                    ACCENT,
+                    c.primary,
                     window,
                 );
                 let square = |x: f32, y: f32, half: f32, color: u32, w: &mut Window| {
@@ -388,11 +404,11 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
                     ));
                 };
                 for &(x, y, _) in &painted_points {
-                    square(plot.x(x), plot.y(y), 4.5, 0x1e3a8a, window);
+                    square(plot.x(x), plot.y(y), 4.5, c.point, window);
                 }
                 // Last, so on a table point the current value covers it (larger, in front).
                 if let Some((x, y)) = current {
-                    square(plot.x(x), plot.y(y), 6., ERROR, window);
+                    square(plot.x(x), plot.y(y), 6., c.error, window);
                 }
             });
         },
@@ -456,7 +472,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
             label(0., h - BOTTOM + 6. + row_gap, names_right, "mA".into())
                 .text_right()
                 .text_size(px(axis_px))
-                .text_color(rgb(MUTED)),
+                .text_color(rgb(c.muted)),
         );
     for (i, &(x, y, ma, eng)) in labeled.iter().enumerate() {
         if keep_x[i] {
@@ -464,12 +480,12 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
                 .child(
                     label(plot.x(x) - 50., h - BOTTOM + 6., 100., format!("{}", x as i64))
                         .text_size(px(axis_px))
-                        .text_color(rgb(TEXT)),
+                        .text_color(rgb(c.text)),
                 )
                 .child(
                     label(plot.x(x) - 50., h - BOTTOM + 6. + row_gap, 100., analog::fmt4(ma))
                         .text_size(px(axis_px))
-                        .text_color(rgb(MUTED)),
+                        .text_color(rgb(c.muted)),
                 );
         }
         if keep_y[i] {
@@ -489,25 +505,25 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
         vec![pair(
             "Faixa:",
             format!("{} {}", calc.transducer.label(), calc.polarity.label()),
-            TEXT,
+            false,
         )],
         vec![
-            pair("mín:", analog::fmt4(min), TEXT),
-            pair("máx:", analog::fmt4(max), TEXT),
+            pair("mín:", analog::fmt4(min), false),
+            pair("máx:", analog::fmt4(max), false),
         ],
         vec![
-            pair("BIAS:", analog::fmt4(bias), TEXT),
-            pair("SCALE:", analog::fmt4(scale), TEXT),
+            pair("BIAS:", analog::fmt4(bias), false),
+            pair("SCALE:", analog::fmt4(scale), false),
         ],
     ]);
     let now = match current {
         Some((x, y)) => groups(vec![
             vec![
                 div().font_weight(FontWeight::BOLD).child("Valor Calculado:"),
-                pair("INT16:", (x as i64).to_string(), ERROR),
+                pair("INT16:", (x as i64).to_string(), true),
             ],
-            vec![pair("HEX16:", analog::hex16(x as i64), ERROR)],
-            vec![pair("SCADA:", analog::fmt4(y), ERROR)],
+            vec![pair("HEX16:", analog::hex16(x as i64), true)],
+            vec![pair("SCADA:", analog::fmt4(y), true)],
         ]),
         None => div().text_center().child("INT16 inválido."),
     };
@@ -517,7 +533,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
             .flex_col()
             .gap_2()
             .border_t_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(c.line))
             .pt_2()
             .child(summary)
             .child(now),

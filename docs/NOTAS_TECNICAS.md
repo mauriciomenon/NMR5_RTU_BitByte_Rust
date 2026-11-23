@@ -58,7 +58,7 @@ a 70000 contra a regra antiga (888 entradas por sentido passam de erro para nume
 
 Vetores conferidos nos testes (`cargo test --release --lib`):
 - 4-20 mA 0..80: BIAS -20, SCALE 80; eng 0/20/40/60/80 -> 4/8/12/16/20 mA -> 6553/13106/19660/26213/32767.
-- Banco DB4: 4-20 0..100 -> -25/100; 4-20 -10..10 -> -15/10; 0-20 -36..36 -> -36/36.
+- Banco do SCADA: 4-20 0..100 -> -25/100; 4-20 -10..10 -> -15/10; 0-20 -36..36 -> -36/36.
 - Inverso: BIAS -25, SCALE 100, 4-20 -> 0..100.
 - Bipolar -80..80: -80/-40/0/40/80 -> -20/-10/0/10/20 mA -> -32768/-16384/0/16383/32767 (0x8000..0x7fff),
   BIAS 0, SCALE 80; INT16 de -20 a 20 mA (passo 0,1) igual a formula da planilha; -32768 e 0x8000 -> -20 mA, -80.

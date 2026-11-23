@@ -1,5 +1,18 @@
 # Changelog
 
+## Proxima versao - nao publicada
+
+- Temas como nos apps Python, Java e C++: Configuracoes > Tema com Gruvbox, Escuro, Claro, Cinza, Azul, Dracula e
+  Rust (o visual da 1.0.0, tema de uma primeira execucao); quadradinho a direita das abas troca o tema. A escolha
+  volta na proxima execucao.
+- Busca na aba Localizacao das UTRs, no mesmo lugar e formato do app Python: "Buscar na tabela" (com "×" para
+  limpar), "Filtro ativo" e "Ir". Filtra por qualquer coluna sem diferenciar maiusculas nem acentos; "Ir" (ou
+  Enter) marca as celulas encontradas.
+- Duplo clique numa celula copia o valor, como no app Python.
+- Arquivo > Limpar filtros/calculos.
+- Legenda da tabela de Pontos Analogicos: "Legenda: Valor de ENG → Valor de Engenharia".
+- Guia NMR5, README e notas sem o nome nem a data da copia do banco.
+
 ## 1.0.0 - 2026-11-20
 
 - Copiar em tudo: menu Editar (Copiar Ctrl+C, Copiar tabela Ctrl+Shift+C em TSV que cola no Excel, Selecionar tudo

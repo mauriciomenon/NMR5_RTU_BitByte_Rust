@@ -75,7 +75,7 @@ Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banc
 - SCALE e o maximo da faixa (Range sup) direto, nos dois tipos e no Bipolar, como no Java. Ate a 0.3.0 era
   recomposto como BIAS + inclinacao e perdia precisao em faixas extremas (4-20 mA, -10000000000000000..0.1 dava
   SCALE 0; agora 0.1).
-- Exemplo do banco DB4: 4-20 mA, 0..100 -> BIAS -25, SCALE 100 (abre assim). 4-20 mA -10..10 -> BIAS -15,
+- Exemplo do banco do SCADA: 4-20 mA, 0..100 -> BIAS -25, SCALE 100 (abre assim). 4-20 mA -10..10 -> BIAS -15,
   SCALE 10. 0-20 mA -36..36 -> BIAS -36, SCALE 36.
 - Caminho inverso: digitar BIAS e SCALE (do banco) da minimo e maximo para o transdutor escolhido.
 - Qualquer campo de valor (engenharia, mA, INT16, HEX16) recalcula os outros. Mudar um valor nunca apaga os
@@ -109,7 +109,7 @@ omitidos.
 A "Tabela" abaixo tem a coluna Ponto (0%, 25%, 50%, 75%, 100% da faixa) e a linha "Atual", com o valor da
 calculadora na ordem do INT16 (sobre um dos pontos, a linha do ponto vira "Atual (0%)", por exemplo). Colunas
 "Valor de ENG" e "SCADA", valores centralizados com no maximo 4 casas decimais; legenda embaixo (12 px):
-"Legenda: valor de ENG: Valor de Engenharia" e, dois tabs depois, "SCADA: SCADA (INT16 → ENG)".
+"Legenda: Valor de ENG → Valor de Engenharia" e, dois tabs depois, "SCADA: SCADA (INT16 → ENG)".
 
 ## Pontos Digitais (conversor BITBYTE/PNTNO)
 
@@ -135,8 +135,8 @@ especifico, o banco e a referencia. Na tela, no bloco Referência, em fonte de 1
 para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV." e, embaixo, "SDRM Seção 21
 (ABB/Hitachi) e database SCADA NMR5."
 
-PNTNO 0-2047 (PNTNO → BITBYT) da o BITBYT do bloco 2WAY sem timestamp, com a mensagem "Bloco 2WAY sem timestamp
-(Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
+PNTNO 0-2047 (PNTNO → BITBYTE) da o BITBYTE do bloco 2WAY sem timestamp. A unica mensagem do conversor e "Entrada
+inválida.".
 
 | Tipo | S_F | BITBYTE | PNTNO | Equação (d = BITBYTE - S_F) |
 |---|---|---|---|---|
@@ -154,6 +154,14 @@ PNTNO 0-2047 (PNTNO → BITBYT) da o BITBYT do bloco 2WAY sem timestamp, com a m
 - Com/sem timestamp e o nome do bloco no SDRM; o SOETYP do ponto esta no banco.
 - Mesma regra, textos e vetores de teste nas 5 versoes (Web, Python, Java, C++ e Rust).
 
+## Temas
+
+Configuracoes > Tema: Gruvbox, Escuro, Claro, Cinza, Azul, Dracula (os mesmos nomes e cores dos apps Python, Java
+e C++) e Rust (o visual deste app, o tema de uma primeira execucao). O quadradinho a direita das abas passa para o
+proximo tema. A escolha fica em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-rust.ini` (Windows) ou
+`~/.config/NMR5/nmr5-rtu-bitbyte-rust.ini` (Linux) e volta na proxima vez. O Guia NMR5 continua uma pagina clara
+em todos os temas.
+
 ## Guia NMR5
 
 Ajuda > Guia NMR5 abre o guia comum aos 5 apps (SDRM, conta do SCADA, blocos SOSTAT, exemplos resolvidos e
@@ -162,7 +170,17 @@ O conteudo (`assets/guia/guia.json`, formato `guia-nmr5/1`) e as figuras (`@2x`)
 
 ## Tabelas
 
-Localizacao das UTRs (66 linhas), Canais e protocolos (base de 2026-07-14) e Cabos (documento 6006-DC-7199-E R1;
+Busca (como no app Python): so a aba Localizacao das UTRs tem o campo "Buscar na tabela", acima da tabela. Digitar
+filtra as linhas por qualquer coluna, sem diferenciar maiusculas nem acentos ("forca" acha "Casa de Força");
+aparece "Filtro ativo" e o "×" do campo limpa. "Ir" (ou Enter) marca as celulas encontradas; Editar > Copiar
+copia as celulas marcadas.
+
+Copia: clique numa celula seleciona; duplo clique copia a celula. Clique direito na celula: Copiar valor, Copiar
+linha, Copiar tabela (e Copiar IP e porta nos canais IEC 104); no cabecalho: Copiar cabecalho, Copiar tabela.
+Editar: Copiar (Ctrl+C), Copiar tabela (Ctrl+Shift+C), Selecionar tudo (Ctrl+A). Arquivo > Limpar
+filtros/cálculos volta o conversor, a calculadora e a busca ao inicio.
+
+Localizacao das UTRs (66 linhas), Canais e protocolos (banco do SCADA) e Cabos (documento 6006-DC-7199-E R1;
 clique numa linha Laranja/Violeta abre os 9 condutores). Canais: tipo como na base (PCI = canal serial, TCP = canal
 de rede); Baud so em canal serial, IP e porta so em canal TCP. Os dados sao os mesmos arquivos `data/*.csv` da versao
 Python, embutidos no exe; desde a 1.0.0 o SOM tem 3 digitos em cada numero, como no SSA (A01R01 virou A001R001,

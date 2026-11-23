@@ -5,6 +5,8 @@ pub mod bitbyte;
 pub mod data;
 pub mod display;
 pub mod guide;
+pub mod search;
+pub mod theme;
 
 pub const APP_TITLE: &str = "NMR5 RTU BitByte (Rust)";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");

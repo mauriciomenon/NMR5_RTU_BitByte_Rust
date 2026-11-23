@@ -15,26 +15,16 @@ use gpui::{
 };
 use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
-use nmr5_rtu_bitbyte_rust::{bitbyte, data};
+use nmr5_rtu_bitbyte_rust::{bitbyte, data, search, theme};
 use std::collections::HashSet;
 
-const TEXT: u32 = 0x1f2a32;
-const MUTED: u32 = 0x5b6773;
-// Owner 19/11: stronger lines (was 0xc5ccd5).
-const BORDER: u32 = 0xa9b2bd;
-const ACCENT: u32 = 0x2563eb;
-const ERROR: u32 = 0xb91c1c;
-/// Linux display warning (notice.rs).
-#[cfg(target_os = "linux")]
-const WARN: u32 = 0x92400e;
-// Status of the calculator: dark text with a light green or red tint (owner 19/11).
-const IN_SCALE: u32 = 0x2e6b3f;
-const OUT_OF_SCALE: u32 = 0x8f2d2d;
-const SELECTED: u32 = 0xdbe4f0;
-const HOVER: u32 = 0xe8edf3;
+/// Colors of the theme on screen (Configurações > Tema).
+fn p() -> &'static theme::Palette {
+    theme::palette()
+}
+
 /// Hover text of every "ENG" (engineering units) label.
 const ENG_TIP: &str = "Unidades de Engenharia";
-const BACKGROUND: u32 = 0xf2f3f7;
 
 actions!(
     nmr5,
@@ -65,13 +55,23 @@ enum MenuAction {
     Guide,
     GuideBrowser,
     About,
+    Clear,
+    /// Configurações > Tema: opens the list of themes beside the menu.
+    Themes,
 }
 
 // GPUI on Windows draws no native menu bar (set_menus only stores the menus), so the app draws its own.
 // (label, shortcut, action); Exibir's tab entries take their labels from TABS. Each command is in one menu only.
+// Same menus as the Python app.
 type MenuItem = (&'static str, &'static str, MenuAction);
-const MENUS: [(&str, &[MenuItem]); 4] = [
-    ("Arquivo", &[("Sair", "Ctrl+Q", MenuAction::Quit)]),
+const MENUS: [(&str, &[MenuItem]); 5] = [
+    (
+        "Arquivo",
+        &[
+            ("Limpar filtros/cálculos", "", MenuAction::Clear),
+            ("Sair", "Ctrl+Q", MenuAction::Quit),
+        ],
+    ),
     (
         "Editar",
         &[
@@ -91,6 +91,7 @@ const MENUS: [(&str, &[MenuItem]); 4] = [
             ("Gráfico da escala", "Ctrl+G", MenuAction::Chart),
         ],
     ),
+    ("Configurações", &[("Tema", "\u{25b8}", MenuAction::Themes)]),
     (
         "Ajuda",
         &[
@@ -100,8 +101,16 @@ const MENUS: [(&str, &[MenuItem]); 4] = [
         ],
     ),
 ];
-const MENU_WIDTH: f32 = 80.;
+/// Width of each menu of the bar: 80 px, or what a longer name needs with 12 px on each side (as the Python app;
+/// GPUI draws "Configurações" about 5 px wider than Qt).
+const MENU_WIDTHS: [f32; 5] = [80., 80., 80., 116., 80.];
 const MENU_BAR_HEIGHT: f32 = 29.;
+/// Width of an open menu, and left edge of menu `i`.
+const DROPDOWN_W: f32 = 290.;
+
+fn menu_left(i: usize) -> f32 {
+    8. + MENU_WIDTHS[..i].iter().sum::<f32>()
+}
 
 fn bind_keys(cx: &mut App) {
     let ctx = Some("MainView");
@@ -171,7 +180,7 @@ fn tab_table(tab: Tab) -> &'static str {
 const ANALOG_HEADERS: [&str; 6] = ["Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "SCADA"];
 /// Legend under the calculator table, two entries two tabs apart.
 const ANALOG_NOTE: [&str; 2] = [
-    "Legenda: valor de ENG: Valor de Engenharia",
+    "Legenda: Valor de ENG \u{2192} Valor de Engenharia",
     "SCADA: SCADA (INT16 → ENG)",
 ];
 /// One tab of a legend line.
@@ -217,7 +226,12 @@ struct MainView {
     /// Indexes of the Laranja/Violeta cable rows shown open (9 conductors).
     open_groups: HashSet<usize>,
     selection: Option<Selection>,
+    /// Search field of the Localização das UTRs tab, and the cells "Ir" (or Enter) marked: (shown row, column).
+    search: Entity<TextInput>,
+    found: HashSet<(usize, usize)>,
     open_menu: Option<usize>,
+    /// Configurações > Tema open beside its menu.
+    themes_open: bool,
     /// Right-click menu: position and (label, text copied).
     context: Option<(Point<Pixels>, Vec<CopyItem>)>,
     chart_window: Option<WindowHandle<chart::ChartView>>,
@@ -266,6 +280,23 @@ impl MainView {
             .and_then(|i| args.get(i + 1)?.parse::<usize>().ok())
             .and_then(|i| TABS.get(i))
             .map_or(Tab::Analog, |t| t.0);
+        let search = cx.new(|cx| {
+            let mut input = TextInput::new("", cx);
+            input.placeholder = "Buscar na tabela".into();
+            input.clearable = true;
+            input
+        });
+        // Typing filters the rows; Enter marks the matching cells, as "Ir".
+        cx.subscribe(&search, |this: &mut MainView, _, _: &input::Changed, cx| {
+            this.found.clear();
+            this.selection = None;
+            cx.notify();
+        })
+        .detach();
+        cx.subscribe(&search, |this: &mut MainView, _, _: &input::Submitted, cx| {
+            this.find(cx)
+        })
+        .detach();
         MainView {
             focus: cx.focus_handle(),
             tab,
@@ -277,7 +308,10 @@ impl MainView {
             cables: data::cable_rows(),
             open_groups: HashSet::new(),
             selection: None,
+            search,
+            found: HashSet::new(),
             open_menu: None,
+            themes_open: false,
             context: None,
             chart_window: None,
             about_window: None,
@@ -309,6 +343,67 @@ impl MainView {
             .iter()
             .map(|(_, e)| e)
             .chain(self.converters.iter().flat_map(|c| [&c.input, &c.output]))
+            .chain(std::iter::once(&self.search))
+    }
+
+    /// UTR rows on screen: the ones with the text of the search field.
+    fn rtu_shown(&self, cx: &App) -> data::Rows {
+        let query = self.search.read(cx).content.to_string();
+        search::matching_rows(&self.rtu, &query)
+            .into_iter()
+            .map(|i| self.rtu[i].clone())
+            .collect()
+    }
+
+    /// "Ir" (or Enter in the search field): marks every cell of the rows on screen that holds the text.
+    fn find(&mut self, cx: &mut Context<Self>) {
+        let needle = search::fold(self.search.read(cx).content.trim());
+        self.selection = None;
+        self.found = if needle.is_empty() {
+            HashSet::new()
+        } else {
+            // shortcut: no scroll to the first mark; the filter already puts the matching rows at the top.
+            self.rtu_shown(cx)
+                .iter()
+                .enumerate()
+                .flat_map(|(r, row)| {
+                    (0..row.len())
+                        .map(move |c| (r, c))
+                        .filter(|&(_, c)| search::fold(&row[c]).contains(&needle))
+                })
+                .collect()
+        };
+        cx.notify();
+    }
+
+    /// Arquivo > Limpar filtros/cálculos: converter, calculator, search and selections back to the start.
+    fn clear(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        for c in &mut self.converters {
+            c.message = "";
+            c.input.update(cx, |i, cx| i.set_text("", cx));
+            c.output.update(cx, |i, cx| i.set_text("", cx));
+        }
+        self.calc = Calc::default();
+        self.sync_fields(cx);
+        self.search.update(cx, |i, cx| i.set_text("", cx));
+        self.found.clear();
+        self.selection = None;
+        window.focus(&self.focus);
+        cx.notify();
+    }
+
+    /// Configurações > Tema (and the theme square): show theme `index` in every window and keep it for the next run.
+    fn set_theme(&mut self, index: usize, cx: &mut Context<Self>) {
+        theme::set(index);
+        if let Some(dir) = theme::settings_dir()
+            && let Err(e) = theme::save(&dir, index)
+            && let Some(log) = nmr5_rtu_bitbyte_rust::log_dir()
+        {
+            nmr5_rtu_bitbyte_rust::append_log(&log, &format!("---- tema: {}: {e}", dir.display()));
+        }
+        self.open_menu = None;
+        self.themes_open = false;
+        cx.refresh_windows();
     }
 
     fn focused_input(&self, window: &Window, cx: &App) -> Option<Entity<TextInput>> {
@@ -332,7 +427,7 @@ impl MainView {
     }
 
     /// (headers, rows) of a table as copied: the values on screen, without the open/close marks.
-    fn table_data(&self, id: &str) -> (Vec<String>, data::Rows) {
+    fn table_data(&self, id: &str, cx: &App) -> (Vec<String>, data::Rows) {
         let strings = |h: &[&str]| h.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         match id {
             T_ANALOG => (strings(&ANALOG_HEADERS), analog_rows(&self.calc)),
@@ -340,7 +435,7 @@ impl MainView {
                 strings(&bitbyte::RANGE_HEADERS),
                 bitbyte::RANGES.iter().map(|r| strings(r)).collect(),
             ),
-            T_RTU => (strings(&data::RTU_HEADERS), self.rtu.clone()),
+            T_RTU => (strings(&data::RTU_HEADERS), self.rtu_shown(cx)),
             T_CHANNELS => (
                 strings(&data::CHANNEL_HEADERS[..data::CHANNEL_SHOWN]),
                 self.channels
@@ -355,24 +450,43 @@ impl MainView {
         }
     }
 
-    fn table_tsv(&self, id: &str) -> String {
-        let (headers, rows) = self.table_data(id);
+    fn table_tsv(&self, id: &str, cx: &App) -> String {
+        let (headers, rows) = self.table_data(id, cx);
         data::tsv(std::iter::once(headers.as_slice()).chain(rows.iter().map(Vec::as_slice)))
     }
 
+    /// Text of cell (row, col) of a table as copied, empty outside it.
+    fn cell_text(&self, id: &str, row: usize, col: usize, cx: &App) -> String {
+        let (_, rows) = self.table_data(id, cx);
+        rows.get(row).and_then(|r| r.get(col)).cloned().unwrap_or_default()
+    }
+
     /// Editar > Copiar (Ctrl+C outside a text field): the focused field's selection (or its whole text), else
-    /// the selected cell, else the selected table.
+    /// the selected cell, else the selected table, else the cells "Ir" marked (laid out by row, as the Python app).
     fn copy_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = if let Some(input) = self.focused_input(window, cx) {
             Some(input.read(cx).copy_text())
-        } else {
-            self.selection.map(|s| match s.row {
-                None => self.table_tsv(s.table),
-                Some(r) => {
-                    let (_, rows) = self.table_data(s.table);
-                    rows.get(r).and_then(|row| row.get(s.col)).cloned().unwrap_or_default()
-                }
+        } else if let Some(s) = self.selection {
+            Some(match s.row {
+                None => self.table_tsv(s.table, cx),
+                Some(r) => self.cell_text(s.table, r, s.col, cx),
             })
+        } else if self.tab == Tab::Rtu && !self.found.is_empty() {
+            let rows = self.rtu_shown(cx);
+            let mut marks: Vec<_> = self.found.iter().copied().collect();
+            marks.sort_unstable();
+            let mut lines: Vec<Vec<String>> = Vec::new();
+            let mut last = None;
+            for (r, c) in marks {
+                if last != Some(r) {
+                    lines.push(Vec::new());
+                    last = Some(r);
+                }
+                lines.last_mut().expect("a line per row").push(rows[r][c].clone());
+            }
+            Some(data::tsv(lines.iter().map(Vec::as_slice)))
+        } else {
+            None
         };
         if let Some(text) = text {
             cx.write_to_clipboard(ClipboardItem::new_string(text));
@@ -380,7 +494,7 @@ impl MainView {
     }
 
     fn copy_table(&mut self, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(self.table_tsv(tab_table(self.tab))));
+        cx.write_to_clipboard(ClipboardItem::new_string(self.table_tsv(tab_table(self.tab), cx)));
     }
 
     /// Editar > Selecionar tudo: the focused field's text, else the table of the tab.
@@ -405,10 +519,18 @@ impl MainView {
     }
 
     fn run(&mut self, action: MenuAction, window: &mut Window, cx: &mut Context<Self>) {
+        if action == MenuAction::Themes {
+            self.themes_open = true;
+            cx.notify();
+            return;
+        }
         self.open_menu = None;
+        self.themes_open = false;
         self.context = None;
         cx.notify();
         match action {
+            MenuAction::Themes => {}
+            MenuAction::Clear => self.clear(window, cx),
             MenuAction::Quit => cx.quit(),
             MenuAction::Copy => self.copy_selection(window, cx),
             MenuAction::CopyTable => self.copy_table(cx),
@@ -429,12 +551,12 @@ impl MainView {
 
     /// Right click on a cell: the cell is selected and the menu copies it, its row or the table.
     fn cell_context(&mut self, id: &'static str, row: usize, col: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (_, rows) = self.table_data(id);
+        let (_, rows) = self.table_data(id, cx);
         let Some(cells) = rows.get(row) else { return };
         let mut items = vec![
             ("Copiar valor", cells.get(col).cloned().unwrap_or_default()),
             ("Copiar linha", data::tsv([cells.as_slice()])),
-            ("Copiar tabela", self.table_tsv(id)),
+            ("Copiar tabela", self.table_tsv(id, cx)),
         ];
         if id == T_CHANNELS
             && let Some(r) = self.channels.get(row)
@@ -446,10 +568,10 @@ impl MainView {
     }
 
     fn header_context(&mut self, id: &'static str, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (headers, _) = self.table_data(id);
+        let (headers, _) = self.table_data(id, cx);
         let items = vec![
             ("Copiar cabeçalho", data::tsv([headers.as_slice()])),
-            ("Copiar tabela", self.table_tsv(id)),
+            ("Copiar tabela", self.table_tsv(id, cx)),
         ];
         self.open_context(at, items, cx);
     }
@@ -523,7 +645,7 @@ impl MainView {
                             .w(px(message_w))
                             .text_size(px(NOTE_PX))
                             .line_height(px(15.))
-                            .text_color(rgb(ERROR))
+                            .text_color(rgb(p().error))
                             .child(message),
                     ),
             )
@@ -587,7 +709,7 @@ impl MainView {
             .child(
                 div()
                     .id(field_label(f))
-                    .text_color(rgb(MUTED))
+                    .text_color(rgb(p().muted))
                     .when(field_label(f).contains("ENG"), |d| d.tooltip(tip(ENG_TIP)))
                     .child(field_label(f)),
             )
@@ -618,7 +740,7 @@ impl MainView {
                 this.sync_fields(cx);
             }))
         });
-        let status_color = if c.status.is_empty() { IN_SCALE } else { OUT_OF_SCALE };
+        let status_color = if c.status.is_empty() { p().ok } else { p().bad };
         let status = if c.status.is_empty() {
             "Dentro da escala".to_string()
         } else {
@@ -719,7 +841,8 @@ impl MainView {
     /// A table `width` px wide whose cells can be selected (click) and copied (right click, Editar menu). Scrolling
     /// tables fill the height left; the others take their rows' height.
     fn table_view(&self, id: &'static str, scroll: bool, width: f32, cx: &mut Context<Self>) -> gpui::Div {
-        let (headers, rows) = self.table_data(id);
+        let (headers, rows) = self.table_data(id, cx);
+        let colors = p();
         let groups: Vec<Option<usize>> = if id == T_CABLES {
             self.cable_shown().into_iter().map(|(g, _)| g).collect()
         } else {
@@ -779,33 +902,51 @@ impl MainView {
             })
         };
         let all = self.selection.is_some_and(|s| s.table == id && s.row.is_none());
+        let row_count = shown.len();
         let body = shown.into_iter().enumerate().map(|(n, cells)| {
             let picked = self
                 .selection
                 .and_then(|s| (s.table == id && s.row == Some(n)).then_some(s.col));
+            // Every other row in the theme's second row color (the Rust theme has one color), as the Python app. The
+            // line between two rows is the top border of the lower one: a row's own background never covers it (a
+            // bottom border at a fractional position was painted over by the next row's background).
             let row = div()
                 .id((id, n))
                 .flex()
                 .flex_none()
-                .border_b_1()
-                .border_color(rgb(BORDER))
-                .when(all, |d| d.bg(rgb(SELECTED)))
+                .border_color(rgb(colors.line))
+                .when(n > 0, |d| d.border_t_1())
+                .when(n + 1 == row_count, |d| d.border_b_1())
+                .when(n % 2 == 1 && colors.table_alt != colors.table, |d| {
+                    d.bg(rgb(colors.table_alt))
+                })
+                .when(all, |d| {
+                    d.bg(rgb(colors.selected)).text_color(rgb(colors.selected_text))
+                })
                 .children(cells.iter().zip(&widths).enumerate().map(|(c, (text, col))| {
                     let content = match color_block(c) {
                         _ if Some(c) == formula => Content::Equation,
                         Some(w) => Content::Color(w),
                         None => Content::Plain,
                     };
+                    let marked = picked == Some(c) || (id == T_RTU && self.found.contains(&(n, c)));
                     cell(text, *col, content)
                         // Owner 20/11: the calculator row ("Atual"), label and values, in bold.
                         .when(id == T_ANALOG && cells[0].starts_with("Atual"), |d| {
                             d.font_weight(FontWeight::BOLD)
                         })
-                        .when(picked == Some(c), |d| d.bg(rgb(SELECTED)))
+                        .when(marked, |d| {
+                            d.bg(rgb(colors.selected)).text_color(rgb(colors.selected_text))
+                        })
                         .on_mouse_down(
                             MouseButton::Left,
-                            cx.listener(move |this, _, window, cx| {
+                            cx.listener(move |this, e: &MouseDownEvent, window, cx| {
                                 this.select_cell(id, n, c, window, cx);
+                                // A double click copies the cell, as the Python app.
+                                if e.click_count >= 2 {
+                                    let text = this.cell_text(id, n, c, cx);
+                                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                                }
                             }),
                         )
                         .on_mouse_down(
@@ -844,9 +985,10 @@ impl MainView {
             .flex()
             .flex_none()
             .border_b_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(colors.line))
             .font_weight(FontWeight::BOLD)
-            .bg(rgb(HOVER))
+            .bg(rgb(colors.header))
+            .text_color(rgb(colors.header_text))
             .children(headers.iter().zip(&widths).enumerate().map(|(i, (text, col))| {
                 let c = cell(text, *col, Content::Plain);
                 if text.contains("ENG") {
@@ -863,8 +1005,8 @@ impl MainView {
             .flex()
             .flex_col()
             .border_1()
-            .border_color(rgb(BORDER))
-            .bg(rgb(0xffffff))
+            .border_color(rgb(colors.line))
+            .bg(rgb(colors.table))
             .when(id == T_RANGES, |d| d.text_size(px(RANGES_PX)))
             .child(header);
         if scroll {
@@ -884,6 +1026,7 @@ impl MainView {
     }
 
     fn select_cell(&mut self, id: &'static str, row: usize, col: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.found.clear();
         self.selection = Some(Selection {
             table: id,
             row: Some(row),
@@ -915,8 +1058,33 @@ impl MainView {
             .min_h_0()
             .gap_2()
             .children(title.map(section))
+            .when(id == T_RTU, |d| d.child(self.search_row(cx)))
             .child(self.table_view(id, true, width, cx))
-            .child(note_line(left, right).text_color(rgb(MUTED)))
+            .child(note_line(left, right).text_color(rgb(p().muted)))
+    }
+
+    /// Search of the Localização das UTRs tab, as the Python app: the field, "Filtro ativo" while it filters (its
+    /// room kept when hidden, so nothing moves) and "Ir", 8 px apart, above the table.
+    fn search_row(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let active = !self.search.read(cx).content.trim().is_empty();
+        div()
+            .flex()
+            .gap_2()
+            .items_center()
+            .child(div().flex_1().child(self.search.clone()))
+            .child(
+                div()
+                    .text_size(px(NOTE_PX))
+                    .when(!active, |d| d.text_color(gpui::transparent_black()))
+                    .child("Filtro ativo"),
+            )
+            .child(
+                segment("search-go".into(), "Ir", false)
+                    .w(px(42.))
+                    .flex()
+                    .justify_center()
+                    .on_click(cx.listener(|this, _, _, cx| this.find(cx))),
+            )
     }
 }
 
@@ -988,12 +1156,12 @@ impl Render for Tip {
             .max_w(px(560.))
             .px_2()
             .py_1()
-            .bg(rgb(0xffffff))
+            .bg(rgb(p().menu))
             .border_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(p().line))
             .rounded_sm()
             .shadow_md()
-            .text_color(rgb(TEXT))
+            .text_color(rgb(p().text))
             .font_family("Segoe UI")
             .text_size(px(14.))
             .child(self.0.clone())
@@ -1024,63 +1192,78 @@ fn section(title: &'static str) -> gpui::Div {
         .mt_1()
         .font_weight(FontWeight::BOLD)
         .border_b_1()
-        .border_color(rgb(BORDER))
+        .border_color(rgb(p().line))
         .child(title)
 }
 
+/// Button in the colors of the theme on screen: filled with the primary color when chosen (`active`).
 fn segment(id: SharedString, label: &'static str, active: bool) -> Stateful<gpui::Div> {
+    segment_with(p(), id, label, active)
+}
+
+/// Button in the colors of `colors` (the guide window keeps the light ones in every theme).
+fn segment_with(colors: &theme::Palette, id: SharedString, label: &'static str, active: bool) -> Stateful<gpui::Div> {
+    let hover = colors.hover;
     div()
         .id(id)
         .px_3()
         .py_1()
         .rounded_sm()
         .border_1()
-        .border_color(rgb(if active { ACCENT } else { BORDER }))
-        .bg(rgb(if active { ACCENT } else { 0xffffff }))
-        .text_color(rgb(if active { 0xffffff } else { TEXT }))
+        .border_color(rgb(if active { colors.primary } else { colors.button_border }))
+        .bg(rgb(if active { colors.primary } else { colors.button }))
+        .text_color(rgb(if active { colors.on_primary } else { colors.text }))
+        .when(!active, |d| d.hover(move |s| s.bg(rgb(hover))))
         .cursor_pointer()
         .child(label)
 }
 
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = p();
+        let (hover, selected) = (colors.hover, colors.selected);
         // GPUI on Windows draws no native menu bar, so the menu is drawn here.
         let menu_bar = div()
             .flex()
             .px_2()
             .h(px(MENU_BAR_HEIGHT))
             .items_center()
-            .bg(rgb(0xffffff))
+            .bg(rgb(colors.menu))
             .border_b_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(colors.line))
             .children(MENUS.iter().enumerate().map(|(i, (title, _))| {
                 div()
                     .id(*title)
-                    .w(px(MENU_WIDTH))
+                    .w(px(MENU_WIDTHS[i]))
                     .px_3()
                     .py_1()
+                    .whitespace_nowrap()
                     .cursor_pointer()
-                    .when(self.open_menu == Some(i), |d| d.bg(rgb(SELECTED)))
-                    .hover(|s| s.bg(rgb(HOVER)))
+                    .when(self.open_menu == Some(i), |d| d.bg(rgb(selected)))
+                    .hover(move |s| s.bg(rgb(hover)))
                     .child(*title)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.open_menu = if this.open_menu == Some(i) { None } else { Some(i) };
+                        this.themes_open = false;
                         this.context = None;
                         cx.notify();
                     }))
             }));
-        let dropdown = self.open_menu.map(|i| {
+        let panel = || {
             div()
                 .absolute()
-                .top(px(MENU_BAR_HEIGHT))
-                .left(px(8. + i as f32 * MENU_WIDTH))
-                .w(px(290.))
                 .py_1()
-                .bg(rgb(0xffffff))
+                .bg(rgb(colors.menu))
                 .border_1()
-                .border_color(rgb(BORDER))
+                .border_color(rgb(colors.line))
                 .shadow_md()
                 .occlude()
+        };
+        let dropdown = self.open_menu.map(|i| {
+            panel()
+                .top(px(MENU_BAR_HEIGHT))
+                .left(px(menu_left(i)))
+                .w(px(DROPDOWN_W))
                 .children(MENUS[i].1.iter().map(|&(label, keys, action)| {
                     let label = match action {
                         MenuAction::Tab(t) => TABS[t].1,
@@ -1092,10 +1275,46 @@ impl Render for MainView {
                         .px_3()
                         .py_1()
                         .cursor_pointer()
-                        .hover(|s| s.bg(rgb(HOVER)))
+                        .when(action == MenuAction::Themes && self.themes_open, |d| {
+                            d.bg(rgb(selected))
+                        })
+                        .hover(move |s| s.bg(rgb(hover)))
                         .child(div().flex_1().child(label))
-                        .child(div().text_color(rgb(MUTED)).child(keys))
+                        .child(div().text_color(rgb(colors.muted)).child(keys))
+                        // Configurações > Tema opens under the mouse, as a menu of the Python app.
+                        .when(action == MenuAction::Themes, |d| {
+                            d.on_hover(cx.listener(|this, hovered: &bool, _, cx| {
+                                if *hovered {
+                                    this.themes_open = true;
+                                    cx.notify();
+                                }
+                            }))
+                        })
                         .on_click(cx.listener(move |this, _, window, cx| this.run(action, window, cx)))
+                }))
+        });
+        // The themes, beside Configurações > Tema; the one on screen checked.
+        let themes = (self.themes_open && self.open_menu.is_some()).then(|| {
+            let i = self.open_menu.unwrap_or(0);
+            panel()
+                .top(px(MENU_BAR_HEIGHT))
+                .left(px(menu_left(i) + DROPDOWN_W - 4.))
+                .w(px(160.))
+                .children(theme::THEMES.iter().enumerate().map(|(t, (key, name, _))| {
+                    div()
+                        .id(*key)
+                        .flex()
+                        .px_3()
+                        .py_1()
+                        .cursor_pointer()
+                        .hover(move |s| s.bg(rgb(hover)))
+                        .child(
+                            div()
+                                .w(px(20.))
+                                .child(if t == theme::current() { "\u{2713}" } else { "" }),
+                        )
+                        .child(*name)
+                        .on_click(cx.listener(move |this, _, _, cx| this.set_theme(t, cx)))
                 }))
         });
         let viewport = window.viewport_size();
@@ -1111,9 +1330,9 @@ impl Render for MainView {
                 .top(px(top))
                 .w(px(w))
                 .py_1()
-                .bg(rgb(0xffffff))
+                .bg(rgb(colors.menu))
                 .border_1()
-                .border_color(rgb(BORDER))
+                .border_color(rgb(colors.line))
                 .shadow_md()
                 .occlude()
                 .children(items.iter().enumerate().map(|(n, (label, text))| {
@@ -1123,7 +1342,7 @@ impl Render for MainView {
                         .px_3()
                         .py_1()
                         .cursor_pointer()
-                        .hover(|s| s.bg(rgb(HOVER)))
+                        .hover(move |s| s.bg(rgb(hover)))
                         .child(*label)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
@@ -1136,6 +1355,7 @@ impl Render for MainView {
         let backdrop = (self.open_menu.is_some() || self.context.is_some()).then(|| {
             let close = |this: &mut MainView, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<MainView>| {
                 this.open_menu = None;
+                this.themes_open = false;
                 this.context = None;
                 cx.notify();
             };
@@ -1161,10 +1381,11 @@ impl Render for MainView {
             .child(
                 div()
                     .flex()
+                    .items_end()
                     .gap_1()
                     .mb_3()
                     .border_b_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(rgb(colors.line))
                     .children(TABS.iter().enumerate().map(|(i, &(tab, label))| {
                         let active = self.tab == tab;
                         div()
@@ -1173,11 +1394,29 @@ impl Render for MainView {
                             .py_1()
                             .cursor_pointer()
                             .border_b_2()
-                            .border_color(rgb(if active { ACCENT } else { BACKGROUND }))
+                            .border_color(rgb(if active { colors.primary } else { colors.bg }))
                             .when(active, |d| d.font_weight(FontWeight::BOLD))
                             .child(label)
                             .on_click(cx.listener(move |this, _, window, cx| this.show_tab(i, window, cx)))
-                    })),
+                    }))
+                    // The theme square at the right of the tabs, as the Python app: a click shows the next theme.
+                    .child(div().flex_1())
+                    .child({
+                        let accent_hover = colors.accent_hover;
+                        div()
+                            .id("theme-square")
+                            .size(px(14.))
+                            .mb(px(6.))
+                            .mr_1()
+                            .rounded(px(2.))
+                            .bg(rgb(colors.accent))
+                            .hover(move |s| s.bg(rgb(accent_hover)))
+                            .cursor_pointer()
+                            .tooltip(tip("tema"))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.set_theme((theme::current() + 1) % theme::THEMES.len(), cx)
+                            }))
+                    }),
             )
             .map(|d| match self.tab {
                 Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
@@ -1212,11 +1451,12 @@ impl Render for MainView {
             .on_action(cx.listener(|this, _: &OpenGuide, _, cx| this.open_guide(cx)))
             .on_action(cx.listener(|this, _: &CloseMenus, _, cx| {
                 this.open_menu = None;
+                this.themes_open = false;
                 this.context = None;
                 cx.notify();
             }))
-            .bg(rgb(BACKGROUND))
-            .text_color(rgb(TEXT))
+            .bg(rgb(colors.bg))
+            .text_color(rgb(colors.text))
             .font_family("Segoe UI")
             .text_size(px(14.))
             .child(menu_bar)
@@ -1225,6 +1465,7 @@ impl Render for MainView {
             // Last children, so they paint over the content.
             .children(backdrop)
             .children(dropdown)
+            .children(themes)
             .children(context)
     }
 }
@@ -1307,7 +1548,7 @@ fn cell(text: &str, (w, align): Col, content: Content) -> gpui::Div {
                             .flex_none()
                             .rounded(px(2.))
                             .border_1()
-                            .border_color(rgb(BORDER))
+                            .border_color(rgb(p().line))
                             .bg(rgb(color)),
                     )
                     .child(text.to_string()),
@@ -1449,6 +1690,16 @@ fn choose_display() -> Option<nmr5_rtu_bitbyte_rust::display::Warning> {
 
 fn main() {
     install_panic_log();
+    // The theme of the last run; "--theme KEY" (capture scripts) shows another one for this run only.
+    theme::set(theme::settings_dir().map_or(theme::DEFAULT, |dir| theme::load(&dir)));
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(index) = args
+        .iter()
+        .position(|a| a == "--theme")
+        .and_then(|i| theme::index_of(args.get(i + 1)?))
+    {
+        theme::set(index);
+    }
     #[cfg(target_os = "linux")]
     let display_warning = choose_display();
     Application::new().run(move |cx: &mut App| {
@@ -1495,9 +1746,16 @@ fn main() {
                 view.calc.edit(Field::Eng, &text);
                 view.sync_fields(cx);
             }
+            // "--search TEXT" types TEXT in the search of Localização das UTRs and presses Ir.
+            if let Some(text) = value("--search") {
+                view.search.update(cx, |input, cx| input.set_text(&text, cx));
+                view.find(cx);
+            }
             view.open_menu = value("--menu")
                 .and_then(|m| m.parse().ok())
                 .filter(|&m| m < MENUS.len());
+            // "--menu 3 --themes": Configurações with Tema open.
+            view.themes_open = args.iter().any(|a| a == "--themes");
             if args.iter().any(|a| a == "--chart") {
                 view.open_chart(cx);
             }

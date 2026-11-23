@@ -470,7 +470,7 @@ impl Calc {
     }
 }
 
-// Vectors from the spreadsheet, the DB4 database and the Web version 0.2.0 (tests/calculadora_v2.mjs).
+// Vectors from the spreadsheet, the SCADA database and the Web version 0.2.0 (tests/calculadora_v2.mjs).
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -538,7 +538,7 @@ mod tests {
     }
 
     #[test]
-    fn db4_bias_scale() {
+    fn database_bias_scale() {
         assert_eq!(bias_scale(Ma4To20, Unipolar, 0., 100.), (-25., 100.));
         assert_eq!(bias_scale(Ma4To20, Unipolar, -10., 10.), (-15., 10.));
         assert_eq!(bias_scale(Ma0To20, Unipolar, -36., 36.), (-36., 36.));

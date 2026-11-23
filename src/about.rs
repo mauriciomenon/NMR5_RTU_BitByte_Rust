@@ -6,7 +6,7 @@ use gpui::{
 };
 use nmr5_rtu_bitbyte_rust as app;
 
-use crate::{ACCENT, BORDER, MUTED, TEXT};
+use crate::p;
 
 pub struct AboutView;
 
@@ -36,11 +36,11 @@ fn link(name: &'static str, url: &'static str) -> impl IntoElement {
     div()
         .flex()
         .gap_2()
-        .child(div().w(px(60.)).text_color(rgb(MUTED)).child(name))
+        .child(div().w(px(60.)).text_color(rgb(p().muted)).child(name))
         .child(
             div()
                 .id(SharedString::from(url))
-                .text_color(rgb(ACCENT))
+                .text_color(rgb(p().accent))
                 .underline()
                 .cursor_pointer()
                 .child(url)
@@ -56,8 +56,8 @@ impl Render for AboutView {
             .flex_col()
             .gap_2()
             .p_5()
-            .bg(rgb(0xffffff))
-            .text_color(rgb(TEXT))
+            .bg(rgb(p().dialog))
+            .text_color(rgb(p().text))
             .font_family("Segoe UI")
             .text_size(px(14.))
             .child(
@@ -71,7 +71,7 @@ impl Render for AboutView {
                 app::APP_VERSION,
                 app::build_label()
             )))
-            .child(div().text_color(rgb(MUTED)).child(app::APP_FUNCTION))
+            .child(div().text_color(rgb(p().muted)).child(app::APP_FUNCTION))
             .child(
                 div()
                     .mt_2()
@@ -84,7 +84,7 @@ impl Render for AboutView {
                     .mt_2()
                     .pt_2()
                     .border_t_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(rgb(p().line))
                     .child("Código"),
             )
             .child(link("GitHub", app::GITHUB_URL))
@@ -96,8 +96,8 @@ impl Render for AboutView {
                         .px_5()
                         .py_1()
                         .rounded_sm()
-                        .bg(rgb(ACCENT))
-                        .text_color(rgb(0xffffff))
+                        .bg(rgb(p().primary))
+                        .text_color(rgb(p().on_primary))
                         .cursor_pointer()
                         .child("OK")
                         .on_click(|_, window, _| window.remove_window()),

@@ -68,6 +68,10 @@ pub struct TextInput {
     read_only: bool,
     /// Result box: border twice as thick (owner 19/11), same height as the other fields.
     pub strong: bool,
+    /// Gray hint shown while the field is empty ("Buscar na tabela").
+    pub placeholder: SharedString,
+    /// A "×" at the right while there is text: a click empties the field (the search field, as the Python app).
+    pub clearable: bool,
 }
 
 impl EventEmitter<Changed> for TextInput {}
@@ -86,7 +90,15 @@ impl TextInput {
             is_selecting: false,
             read_only: false,
             strong: false,
+            placeholder: SharedString::default(),
+            clearable: false,
         }
+    }
+
+    /// The "×" of a clearable field: empty it as if the user deleted the text.
+    fn clear(&mut self, cx: &mut Context<Self>) {
+        self.set_text("", cx);
+        cx.emit(Changed);
     }
 
     /// A result field: selectable and copyable (Ctrl+A, Ctrl+C), never edited.
@@ -435,6 +447,8 @@ struct TextElement {
 
 struct PrepaintState {
     line: Option<ShapedLine>,
+    /// The placeholder, painted while the field is empty (never used for the caret or the mouse).
+    hint: Option<ShapedLine>,
     cursor: Option<PaintQuad>,
     selection: Option<PaintQuad>,
 }
@@ -521,6 +535,18 @@ impl Element for TextElement {
             vec![run]
         };
         let font_size = style.font_size.to_pixels(window.rem_size());
+        let hint = (content.is_empty() && !input.placeholder.is_empty()).then(|| {
+            let placeholder = input.placeholder.clone();
+            let run = TextRun {
+                len: placeholder.len(),
+                font: style.font(),
+                color: rgb(nmr5_rtu_bitbyte_rust::theme::palette().muted).into(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            window.text_system().shape_line(placeholder, font_size, &[run], None)
+        });
         let line = window.text_system().shape_line(content, font_size, &runs, None);
         let cursor_pos = line.x_for_index(cursor);
         let (selection, cursor) = if selected_range.is_empty() {
@@ -548,6 +574,7 @@ impl Element for TextElement {
         };
         PrepaintState {
             line: Some(line),
+            hint,
             cursor,
             selection,
         }
@@ -570,6 +597,9 @@ impl Element for TextElement {
         }
         let Some(line) = prepaint.line.take() else { return };
         // A failed paint only loses this frame's text; the next frame repaints it.
+        if let Some(hint) = prepaint.hint.take() {
+            hint.paint(bounds.origin, window.line_height(), window, cx).ok();
+        }
         line.paint(bounds.origin, window.line_height(), window, cx).ok();
         if focus_handle.is_focused(window)
             && !self.input.read(cx).read_only
@@ -587,6 +617,7 @@ impl Element for TextElement {
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.focus_handle.is_focused(window);
+        let colors = nmr5_rtu_bitbyte_rust::theme::palette();
         div()
             .flex()
             .key_context("TextInput")
@@ -613,11 +644,29 @@ impl Render for TextInput {
             .px_2()
             // The thicker border takes 1 px of the padding on each side, so the box keeps its height.
             .py(px(if self.strong { 3. } else { 4. }))
-            .bg(rgb(if self.read_only { 0xf6f7f9 } else { 0xffffff }))
+            .bg(rgb(if self.read_only { colors.field_ro } else { colors.field }))
             .map(|d| if self.strong { d.border_2() } else { d.border_1() })
-            .border_color(if focused { rgb(0x2563eb) } else { rgb(0xb8c0cc) })
+            .border_color(rgb(if focused { colors.focus } else { colors.field_border }))
             .rounded_sm()
-            .child(TextElement { input: cx.entity() })
+            .child(div().flex_1().min_w_0().child(TextElement { input: cx.entity() }))
+            .when(self.clearable && !self.content.is_empty(), |d| {
+                d.child(
+                    div()
+                        .id("clear")
+                        .pl_2()
+                        .text_color(rgb(colors.muted))
+                        .cursor_pointer()
+                        .child("\u{d7}")
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| {
+                                // Not a click in the text (that would move the caret).
+                                cx.stop_propagation();
+                                this.clear(cx);
+                            }),
+                        ),
+                )
+            })
     }
 }
 

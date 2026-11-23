@@ -257,8 +257,11 @@ impl GuideView {
         // Fitting tables share the extra width; the others get fixed widths (2 px of border), because GPUI does
         // not wrap the text of a shrunk flex cell and it ran past the right edge.
         let (widths, grow) = guide::table_widths(&longest, self.column - 2.);
-        // Owner 19/11: the app's (stronger) line color, also inside the guide's tables.
-        let line = crate::BORDER;
+        // Owner 19/11: the app's (stronger) line color, also inside the guide's tables; the light one, as the guide is
+        // a light page in every theme.
+        let line = nmr5_rtu_bitbyte_rust::theme::THEMES[nmr5_rtu_bitbyte_rust::theme::DEFAULT]
+            .2
+            .line;
         let row = |cells: &[Value], head: bool| {
             div()
                 .flex()
@@ -342,8 +345,14 @@ impl Render for GuideView {
                     )
                     // GPUI text cannot be selected: the browser copy can (and prints).
                     .child(
-                        crate::segment("guide-browser".into(), "Abrir no navegador", false)
-                            .on_click(cx.listener(|_, _, _, cx| open_in_browser(cx))),
+                        // The guide is a light page in every theme (as the Python app): its button too.
+                        crate::segment_with(
+                            &nmr5_rtu_bitbyte_rust::theme::THEMES[nmr5_rtu_bitbyte_rust::theme::DEFAULT].2,
+                            "guide-browser".into(),
+                            "Abrir no navegador",
+                            false,
+                        )
+                        .on_click(cx.listener(|_, _, _, cx| open_in_browser(cx))),
                     ),
             )
             .child(

@@ -8,7 +8,7 @@ use gpui::{
 use nmr5_rtu_bitbyte_rust::display::{HELP_URL, WARNING_FIRST, WARNING_TITLE, Warning};
 
 use crate::input::TextInput;
-use crate::{ACCENT, BORDER, MUTED, TEXT, WARN};
+use crate::p;
 
 pub struct NoticeView {
     warning: Warning,
@@ -41,15 +41,16 @@ pub fn open(warning: Warning, cx: &mut App) {
 }
 
 fn button(id: &'static str, label: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
+    let c = p();
     div()
         .id(id)
         .px_5()
         .py_1()
         .rounded_sm()
         .border_1()
-        .border_color(rgb(if primary { ACCENT } else { BORDER }))
-        .bg(rgb(if primary { ACCENT } else { 0xffffff }))
-        .text_color(rgb(if primary { 0xffffff } else { TEXT }))
+        .border_color(rgb(if primary { c.primary } else { c.button_border }))
+        .bg(rgb(if primary { c.primary } else { c.button }))
+        .text_color(rgb(if primary { c.on_primary } else { c.text }))
         .cursor_pointer()
         .child(label)
 }
@@ -63,14 +64,15 @@ impl Render for NoticeView {
             .flex_col()
             .gap_2()
             .p_5()
-            .bg(rgb(0xffffff))
-            .text_color(rgb(TEXT))
+            .bg(rgb(p().dialog))
+            .text_color(rgb(p().text))
             .font_family("Segoe UI")
             .text_size(px(14.))
             .child(
+                // The theme's "outside the scale" color, as the Python app.
                 div()
                     .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(WARN))
+                    .text_color(rgb(p().bad))
                     .child(WARNING_FIRST),
             )
             .child(self.warning.cause.clone())
@@ -80,7 +82,7 @@ impl Render for NoticeView {
                     .flex()
                     .gap_2()
                     .items_center()
-                    .child(div().text_color(rgb(MUTED)).child(format!("{name}:")))
+                    .child(div().text_color(rgb(p().muted)).child(format!("{name}:")))
                     .child(div().flex_1().child(input))
                     .child(
                         button("notice-copy", "Copiar", false).on_click(move |_, _, cx| {
@@ -97,7 +99,7 @@ impl Render for NoticeView {
                     .child(
                         div()
                             .id("notice-help")
-                            .text_color(rgb(ACCENT))
+                            .text_color(rgb(p().accent))
                             .underline()
                             .cursor_pointer()
                             .child("Ajuda")
