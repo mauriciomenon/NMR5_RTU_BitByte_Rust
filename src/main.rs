@@ -449,7 +449,7 @@ impl MainView {
     fn table_data(&self, id: &str, cx: &App) -> (Vec<String>, data::Rows) {
         let strings = |h: &[&str]| h.iter().map(|s| s.to_string()).collect::<Vec<_>>();
         match id {
-            T_ANALOG => (strings(&ANALOG_HEADERS), analog_rows(&self.calc)),
+            T_ANALOG => (strings(&ANALOG_HEADERS), analog::analog_rows(&self.calc)),
             T_RANGES => (
                 strings(&bitbyte::RANGE_HEADERS),
                 bitbyte::RANGES.iter().map(|r| strings(r)).collect(),
@@ -1135,62 +1135,6 @@ impl MainView {
 /// Width of a calculator field; height of the small chart beside the Escala and Valor fields (about their height).
 const FIELD_W: f32 = 140.;
 const SMALL_CHART_H: f32 = 210.;
-
-/// The 5 points (0% to 100% of the range) and the value of the calculator ("Atual"), in INT16 order. A current value
-/// on one of the points marks that row instead of repeating it.
-fn analog_rows(c: &Calc) -> data::Rows {
-    let points = c.table().unwrap_or_default();
-    let mut rows: Vec<(Option<i64>, Vec<String>)> = points
-        .iter()
-        .enumerate()
-        .map(|(k, r)| {
-            (
-                r.int16,
-                vec![
-                    format!("{}%", k * 25),
-                    analog::fmt4(r.eng),
-                    analog::fmt4(r.ma),
-                    r.int16.map_or("--".into(), |v| v.to_string()),
-                    r.int16.map_or("--".into(), analog::hex16),
-                    r.scada_eng.map_or("--".into(), analog::fmt4),
-                ],
-            )
-        })
-        .collect();
-    let current = analog::parse_int16(c.text(Field::Int16))
-        .ok()
-        .filter(|_| c.status.is_empty());
-    if let (Some(raw), Ok((_, _, bias, scale))) = (current, c.range()) {
-        match rows.iter_mut().find(|(int16, _)| *int16 == Some(raw)) {
-            Some((_, row)) => row[0] = format!("Atual ({})", row[0]),
-            None => {
-                let at = rows
-                    .iter()
-                    .take_while(|(int16, _)| int16.is_some_and(|v| v < raw))
-                    .count();
-                let text = |f: Field| c.text(f).to_string();
-                // The typed or computed value, cut to 4 decimals like the rest of the table.
-                let value = |f: Field| analog::parse_finite_float(c.text(f), "").map_or(text(f), analog::fmt4);
-                rows.insert(
-                    at,
-                    (
-                        Some(raw),
-                        vec![
-                            "Atual".into(),
-                            value(Field::Eng),
-                            value(Field::Ma),
-                            // From the count, not the typed text ("1999", "0XFFFF", "+100").
-                            raw.to_string(),
-                            analog::hex16(raw),
-                            analog::fmt4(analog::eng_from_int16(bias, scale, raw)),
-                        ],
-                    ),
-                );
-            }
-        }
-    }
-    rows.into_iter().map(|(_, row)| row).collect()
-}
 
 /// Hover text of a button, row or label (GPUI shows it after a short delay).
 struct Tip(SharedString);

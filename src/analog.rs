@@ -470,6 +470,60 @@ impl Calc {
     }
 }
 
+/// The 5 points (0% to 100% of the range) and the value of the calculator ("Atual"), in INT16 order. A current value
+/// on one of the points marks that row instead of repeating it.
+pub fn analog_rows(c: &Calc) -> Vec<Vec<String>> {
+    let points = c.table().unwrap_or_default();
+    let mut rows: Vec<(Option<i64>, Vec<String>)> = points
+        .iter()
+        .enumerate()
+        .map(|(k, r)| {
+            (
+                r.int16,
+                vec![
+                    format!("{}%", k * 25),
+                    fmt4(r.eng),
+                    fmt4(r.ma),
+                    r.int16.map_or("--".into(), |v| v.to_string()),
+                    r.int16.map_or("--".into(), hex16),
+                    r.scada_eng.map_or("--".into(), fmt4),
+                ],
+            )
+        })
+        .collect();
+    let current = parse_int16(c.text(Field::Int16)).ok().filter(|_| c.status.is_empty());
+    if let (Some(raw), Ok((_, _, bias, scale))) = (current, c.range()) {
+        match rows.iter_mut().find(|(int16, _)| *int16 == Some(raw)) {
+            Some((_, row)) => row[0] = format!("Atual ({})", row[0]),
+            None => {
+                let at = rows
+                    .iter()
+                    .take_while(|(int16, _)| int16.is_some_and(|v| v < raw))
+                    .count();
+                let text = |f: Field| c.text(f).to_string();
+                // The typed or computed value, cut to 4 decimals like the rest of the table.
+                let value = |f: Field| parse_finite_float(c.text(f), "").map_or(text(f), fmt4);
+                rows.insert(
+                    at,
+                    (
+                        Some(raw),
+                        vec![
+                            "Atual".into(),
+                            value(Field::Eng),
+                            value(Field::Ma),
+                            // From the count, not the typed text ("1999", "0XFFFF", "+100").
+                            raw.to_string(),
+                            hex16(raw),
+                            fmt4(eng_from_int16(bias, scale, raw)),
+                        ],
+                    ),
+                );
+            }
+        }
+    }
+    rows.into_iter().map(|(_, row)| row).collect()
+}
+
 // Vectors from the spreadsheet, the SCADA database and the Web version 0.2.0 (tests/calculadora_v2.mjs).
 #[cfg(test)]
 mod tests {
@@ -818,6 +872,23 @@ mod tests {
         ]
         .map(|(e, m, r, h)| (e, m, r, h.to_string()));
         assert_eq!(rows(Ma4To20, Unipolar, 50., 150.), expected);
+    }
+
+    #[test]
+    fn analog_rows_current_value() {
+        // 4-20 mA 0..80: INT16 10000 is 20 * 10000 / 32767 = 6.1037 mA, SCADA -20 + 100 * 10000 / 32767 = 10.5185.
+        let want = ["Atual", "10.5185", "6.1037", "10000", "0x2710", "10.5185"];
+        for (field, typed) in [(Field::Int16, "+10000"), (Field::Hex16, "2710")] {
+            let mut c = calc(Ma4To20, Unipolar, "0", "80");
+            c.edit(field, typed);
+            let rows = analog_rows(&c);
+            assert_eq!((rows.len(), &rows[1]), (6, &want.map(String::from).to_vec()), "{typed}");
+        }
+        // A value on a point marks that row instead of adding one.
+        let mut c = calc(Ma4To20, Unipolar, "0", "80");
+        c.edit(Field::Int16, "19660");
+        let rows = analog_rows(&c);
+        assert_eq!((rows.len(), rows[2][0].as_str()), (5, "Atual (50%)"));
     }
 
     #[test]
