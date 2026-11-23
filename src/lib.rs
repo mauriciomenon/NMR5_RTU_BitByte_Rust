@@ -75,7 +75,7 @@ mod tests {
             include_str!("../Cargo.toml").contains(&pin),
             "Cargo.toml must pin {pin}"
         );
-        assert_eq!(super::window_title(), "NMR5 RTU BitByte 1.0.0 - Rust");
+        assert_eq!(super::window_title(), "NMR5 RTU BitByte 1.1.0 - Rust");
         let label = super::build_label();
         assert!(label == "dev" || label.split(" - ").count() == 2, "{label}");
     }

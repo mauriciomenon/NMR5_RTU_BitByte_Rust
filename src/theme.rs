@@ -121,7 +121,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             (0x3c3836, 0x665c54, 0x504945),
             (0x1d2021, 0x282828),
             (0x3c3836, 0xfbf1c7),
-            (0x665c54, 0xfabd2f, 0xfabd2f),
+            (0x504945, 0xfabd2f, 0xfabd2f),
             [
                 0x458588, 0xfbf1c7, 0x665c54, 0xbdae93, 0xb8bb26, 0xfb5a45, 0xfb5a45, 0x83a598,
             ],
@@ -368,9 +368,8 @@ mod tests {
             assert!(contrast(p.on_primary, p.primary) >= 3., "{key}");
             // Links (Sobre, the Linux notice) are text in the accent color on the window.
             assert!(contrast(p.accent, p.dialog) >= 4.5, "{key} links");
-            // The selected cell and the selected text of a field (input.rs) are readable (Gruvbox's own yellow on
-            // its selection is 3.8:1).
-            assert!(contrast(p.selected_text, p.selected) >= 3., "{key} selected");
+            // The selected cell and the selected text of a field (input.rs) are readable.
+            assert!(contrast(p.selected_text, p.selected) >= 4.5, "{key} selected");
             assert!(contrast(p.text, p.selected) >= 4.5, "{key} field selection");
             // A found cell is told apart from the others by its text alone, on both row colors.
             assert_ne!(p.found, p.text, "{key}");

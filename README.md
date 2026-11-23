@@ -4,7 +4,7 @@ Ferramenta do SCADA NMR5 em Rust com GPUI (a biblioteca de interface do editor Z
 Web, Java, C++ e Python: calculadora analogica, conversor BITBYT/PNTNO e as tabelas de UTRs, canais/protocolos e
 cabos.
 
-Versao 1.0.0. Titulo da janela: "NMR5 RTU BitByte 1.0.0 - Rust". Ajuda > Sobre mostra versao, numero e
+Versao 1.1.0. Titulo da janela: "NMR5 RTU BitByte 1.1.0 - Rust". Ajuda > Sobre mostra versao, numero e
 data do build, versoes de Rust e GPUI, a licenca e os links (clicaveis) dos repositorios GitHub e GitLab
 (github.com/mauriciomenon/NMR5_RTU_BitByte_Rust e gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust).
 Historico de versoes: CHANGELOG.md.
@@ -15,9 +15,9 @@ Em `dist\w11\amd64\` (gerado por `.\build_w11_amd64.ps1`):
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-1.0.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
-| `nmr5-rtu-bitbyte-rust-1.0.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
-| `nmr5-rtu-bitbyte-rust-1.0.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
+| `nmr5-rtu-bitbyte-rust-1.1.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
+| `nmr5-rtu-bitbyte-rust-1.1.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-1.1.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 Nao precisa de runtime: o exe e estatico em relacao ao Rust e usa so DLLs do proprio Windows (DirectX 11,
@@ -30,9 +30,9 @@ Em `dist/debian/amd64/` (gerado por `./build_debian_amd64.sh`; do Windows, pelo 
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-1.0.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-1.0.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
-| `nmr5-rtu-bitbyte-rust-1.0.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
-| `nmr5-rtu-bitbyte-rust-1.0.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-1.1.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-1.1.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
+| `nmr5-rtu-bitbyte-rust-1.1.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
+| `nmr5-rtu-bitbyte-rust-1.1.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 O GPUI desenha com Vulkan: precisa de `libvulkan1` e de um driver Vulkan (o da placa de video, ou

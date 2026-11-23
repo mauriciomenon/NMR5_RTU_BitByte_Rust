@@ -1,6 +1,6 @@
 # Changelog
 
-## Proxima versao - nao publicada
+## 1.1.0 - nao publicada
 
 - Temas como nos apps Python, Java e C++: Configuracoes > Tema com Gruvbox, Escuro, Claro, Cinza, Azul, Dracula e
   Rust (o visual da 1.0.0, tema de uma primeira execucao); quadradinho a direita das abas troca o tema. A escolha
@@ -15,6 +15,7 @@
 - Cursor e selecao de texto dos campos nas cores do tema (o azul fixo quase sumia nos temas escuros).
 - Cinza: texto escuro na celula selecionada (branco nao se lia). Selecionar tudo tira as marcas do `Ir`.
 - Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).
+- Gruvbox: celula selecionada com fundo #504945 (amarelo legivel, 5,2:1; era 3,8:1).
 - Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador e no menu do Linux.
 - Duplo clique numa celula copia o valor, como no app Python.
 - Clique no cabecalho ordena as tabelas de UTRs, canais e cabos, como no app Python: numeros pelo valor (`127,6`),
