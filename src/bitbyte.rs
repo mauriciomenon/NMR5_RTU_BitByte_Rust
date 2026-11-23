@@ -132,62 +132,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ptno_range_boundaries() {
-        for (ptno, expected) in [
-            (0, 0),
-            (2047, 2047),
-            (2048, -1),
-            (9999, -1),
-            (10000, 0),
-            (11023, 2046),
-            (11024, -1),
-            (15000, 2048),
-            (16023, 4094),
-            (16024, -1),
-            (25000, 4608),
-            (25063, 4727),
-            (25064, 4736),
-            (25255, 5111),
-            (25256, -1),
-            (36000, 5632),
-            (36063, 5751),
-            (36064, 5760),
-            (36087, 5799),
-            (36088, 5808),
-            (36095, 5815),
-            (36255, 6135),
-            (36256, -1),
-        ] {
-            assert_eq!(bitbyte_from_ptno(&ptno.to_string()), expected, "{ptno}");
-        }
-    }
-
-    #[test]
-    fn bitbyte_range_boundaries() {
-        for (bitbyte, expected) in [
-            (0, 10000),
-            (2046, 11023),
-            (2048, 15000),
-            (4094, 16023),
-            (4095, -1),
-            (4096, 20000),
-            (4607, -1),
-            (4608, 25000),
-            (4727, 25063),
-            (4728, -1),
-            (5751, 36063),
-            (5752, -1),
-            (5815, 36095),
-            (6999, -1),
-            (7000, 0),
-            (8192, 0),
-            (8193, -1),
-        ] {
-            assert_eq!(ptno_from_bitbyte(&bitbyte.to_string()), expected, "{bitbyte}");
-        }
-    }
-
-    #[test]
     fn errors_of_each_direction() {
         assert_eq!(bitbyte_from_ptno(" 15100 "), 2248);
         for value in [
@@ -208,52 +152,6 @@ mod tests {
         // Pseudo point range: 0 is a result, not an error.
         for value in ["7000", "7001", "8192"] {
             assert_eq!(ptno_from_bitbyte(value), 0, "{value}");
-        }
-    }
-
-    #[test]
-    fn calculo_1_valid_and_invalid() {
-        for (ptno, bb) in [
-            ("100", 100),
-            ("10100", 200),
-            ("15100", 2248),
-            ("25008", 4624),
-            ("36008", 5648),
-            ("36088", 5808),
-            ("36095", 5815),
-        ] {
-            assert_eq!(bitbyte_from_ptno(ptno), bb, "{ptno}");
-        }
-        for value in ["invalid", "-1", "2050", "12000", "20256", "36256", "40000"] {
-            assert_eq!(bitbyte_from_ptno(value), -1, "{value}");
-        }
-    }
-
-    #[test]
-    fn calculo_2_valid_and_invalid() {
-        for (bb, ptno) in [
-            ("0", 10000),
-            ("200", 10100),
-            ("2046", 11023),
-            ("2248", 15100),
-            ("4608", 25000),
-            ("4624", 25008),
-            ("4727", 25063),
-            ("5632", 36000),
-            ("5648", 36008),
-            ("5751", 36063),
-            ("5808", 36088),
-            ("5815", 36095),
-            ("4736", 25064),
-            ("5760", 36064),
-            ("7000", 0),
-        ] {
-            assert_eq!(ptno_from_bitbyte(bb), ptno, "{bb}");
-        }
-        for value in [
-            "invalid", "-5", "1", "2047", "2049", "4616", "4728", "5752", "5816", "9000",
-        ] {
-            assert_eq!(ptno_from_bitbyte(value), -1, "{value}");
         }
     }
 
@@ -356,6 +254,11 @@ mod tests {
             ("-1", -1),
             ("abc", -1),
             ("", -1),
+            // Not in the audit table; kept from the range tests these lists replaced.
+            ("10100", 200),
+            ("36008", 5648),
+            ("2050", -1),
+            ("12000", -1),
         ] {
             assert_eq!(bitbyte_from_ptno(ptno), expected, "{ptno:?}");
         }
@@ -414,6 +317,11 @@ mod tests {
             ("6144", -1),
             ("6999", -1),
             ("8193", -1),
+            // Not in the audit table; kept from the range tests these lists replaced.
+            ("200", 10100),
+            ("5648", 36008),
+            ("4607", -1),
+            ("9000", -1),
         ] {
             assert_eq!(ptno_from_bitbyte(bitbyte), expected, "{bitbyte:?}");
         }

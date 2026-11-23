@@ -741,6 +741,85 @@ mod tests {
         }
     }
 
+    // Python test_calc_status_carries_the_short_approved_messages_and_keeps_what_was_typed.
+    #[test]
+    fn status_texts_and_clearing() {
+        let mut c = Calc::default(); // 4-20 mA Unipolar, 0..100
+        c.edit(Field::Eng, "150");
+        assert_eq!(c.status, "Fora da escala (4-20 mA Unipolar)");
+        c.edit(Field::Max, "0");
+        assert_eq!(c.status, "Mínimo igual ao máximo.");
+        c.edit(Field::Max, "100");
+        c.edit(Field::Bias, "100");
+        assert_eq!(c.status, "BIAS igual a SCALE.");
+        // 50 of 0..100 is 12 mA: INT(12 / 20 * 32767) = INT(19660.2).
+        c.edit(Field::Eng, "50");
+        assert_eq!((c.status.as_str(), c.text(Field::Int16)), ("", "19660"));
+        c.set_polarity(Bipolar);
+        c.edit(Field::Eng, "150");
+        assert_eq!(c.status, "Fora da escala (0-20 mA Bipolar)");
+    }
+
+    // Range min and max are 4/0 mA and 20 mA exactly; 0.001 beyond either end is out of scale.
+    #[test]
+    fn unipolar_out_of_scale_edges() {
+        for t in [Ma4To20, Ma0To20] {
+            for (eng, out) in [("-10", false), ("70", false), ("-10.001", true), ("70.001", true)] {
+                let mut c = calc(t, Unipolar, "-10", "70");
+                c.edit(Field::Eng, eng);
+                assert_eq!(c.out_of_scale, out, "{t:?} {eng}");
+            }
+        }
+    }
+
+    #[test]
+    fn hex16_edges() {
+        for (raw, want) in [
+            (0, "0x0000"),
+            (-1, "0xffff"),
+            (RAW_MAX, "0x7fff"),
+            (RAW_MIN, "0x8000"),
+            (RAW_MAX + 1, "--"),
+            (RAW_MIN - 1, "--"),
+            (0xFFFF, "--"),
+            (0x10000, "--"),
+        ] {
+            assert_eq!(hex16(raw), want, "{raw}");
+        }
+        // ENG 100 of 0..10 is 164 mA, INT16 268689: no masked hex in the field.
+        let mut c = calc(Ma4To20, Unipolar, "0", "10");
+        c.edit(Field::Eng, "100");
+        assert_eq!((c.text(Field::Int16), c.text(Field::Hex16)), ("268689", "--"));
+    }
+
+    // Python test_calculate_analog_rejects_non_finite_computed_current and the 1e-12 span limit.
+    #[test]
+    fn numeric_overflow_and_zero_span() {
+        let mut c = calc(Ma4To20, Unipolar, "0", "0.00000000001");
+        c.edit(Field::Eng, &format!("1{}", "0".repeat(308))); // 1e308 * 16 / 1e-11 overflows
+        assert_eq!(c.status, "Resultado fora da faixa numérica.");
+        for max in ["0.000000000001", "-0.000000000001", "0.0000000000001", "0"] {
+            let c = calc(Ma4To20, Unipolar, "0", max);
+            assert_eq!(c.status, "Mínimo igual ao máximo.", "{max}");
+        }
+        let c = calc(Ma4To20, Unipolar, "0", "0.000000000002");
+        assert_eq!(c.status, "");
+    }
+
+    // Python test_table_unipolar_steps_start_at_range_inf: the spreadsheet assumes min 0, the apps add min.
+    #[test]
+    fn unipolar_table_starts_at_min() {
+        let expected = [
+            (50., 4., 6553, "0x1999"),
+            (75., 8., 13106, "0x3332"),
+            (100., 12., 19660, "0x4ccc"),
+            (125., 16., 26213, "0x6665"),
+            (150., 20., 32767, "0x7fff"),
+        ]
+        .map(|(e, m, r, h)| (e, m, r, h.to_string()));
+        assert_eq!(rows(Ma4To20, Unipolar, 50., 150.), expected);
+    }
+
     #[test]
     fn random_edits_never_rewrite_the_typed_field_nor_blank_another() {
         let mut seed: u64 = 7;
