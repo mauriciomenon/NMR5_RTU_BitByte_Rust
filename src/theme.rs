@@ -179,7 +179,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             [
                 0x4b6f8f, 0xffffff, 0x8f969f, 0x4a535c, 0x2e6b3f, 0x8f2d2d, 0xb91c1c, 0x2d4a63,
             ],
-            (0x4b6f8f, 0x5f86aa),
+            (0x2d4a63, 0x4b6f8f),
         ),
     ),
     (
@@ -197,7 +197,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             [
                 0x3e84ad, 0xffffff, 0x4d7190, 0xc3d7ea, 0x9fdcae, 0xffb0a8, 0xffb0a8, 0xcfe6ff,
             ],
-            (0x1d64b7, 0x2f7ed3),
+            (0x5fa8ff, 0x8fc2ff),
         ),
     ),
     (
@@ -366,6 +366,8 @@ mod tests {
                 assert!(contrast(color, p.bg) >= 4.5, "{key} {color:06x}");
             }
             assert!(contrast(p.on_primary, p.primary) >= 3., "{key}");
+            // Links (Sobre, the Linux notice) are text in the accent color on the window.
+            assert!(contrast(p.accent, p.dialog) >= 4.5, "{key} links");
             // The selected cell and the selected text of a field (input.rs) are readable (Gruvbox's own yellow on
             // its selection is 3.8:1).
             assert!(contrast(p.selected_text, p.selected) >= 3., "{key} selected");

@@ -1,5 +1,8 @@
 //! UTR, channel/protocol and cable tables: the same data/*.csv files the Python app ships, built into the exe.
 
+use std::cmp::Ordering;
+use std::collections::HashSet;
+
 pub const RTU_HEADERS: [&str; 8] = [
     "UTR",
     "SOM",
@@ -150,6 +153,52 @@ pub fn cable_group_rows(cables: &Rows, group: &[String]) -> Rows {
             ]
         })
         .collect()
+}
+
+/// Cable rows as shown, in the order of `sort`: group rows (with their index in `cables`) and, under an open group,
+/// its 9 conductors in their own order. A group sorts by its own values and its conductors follow it both ways.
+pub fn cable_shown(cables: &Rows, sort: Option<Sort>, open: &HashSet<usize>) -> Vec<(Option<usize>, Vec<String>)> {
+    let mut shown = Vec::new();
+    for i in sorted(cables, sort) {
+        let row = &cables[i];
+        shown.push((is_cable_group(row).then_some(i), row.clone()));
+        if open.contains(&i) {
+            shown.extend(cable_group_rows(cables, row).into_iter().map(|r| (None, r)));
+        }
+    }
+    shown
+}
+
+/// A table sorted by a click on a header: the column and its direction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sort {
+    pub col: usize,
+    pub descending: bool,
+}
+
+/// Order of two cells, as the Python app's sort_key: numbers (decimal comma or point, "127,6") first, by value;
+/// then text, ignoring case.
+pub fn compare_cells(a: &str, b: &str) -> Ordering {
+    let number = |s: &str| s.trim().replace(',', ".").parse::<f64>().ok();
+    match (number(a), number(b)) {
+        (Some(x), Some(y)) => x.total_cmp(&y),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => a.trim().to_lowercase().cmp(&b.trim().to_lowercase()),
+    }
+}
+
+/// Indexes of `rows` in the order of `sort` (the data order without one). Stable both ways: equal cells keep the
+/// data order.
+pub fn sorted(rows: &[Vec<String>], sort: Option<Sort>) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..rows.len()).collect();
+    if let Some(Sort { col, descending }) = sort {
+        order.sort_by(|&a, &b| {
+            let o = compare_cells(&rows[a][col], &rows[b][col]);
+            if descending { o.reverse() } else { o }
+        });
+    }
+    order
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -367,6 +416,70 @@ mod tests {
         // Same rule gives the Rosa rows the document prints one by one.
         let rosa_group = row(&["-", "-", "1-4", "11-19", "I", "Rosa"]);
         assert_eq!(cable_group_rows(&cables, &rosa_group), cables[..9].to_vec());
+    }
+
+    #[test]
+    fn sort_puts_numbers_first_by_value_then_text_ignoring_case() {
+        let by = |col, descending| Some(Sort { col, descending });
+        let rows: Rows = ["b", "127,6", "-", "A", "124", "10.5", "utr5", "132"]
+            .map(|c| row(&[c]))
+            .to_vec();
+        let texts = |order: Vec<usize>| -> Vec<String> { order.into_iter().map(|i| rows[i][0].clone()).collect() };
+        let ascending = ["10.5", "124", "127,6", "132", "-", "A", "b", "utr5"];
+        assert_eq!(texts(sorted(&rows, by(0, false))), ascending);
+        assert_eq!(
+            texts(sorted(&rows, by(0, true))),
+            ascending.into_iter().rev().collect::<Vec<_>>()
+        );
+        assert_eq!(sorted(&rows, None), (0..rows.len()).collect::<Vec<_>>());
+        // Stable both ways: "1,0" = "1" and "x" = "X" keep their data order.
+        let ties: Rows = ["x", "1,0", "X", "1"].map(|c| row(&[c])).to_vec();
+        assert_eq!(sorted(&ties, by(0, false)), [1, 3, 0, 2]);
+        assert_eq!(sorted(&ties, by(0, true)), [0, 2, 1, 3]);
+        // Cota [m] of the UTR table, as the Python test: by value (127,6 between 124 and 132), then "-".
+        let rtu = rtu_rows();
+        let cotas: Vec<&str> = sorted(&rtu, by(6, false))
+            .into_iter()
+            .map(|i| rtu[i][6].as_str())
+            .collect();
+        let values: Vec<f64> = cotas.iter().map_while(|c| c.replace(',', ".").parse().ok()).collect();
+        assert!(values.is_sorted() && values.contains(&127.6), "{cotas:?}");
+        assert!(cotas[values.len()..].iter().all(|c| *c == "-"), "{cotas:?}");
+    }
+
+    #[test]
+    fn open_cable_groups_stay_together_when_sorted() {
+        let cables = cable_rows();
+        let groups = [("51-59", 51), ("91-99", 91), ("01-09", 1)];
+        let open: HashSet<usize> = (0..cables.len())
+            .filter(|&i| groups.iter().any(|(wires, _)| cables[i][3] == *wires))
+            .collect();
+        for col in [0, 2, 3, 5] {
+            for descending in [false, true] {
+                let shown = cable_shown(&cables, Some(Sort { col, descending }), &open);
+                assert_eq!(shown.len(), 42 + 27);
+                let wires: Vec<&str> = shown.iter().map(|(_, r)| r[3].as_str()).collect();
+                for (group, first) in groups {
+                    let start = wires.iter().position(|w| *w == group).unwrap();
+                    let conductors: Vec<String> = (first..first + 9).map(|n| format!("{n:02}")).collect();
+                    assert_eq!(
+                        wires[start + 1..start + 10],
+                        conductors,
+                        "col {col}, descending {descending}"
+                    );
+                }
+                // Group rows sort by their own values among the other rows (conductors aside).
+                let tops: Vec<&str> = shown
+                    .iter()
+                    .filter(|(group, r)| group.is_some() || !is_cable_group(r))
+                    .map(|(_, r)| r[col].as_str())
+                    .collect();
+                assert!(tops.is_sorted_by(|a, b| {
+                    let o = compare_cells(a, b);
+                    if descending { o.is_ge() } else { o.is_le() }
+                }));
+            }
+        }
     }
 
     #[test]

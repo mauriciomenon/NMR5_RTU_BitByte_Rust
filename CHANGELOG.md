@@ -14,8 +14,12 @@
 - Corrigido: duplo clique num grupo de cabos (Laranja/Violeta) abria e fechava de novo.
 - Cursor e selecao de texto dos campos nas cores do tema (o azul fixo quase sumia nos temas escuros).
 - Cinza: texto escuro na celula selecionada (branco nao se lia). Selecionar tudo tira as marcas do `Ir`.
+- Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).
 - Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador e no menu do Linux.
 - Duplo clique numa celula copia o valor, como no app Python.
+- Clique no cabecalho ordena as tabelas de UTRs, canais e cabos, como no app Python: numeros pelo valor (`127,6`),
+  depois texto sem diferenciar maiusculas; novo clique no mesmo cabecalho inverte, com a seta do sentido ao lado do
+  titulo. Um grupo de cabos aberto fica com seus 9 condutores logo abaixo.
 - Arquivo > Limpar filtros/calculos.
 - Legenda da tabela de Pontos Analogicos: "Legenda: Valor de ENG → Valor de Engenharia".
 - Guia NMR5, README e notas sem o nome nem a data da copia do banco.

@@ -16,7 +16,7 @@ use gpui::{
 use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
 use nmr5_rtu_bitbyte_rust::{bitbyte, data, search, theme};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 /// Colors of the theme on screen (Configurações > Tema).
 fn p() -> &'static theme::Palette {
@@ -166,6 +166,8 @@ const T_RANGES: &str = "t-ranges";
 const T_RTU: &str = "t-rtu";
 const T_CHANNELS: &str = "t-channels";
 const T_CABLES: &str = "t-cables";
+/// Tables a click on a header sorts, as the Python app.
+const SORTABLE: [&str; 3] = [T_RTU, T_CHANNELS, T_CABLES];
 
 fn tab_table(tab: Tab) -> &'static str {
     match tab {
@@ -225,6 +227,8 @@ struct MainView {
     cables: data::Rows,
     /// Indexes of the Laranja/Violeta cable rows shown open (9 conductors).
     open_groups: HashSet<usize>,
+    /// Column and direction of each sortable table whose header was clicked (data order until then).
+    sorts: HashMap<&'static str, data::Sort>,
     selection: Option<Selection>,
     /// Search field of the Localização das UTRs tab, and the cells "Ir" (or Enter) marked: (shown row, column).
     search: Entity<TextInput>,
@@ -307,6 +311,7 @@ impl MainView {
             channels: data::channel_rows(),
             cables: data::cable_rows(),
             open_groups: HashSet::new(),
+            sorts: HashMap::new(),
             selection: None,
             search,
             found: HashSet::new(),
@@ -346,13 +351,37 @@ impl MainView {
             .chain(std::iter::once(&self.search))
     }
 
-    /// UTR rows on screen: the ones with the text of the search field.
+    /// Rows of a table in the order on screen (the data order until a header is clicked).
+    fn sorted(&self, id: &str, rows: &data::Rows) -> data::Rows {
+        data::sorted(rows, self.sorts.get(id).copied())
+            .into_iter()
+            .map(|i| rows[i].clone())
+            .collect()
+    }
+
+    /// UTR rows on screen: the ones with the text of the search field, in the order of the table.
     fn rtu_shown(&self, cx: &App) -> data::Rows {
         let query = self.search.read(cx).content.to_string();
-        search::matching_rows(&self.rtu, &query)
+        let rows = self.sorted(T_RTU, &self.rtu);
+        search::matching_rows(&rows, &query)
             .into_iter()
-            .map(|i| self.rtu[i].clone())
+            .map(|i| rows[i].clone())
             .collect()
+    }
+
+    /// A click on header `col` of a sortable table: ascending, the same header again flips the direction.
+    fn sort_by(&mut self, id: &'static str, col: usize, cx: &mut Context<Self>) {
+        if !SORTABLE.contains(&id) {
+            return;
+        }
+        let descending = self.sorts.get(id).is_some_and(|s| s.col == col && !s.descending);
+        self.sorts.insert(id, data::Sort { col, descending });
+        // Rows move: a selected row index would now point elsewhere; the "Ir" marks are found again on the new order.
+        self.selection = None;
+        if id == T_RTU && !self.found.is_empty() {
+            self.find(cx);
+        }
+        cx.notify();
     }
 
     /// "Ir" (or Enter in the search field): every cell of the rows on screen that holds the text gets the theme's
@@ -413,18 +442,7 @@ impl MainView {
 
     /// Cable rows as shown: group rows (with their index) and, under an open group, its 9 conductors.
     fn cable_shown(&self) -> Vec<(Option<usize>, Vec<String>)> {
-        let mut shown = Vec::new();
-        for (i, row) in self.cables.iter().enumerate() {
-            if data::is_cable_group(row) {
-                shown.push((Some(i), row.clone()));
-                if self.open_groups.contains(&i) {
-                    shown.extend(data::cable_group_rows(&self.cables, row).into_iter().map(|r| (None, r)));
-                }
-            } else {
-                shown.push((None, row.clone()));
-            }
-        }
-        shown
+        data::cable_shown(&self.cables, self.sorts.get(T_CABLES).copied(), &self.open_groups)
     }
 
     /// (headers, rows) of a table as copied: the values on screen, without the open/close marks.
@@ -439,7 +457,7 @@ impl MainView {
             T_RTU => (strings(&data::RTU_HEADERS), self.rtu_shown(cx)),
             T_CHANNELS => (
                 strings(&data::CHANNEL_HEADERS[..data::CHANNEL_SHOWN]),
-                self.channels
+                self.sorted(T_CHANNELS, &self.channels)
                     .iter()
                     .map(|r| r[..data::CHANNEL_SHOWN].to_vec())
                     .collect(),
@@ -563,7 +581,7 @@ impl MainView {
             ("Copiar tabela", self.table_tsv(id, cx)),
         ];
         if id == T_CHANNELS
-            && let Some(r) = self.channels.get(row)
+            && let Some(r) = self.sorted(T_CHANNELS, &self.channels).get(row)
             && !r[8].is_empty()
         {
             items.push(("Copiar IP e porta", format!("{}:{}", r[8], r[9])));
@@ -852,6 +870,15 @@ impl MainView {
         } else {
             vec![None; rows.len()]
         };
+        // Hover text of the IEC 104 channel rows, in the order on screen.
+        let tips: Vec<Option<String>> = if id == T_CHANNELS {
+            self.sorted(T_CHANNELS, &self.channels)
+                .iter()
+                .map(|r| data::channel_tip(r))
+                .collect()
+        } else {
+            vec![None; rows.len()]
+        };
         // Open/close mark on the pair number of a Laranja/Violeta group (owner: "expandir em cima do numero").
         let shown: data::Rows = rows
             .iter()
@@ -868,7 +895,7 @@ impl MainView {
                     row[2] = format!("{mark} {}", row[2]);
                 }
                 // "*" on the IEC 104 UTRs, explained by the note under the table (screen only, not copied).
-                if id == T_CHANNELS && self.channels.get(n).and_then(|r| data::channel_tip(r)).is_some() {
+                if tips[n].is_some() {
                     row[0].push('*');
                 }
                 row
@@ -984,9 +1011,9 @@ impl MainView {
                         cx.notify();
                     }))
                 }
-                None => match (id == T_CHANNELS).then(|| self.channels.get(n).and_then(|r| data::channel_tip(r))) {
-                    Some(Some(text)) => row.tooltip(tip(text)),
-                    _ => row,
+                None => match &tips[n] {
+                    Some(text) => row.tooltip(tip(text.clone())),
+                    None => row,
                 },
             }
         });
@@ -999,7 +1026,15 @@ impl MainView {
             .bg(rgb(colors.header))
             .text_color(rgb(colors.header_text))
             .children(headers.iter().zip(&widths).enumerate().map(|(i, (text, col))| {
-                let c = cell(text, *col, Content::Plain);
+                // The sorted column shows its direction beside the title (the width comes from the title alone).
+                let label = match self.sorts.get(id) {
+                    Some(s) if s.col == i => format!("{text} {}", if s.descending { "\u{25be}" } else { "\u{25b4}" }),
+                    _ => text.clone(),
+                };
+                let c = cell(&label, *col, Content::Plain).on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _: &MouseDownEvent, _, cx| this.sort_by(id, i, cx)),
+                );
                 if text.contains("ENG") {
                     c.id(("eng-head", i)).tooltip(tip(ENG_TIP)).into_any_element()
                 } else {
@@ -1760,6 +1795,14 @@ fn main() {
             if let Some(text) = value("--search") {
                 view.search.update(cx, |input, cx| input.set_text(&text, cx));
                 view.find(cx);
+            }
+            // "--sort 6" / "--sort 6,6": header 6 of the tab's table clicked once / twice (ascending / descending).
+            if let Some(cols) = value("--sort") {
+                let id = tab_table(view.tab);
+                let count = view.table_data(id, cx).0.len();
+                for col in cols.split(',').filter_map(|c| c.parse().ok()).filter(|&c| c < count) {
+                    view.sort_by(id, col, cx);
+                }
             }
             view.open_menu = value("--menu")
                 .and_then(|m| m.parse().ok())
