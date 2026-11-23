@@ -9,9 +9,9 @@ mod input;
 mod notice;
 
 use gpui::{
-    App, Application, Bounds, ClipboardItem, Context, Entity, FocusHandle, FontStyle, FontWeight, HighlightStyle,
-    KeyBinding, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Stateful, StyledText, TitlebarOptions,
-    Window, WindowBounds, WindowHandle, WindowOptions, actions, div, prelude::*, px, rgb, size,
+    App, Application, Bounds, ClickEvent, ClipboardItem, Context, Entity, FocusHandle, FontStyle, FontWeight,
+    HighlightStyle, KeyBinding, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Stateful, StyledText,
+    TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions, actions, div, prelude::*, px, rgb, size,
 };
 use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
@@ -467,7 +467,8 @@ impl MainView {
     fn copy_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = if let Some(input) = self.focused_input(window, cx) {
             Some(input.read(cx).copy_text())
-        } else if let Some(s) = self.selection {
+        } else if let Some(s) = self.selection.filter(|s| s.table == tab_table(self.tab)) {
+            // Only the tab on screen: a selection left on another tab is not shown, so it is not copied.
             Some(match s.row {
                 None => self.table_tsv(s.table, cx),
                 Some(r) => self.cell_text(s.table, r, s.col, cx),
@@ -503,6 +504,8 @@ impl MainView {
         if let Some(input) = self.focused_input(window, cx) {
             input.update(cx, |i, cx| i.select_all_text(cx));
         } else {
+            // The whole table replaces the "Ir" marks, as a click on a cell does.
+            self.found.clear();
             self.selection = Some(Selection {
                 table: tab_table(self.tab),
                 row: None,
@@ -668,7 +671,7 @@ impl MainView {
             .child(div().flex_1())
             .child(section(bitbyte::RANGE_TITLE))
             .child(self.table_view(T_RANGES, false, width, cx))
-            // Owner 20/11: legend one size up (13 px), about 5 tabs between its two parts.
+            // Owner 20/11: legend in the note size, about 5 tabs between its two parts.
             .child(
                 div()
                     .flex()
@@ -968,7 +971,11 @@ impl MainView {
                         "Abrir os 9 condutores do grupo"
                     }))
                     .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
+                        // A double click (it also copies the cell) toggles once, not open and closed again.
+                        if e.click_count() > 1 {
+                            return;
+                        }
                         if !this.open_groups.remove(&i) {
                             this.open_groups.insert(i);
                         }
@@ -1137,8 +1144,9 @@ fn analog_rows(c: &Calc) -> data::Rows {
                             "Atual".into(),
                             value(Field::Eng),
                             value(Field::Ma),
-                            text(Field::Int16),
-                            text(Field::Hex16),
+                            // From the count, not the typed text ("1999", "0XFFFF", "+100").
+                            raw.to_string(),
+                            analog::hex16(raw),
                             analog::fmt4(analog::eng_from_int16(bias, scale, raw)),
                         ],
                     ),
@@ -1727,7 +1735,7 @@ fn main() {
             })
             .expect("open the main window");
         // Capture scripts, no clicking: "--chart" / "--guide" / "--about" open Exibir > Grafico / Ajuda > Guia NMR5 /
-        // Ajuda > Sobre; "--menu N" opens menu N (0-3) of the bar.
+        // Ajuda > Sobre; "--menu N" opens menu N (0-4) of the bar.
         let args: Vec<String> = std::env::args().collect();
         let value = |name: &str| {
             args.iter()

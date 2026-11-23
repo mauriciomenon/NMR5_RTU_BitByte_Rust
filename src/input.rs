@@ -7,7 +7,7 @@ use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, GlobalElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine, SharedString, Style, TextRun, UTF16Selection,
-    UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative, rgb, rgba, size,
+    UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative, rgb, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -549,6 +549,10 @@ impl Element for TextElement {
         });
         let line = window.text_system().shape_line(content, font_size, &runs, None);
         let cursor_pos = line.x_for_index(cursor);
+        // Cursor in the field's text color and selection in the theme's selection color (a fixed blue was about 2:1
+        // on the dark themes), as Qt does.
+        let caret = style.color;
+        let selected = rgb(nmr5_rtu_bitbyte_rust::theme::palette().selected);
         let (selection, cursor) = if selected_range.is_empty() {
             (
                 None,
@@ -557,7 +561,7 @@ impl Element for TextElement {
                         point(bounds.left() + cursor_pos, bounds.top()),
                         size(px(2.), bounds.bottom() - bounds.top()),
                     ),
-                    gpui::blue(),
+                    caret,
                 )),
             )
         } else {
@@ -567,7 +571,7 @@ impl Element for TextElement {
                         point(bounds.left() + line.x_for_index(selected_range.start), bounds.top()),
                         point(bounds.left() + line.x_for_index(selected_range.end), bounds.bottom()),
                     ),
-                    rgba(0x3311ff30),
+                    selected,
                 )),
                 None,
             )

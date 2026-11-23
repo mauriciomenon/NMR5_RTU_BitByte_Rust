@@ -175,7 +175,7 @@ pub const THEMES: [(&str, &str, Palette); 7] = [
             (0xf0f2f5, 0x8f969f, 0xdfe3e8),
             (0xf5f6f8, 0xedf0f3),
             (0xd2d8de, 0x20252b),
-            (0x8d99aa, 0xffffff, 0x2563eb),
+            (0x8d99aa, 0x20252b, 0x2563eb),
             [
                 0x4b6f8f, 0xffffff, 0x8f969f, 0x4a535c, 0x2e6b3f, 0x8f2d2d, 0xb91c1c, 0x2d4a63,
             ],
@@ -366,6 +366,10 @@ mod tests {
                 assert!(contrast(color, p.bg) >= 4.5, "{key} {color:06x}");
             }
             assert!(contrast(p.on_primary, p.primary) >= 3., "{key}");
+            // The selected cell and the selected text of a field (input.rs) are readable (Gruvbox's own yellow on
+            // its selection is 3.8:1).
+            assert!(contrast(p.selected_text, p.selected) >= 3., "{key} selected");
+            assert!(contrast(p.text, p.selected) >= 4.5, "{key} field selection");
             // A found cell is told apart from the others by its text alone, on both row colors.
             assert_ne!(p.found, p.text, "{key}");
             for row in [p.table, p.table_alt] {

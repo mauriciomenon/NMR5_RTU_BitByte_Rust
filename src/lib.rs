@@ -14,7 +14,7 @@ pub const APP_FUNCTION: &str = "Conversão BITBYTE/PNTNO, calculadora analógica
 pub const APP_AUTHOR: &str = "Mauricio Menon";
 pub const LICENSE_LINE: &str = "Licença: GPL v2 ou posterior";
 pub const GPUI_VERSION: &str = "0.2.2";
-// Planned repositories (same names as the other NMR5 RTU BitByte versions); not created yet.
+// Repositories (same names as the other NMR5 RTU BitByte versions).
 pub const GITHUB_URL: &str = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust";
 pub const GITLAB_URL: &str = "https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust";
 

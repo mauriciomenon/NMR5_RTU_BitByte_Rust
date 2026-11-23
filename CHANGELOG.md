@@ -9,6 +9,11 @@
   limpar), "Filtro ativo" e "Ir". Filtra por qualquer coluna sem diferenciar maiusculas nem acentos; "Ir" (ou
   Enter) marca as celulas encontradas so pela cor do texto, sem fundo.
 - Clique direito no campo de busca: `Copiar valor`, como nos outros campos.
+- Corrigido: Ctrl+C copiava a celula selecionada de outra aba; agora so a da aba na tela.
+- Corrigido: a linha "Atual" mostra INT16 e HEX16 do valor calculado (`0x1999`), nao o texto digitado.
+- Corrigido: duplo clique num grupo de cabos (Laranja/Violeta) abria e fechava de novo.
+- Cursor e selecao de texto dos campos nas cores do tema (o azul fixo quase sumia nos temas escuros).
+- Cinza: texto escuro na celula selecionada (branco nao se lia). Selecionar tudo tira as marcas do `Ir`.
 - Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador e no menu do Linux.
 - Duplo clique numa celula copia o valor, como no app Python.
 - Arquivo > Limpar filtros/calculos.
