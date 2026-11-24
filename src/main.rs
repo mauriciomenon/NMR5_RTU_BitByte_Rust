@@ -681,14 +681,7 @@ impl MainView {
             .child(section(bitbyte::RANGE_TITLE))
             .child(self.table_view(T_RANGES, false, width, cx))
             // Owner 20/11: legend in the note size, about 5 tabs between its two parts.
-            .child(
-                div()
-                    .flex()
-                    .text_size(px(NOTE_PX))
-                    .child(math(d, NOTE_PX))
-                    .child(div().w(px(5. * TAB_W)))
-                    .child(div_mod),
-            )
+            .child(legend(math(d, NOTE_PX), 5., div_mod))
             .child(div().flex_1())
             .child(section(bitbyte::REFERENCE_TITLE))
             .child(note_line(bitbyte::SCOPE_LINE, bitbyte::EXCEPTIONS))
@@ -720,39 +713,33 @@ impl MainView {
             .gap_1()
             .w(px(FIELD_W))
             .child(
-                div()
-                    .id(f.label())
+                eng_tip(div().id(f.label()), f.label())
                     .text_color(rgb(p().muted))
-                    .when(f.label().contains("ENG"), |d| d.tooltip(tip(ENG_TIP)))
                     .child(f.label()),
             )
             .child(self.copyable(&self.input(f), cx))
     }
 
+    /// An option button of the calculator, filled while chosen; a click applies `set` and shows the result.
+    fn option(
+        &self,
+        label: &'static str,
+        chosen: bool,
+        set: impl Fn(&mut Calc) + 'static,
+        cx: &mut Context<Self>,
+    ) -> Stateful<gpui::Div> {
+        segment(SharedString::from(format!("o-{label}")), label, chosen).on_click(cx.listener(move |this, _, _, cx| {
+            set(&mut this.calc);
+            this.sync_fields(cx);
+        }))
+    }
+
     fn render_analog(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let c = &self.calc;
-        let transducers = [Transducer::Ma0To20, Transducer::Ma4To20].map(|t| {
-            segment(
-                SharedString::from(format!("t-{}", t.label())),
-                t.label(),
-                c.transducer == t,
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.calc.set_transducer(t);
-                this.sync_fields(cx);
-            }))
-        });
-        let polarities = [Polarity::Unipolar, Polarity::Bipolar].map(|p| {
-            segment(
-                SharedString::from(format!("p-{}", p.label())),
-                p.label(),
-                c.polarity == p,
-            )
-            .on_click(cx.listener(move |this, _, _, cx| {
-                this.calc.set_polarity(p);
-                this.sync_fields(cx);
-            }))
-        });
+        let transducers = [Transducer::Ma0To20, Transducer::Ma4To20]
+            .map(|t| self.option(t.label(), c.transducer == t, move |calc| calc.set_transducer(t), cx));
+        let polarities = [Polarity::Unipolar, Polarity::Bipolar]
+            .map(|p| self.option(p.label(), c.polarity == p, move |calc| calc.set_polarity(p), cx));
         let status_color = if c.status == Status::InScale { p().ok } else { p().bad };
         let status = c.status.text();
         let fields =
@@ -836,14 +823,7 @@ impl MainView {
                     .gap_2()
                     .child(section("Tabela"))
                     .child(self.table_view(T_ANALOG, false, width, cx))
-                    .child(
-                        div()
-                            .flex()
-                            .text_size(px(NOTE_PX))
-                            .child(ANALOG_NOTE[0])
-                            .child(div().w(px(2. * TAB_W)))
-                            .child(ANALOG_NOTE[1]),
-                    ),
+                    .child(legend(ANALOG_NOTE[0], 2., ANALOG_NOTE[1])),
             )
     }
 
@@ -1018,11 +998,7 @@ impl MainView {
                     MouseButton::Left,
                     cx.listener(move |this, _: &MouseDownEvent, _, cx| this.sort_by(id, i, cx)),
                 );
-                if text.contains("ENG") {
-                    c.id(("eng-head", i)).tooltip(tip(ENG_TIP)).into_any_element()
-                } else {
-                    c.into_any_element()
-                }
+                eng_tip(c.id(("eng-head", i)), text).into_any_element()
             }))
             .on_mouse_down(
                 MouseButton::Right,
@@ -1134,9 +1110,45 @@ impl Render for Tip {
             .rounded_sm()
             .shadow_md()
             .text_color(rgb(p().text))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
+            .font_family(FONT)
+            .text_size(px(FONT_PX))
             .child(self.0.clone())
+    }
+}
+
+/// Font of every window and the text size the layout is measured in.
+pub const FONT: &str = "Segoe UI";
+pub const FONT_PX: f32 = 14.;
+
+/// Root of a secondary window (Sobre, Gráfico, display warning): 20 px around, the dialog color and the app font.
+pub fn dialog_root() -> gpui::Div {
+    div()
+        .size_full()
+        .flex()
+        .flex_col()
+        .p_5()
+        .bg(rgb(p().dialog))
+        .text_color(rgb(p().text))
+        .font_family(FONT)
+        .text_size(px(FONT_PX))
+}
+
+/// One legend line under a table, in the note size: `left`, `tabs` tabs of space, `right`.
+fn legend(left: impl IntoElement, tabs: f32, right: impl IntoElement) -> gpui::Div {
+    div()
+        .flex()
+        .text_size(px(NOTE_PX))
+        .child(left)
+        .child(div().w(px(tabs * TAB_W)))
+        .child(right)
+}
+
+/// "Unidades de Engenharia" over every label or header holding "ENG".
+fn eng_tip<E: StatefulInteractiveElement>(element: E, text: &str) -> E {
+    if text.contains("ENG") {
+        element.tooltip(tip(ENG_TIP))
+    } else {
+        element
     }
 }
 
@@ -1408,8 +1420,8 @@ impl Render for MainView {
             }))
             .bg(rgb(colors.bg))
             .text_color(rgb(colors.text))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
+            .font_family(FONT)
+            .text_size(px(FONT_PX))
             .child(menu_bar)
             // Centered when the window is wider than MAX_W.
             .child(div().flex().flex_1().min_h_0().justify_center().child(content))

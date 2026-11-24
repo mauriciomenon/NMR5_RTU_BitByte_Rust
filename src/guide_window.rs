@@ -368,8 +368,8 @@ impl Render for GuideView {
             .size_full()
             .bg(rgb(self.color("page")))
             .text_color(rgb(self.color("text")))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
+            .font_family(crate::FONT)
+            .text_size(px(crate::FONT_PX))
             .child(
                 div()
                     .id("guide-scroll")

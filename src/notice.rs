@@ -48,16 +48,8 @@ fn button(id: &'static str, label: &'static str, primary: bool) -> gpui::Statefu
 impl Render for NoticeView {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let install = self.warning.install.as_ref().zip(self.command.clone());
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
+        crate::dialog_root()
             .gap_2()
-            .p_5()
-            .bg(rgb(p().dialog))
-            .text_color(rgb(p().text))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
             .child(
                 // The theme's "outside the scale" color, as the Python app.
                 div()

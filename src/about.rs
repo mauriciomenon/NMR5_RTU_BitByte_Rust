@@ -36,16 +36,8 @@ fn link(name: &'static str, url: &'static str) -> impl IntoElement {
 
 impl Render for AboutView {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
+        crate::dialog_root()
             .gap_2()
-            .p_5()
-            .bg(rgb(p().dialog))
-            .text_color(rgb(p().text))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
             .child(
                 div()
                     .text_size(px(20.))

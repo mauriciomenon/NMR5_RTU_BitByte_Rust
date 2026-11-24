@@ -273,16 +273,8 @@ fn groups(list: Vec<Vec<gpui::Div>>) -> gpui::Div {
 
 impl Render for ChartView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .p_5()
-            .flex()
-            .flex_col()
+        crate::dialog_root()
             .gap_4()
-            .bg(rgb(p().dialog))
-            .text_color(rgb(p().text))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, e: &MouseDownEvent, _, _| this.press(e)),
