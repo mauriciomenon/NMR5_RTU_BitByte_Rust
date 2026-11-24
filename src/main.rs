@@ -77,8 +77,8 @@ const MENUS: [(&str, &[MenuItem]); 5] = [
     (
         "Editar",
         &[
-            ("Copiar", "Ctrl+C", MenuAction::Copy),
-            ("Copiar tabela", "Ctrl+Shift+C", MenuAction::CopyTable),
+            (data::COPY, "Ctrl+C", MenuAction::Copy),
+            (data::COPY_TABLE, "Ctrl+Shift+C", MenuAction::CopyTable),
             ("Selecionar tudo", "Ctrl+A", MenuAction::SelectAll),
         ],
     ),
@@ -564,15 +564,17 @@ impl MainView {
         let (_, rows) = self.table_data(id, cx);
         let Some(cells) = rows.get(row) else { return };
         let mut items = vec![
-            ("Copiar valor", cells.get(col).cloned().unwrap_or_default()),
-            ("Copiar linha", data::tsv([cells.as_slice()])),
-            ("Copiar tabela", self.table_tsv(id, cx)),
+            (data::COPY_VALUE, cells.get(col).cloned().unwrap_or_default()),
+            (data::COPY_ROW, data::tsv([cells.as_slice()])),
+            (data::COPY_TABLE, self.table_tsv(id, cx)),
         ];
         if id == T_CHANNELS
-            && let Some(r) = self.sorted(T_CHANNELS, &self.channels).get(row)
-            && !r[8].is_empty()
+            && let Some((ip, port)) = self
+                .sorted(T_CHANNELS, &self.channels)
+                .get(row)
+                .and_then(|r| data::channel_address(r))
         {
-            items.push(("Copiar IP e porta", format!("{}:{}", r[8], r[9])));
+            items.push((data::COPY_ADDRESS, format!("{ip}:{port}")));
         }
         self.open_context(at, items, cx);
     }
@@ -580,8 +582,8 @@ impl MainView {
     fn header_context(&mut self, id: &'static str, at: Point<Pixels>, cx: &mut Context<Self>) {
         let (headers, _) = self.table_data(id, cx);
         let items = vec![
-            ("Copiar cabeçalho", data::tsv([headers.as_slice()])),
-            ("Copiar tabela", self.table_tsv(id, cx)),
+            (data::COPY_HEADER, data::tsv([headers.as_slice()])),
+            (data::COPY_TABLE, self.table_tsv(id, cx)),
         ];
         self.open_context(at, items, cx);
     }
@@ -612,7 +614,7 @@ impl MainView {
             MouseButton::Right,
             cx.listener(move |this, e: &MouseDownEvent, _, cx| {
                 let text = entity.read(cx).copy_text();
-                this.open_context(e.position, vec![("Copiar valor", text)], cx);
+                this.open_context(e.position, vec![(data::COPY_VALUE, text)], cx);
             }),
         )
     }
@@ -876,11 +878,11 @@ impl MainView {
                     } else {
                         data::CABLE_GROUP_CLOSED
                     };
-                    row[2] = format!("{mark} {}", row[2]);
+                    row[data::CABLE_PAIR] = format!("{mark} {}", row[data::CABLE_PAIR]);
                 }
                 // "*" on the IEC 104 UTRs, explained by the note under the table (screen only, not copied).
                 if tips[n].is_some() {
-                    row[0].push('*');
+                    row[0].push(data::NOTE_MARK);
                 }
                 row
             })
@@ -889,7 +891,7 @@ impl MainView {
         // Alignment from the values without marks (Par stays a centered range column), width with the mark.
         let mut widths = column_widths(&header_refs, rows.iter());
         if groups.iter().any(Option::is_some) {
-            widths[2].0 += 16.;
+            widths[data::CABLE_PAIR].0 += 16.;
         }
         // Owner 19/11: the calculator table follows the converter's ranges table (label left, values centered); the
         // UTR, channel and cable tables are centered throughout.
@@ -976,24 +978,20 @@ impl MainView {
             match groups[n] {
                 Some(i) => {
                     let open = self.open_groups.contains(&i);
-                    row.tooltip(tip(if open {
-                        "Fechar o grupo"
-                    } else {
-                        "Abrir os 9 condutores do grupo"
-                    }))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
-                        // A double click (it also copies the cell) toggles once, not open and closed again.
-                        if e.click_count() > 1 {
-                            return;
-                        }
-                        if !this.open_groups.remove(&i) {
-                            this.open_groups.insert(i);
-                        }
-                        // Rows below move: a selected row index would now point elsewhere.
-                        this.selection = None;
-                        cx.notify();
-                    }))
+                    row.tooltip(tip(data::CABLE_GROUP_TIPS[usize::from(open)]))
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
+                            // A double click (it also copies the cell) toggles once, not open and closed again.
+                            if e.click_count() > 1 {
+                                return;
+                            }
+                            if !this.open_groups.remove(&i) {
+                                this.open_groups.insert(i);
+                            }
+                            // Rows below move: a selected row index would now point elsewhere.
+                            this.selection = None;
+                            cx.notify();
+                        }))
                 }
                 None => match &tips[n] {
                     Some(text) => row.tooltip(tip(text.clone())),

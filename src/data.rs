@@ -106,11 +106,27 @@ pub fn cable_rows() -> Rows {
 /// Channel columns on screen: IP and Porta leave the table and become the hover text of their rows.
 pub const CHANNEL_SHOWN: usize = 8;
 
-/// Hover text of a channel row with an IEC 104 address (UTR506, UTR506-1), None for serial rows.
-pub fn channel_tip(row: &[String]) -> Option<String> {
+/// After a value that a note under the table explains (the IEC 104 UTRs): on screen only, never copied.
+pub const NOTE_MARK: char = '*';
+
+/// (IP, port) of a channel row with an IEC 104 address (UTR506, UTR506-1), None for serial rows.
+pub fn channel_address(row: &[String]) -> Option<(&str, &str)> {
     let (ip, port) = (row.get(8)?, row.get(9)?);
-    (!ip.is_empty()).then(|| format!("IEC 104 (TCP): IP {ip}, porta {port}"))
+    (!ip.is_empty()).then_some((ip.as_str(), port.as_str()))
 }
+
+/// Hover text of a channel row with an IEC 104 address, None for serial rows.
+pub fn channel_tip(row: &[String]) -> Option<String> {
+    channel_address(row).map(|(ip, port)| format!("IEC 104 (TCP): IP {ip}, porta {port}"))
+}
+
+/// Entries of the copy menus (right click, Editar), the same in the five apps.
+pub const COPY: &str = "Copiar";
+pub const COPY_VALUE: &str = "Copiar valor";
+pub const COPY_ROW: &str = "Copiar linha";
+pub const COPY_TABLE: &str = "Copiar tabela";
+pub const COPY_HEADER: &str = "Copiar cabeçalho";
+pub const COPY_ADDRESS: &str = "Copiar IP e porta";
 
 /// Line end of copied text: the system's, the one its spreadsheets and editors expect (as the Python os.linesep;
 /// GPUI and Qt put the text on the clipboard as is).
@@ -133,16 +149,23 @@ pub fn tsv<'a>(rows: impl IntoIterator<Item = &'a [String]>) -> String {
 /// CABLE_GROUP_CLOSED/OPEN).
 pub const CABLE_GROUP_CLOSED: &str = "\u{25b8}";
 pub const CABLE_GROUP_OPEN: &str = "\u{25be}";
+/// Hover text of a group row, closed and open; a click, Enter or Espaço toggles it.
+pub const CABLE_GROUP_TIPS: [&str; 2] = ["Abrir os 9 condutores do grupo", "Fechar o grupo"];
+/// Columns of a cable row read by the group rules (Par, Fio, Anilha, Cor Anilha).
+pub const CABLE_PAIR: usize = 2;
+pub const CABLE_WIRE: usize = 3;
+pub const CABLE_RING: usize = 4;
+pub const CABLE_RING_COLOR: usize = 5;
 
 pub fn is_cable_group(row: &[String]) -> bool {
-    CABLE_GROUP_RINGS.contains(&row[5].as_str())
+    CABLE_GROUP_RINGS.contains(&row[CABLE_RING_COLOR].as_str())
 }
 
 /// The 9 conductor rows of a Laranja/Violeta group, as in document 6006-DC-7199-E: colors repeat the first
 /// 9 (Rosa) rows; pairs and wires count from the first of the group ranges ("17-20", "51-59").
 pub fn cable_group_rows(cables: &Rows, group: &[String]) -> Rows {
     let first = |s: &str| s.split('-').next().and_then(|p| p.parse::<u32>().ok()).unwrap_or(0);
-    let (first_pair, first_wire) = (first(&group[2]), first(&group[3]));
+    let (first_pair, first_wire) = (first(&group[CABLE_PAIR]), first(&group[CABLE_WIRE]));
     cables[..9]
         .iter()
         .enumerate()
@@ -152,14 +175,14 @@ pub fn cable_group_rows(cables: &Rows, group: &[String]) -> Rows {
             } else {
                 (first_pair + i as u32 / 2).to_string()
             };
-            vec![
+            let mut conductor = vec![
                 row[0].clone(),
                 row[1].clone(),
                 pair,
                 format!("{:02}", first_wire + i as u32),
-                group[4].clone(),
-                group[5].clone(),
-            ]
+            ];
+            conductor.extend_from_slice(&group[CABLE_RING..]);
+            conductor
         })
         .collect()
 }
