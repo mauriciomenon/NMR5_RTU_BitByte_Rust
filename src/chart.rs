@@ -7,12 +7,14 @@ use std::rc::Rc;
 
 use gpui::{
     App, Bounds, ContentMask, Context, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder,
-    Pixels, Window, WindowBounds, WindowHandle, WindowOptions, canvas, div, fill, point, prelude::*, px, rgb, size,
+    Pixels, Window, WindowHandle, canvas, div, fill, point, prelude::*, px, rgb, size,
 };
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, Field, Status};
 
 use crate::{MainView, p};
 
+/// Name of the window and of its Exibir entry.
+pub const NAME: &str = "Gráfico da escala";
 /// Plot size in the chart window.
 pub const W: f32 = 760.;
 pub const H: f32 = 400.;
@@ -167,22 +169,12 @@ pub fn open(
     main: Entity<MainView>,
     existing: Option<WindowHandle<ChartView>>,
     cx: &mut App,
-) -> WindowHandle<ChartView> {
-    if let Some(handle) = existing
-        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
-    {
-        return handle;
+) -> Option<WindowHandle<ChartView>> {
+    if let Some(handle) = crate::reuse(existing, cx) {
+        return Some(handle);
     }
-    let bounds = Bounds::centered(None, size(px(W + 40.), px(H + 190.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions {
-            title: Some(nmr5_rtu_bitbyte_rust::sub_window_title("Gráfico da escala").into()),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    cx.open_window(options, |_, cx| {
+    let options = crate::window_options(NAME, W + 40., H + 190., false, false, cx);
+    let opened = cx.open_window(options, |_, cx| {
         cx.new(|cx| {
             cx.observe(&main, |this: &mut ChartView, main, cx| {
                 this.calc = main.read(cx).calc.clone();
@@ -197,8 +189,8 @@ pub fn open(
                 dragging: false,
             }
         })
-    })
-    .expect("open the chart window")
+    });
+    crate::opened(NAME, opened)
 }
 
 impl ChartView {

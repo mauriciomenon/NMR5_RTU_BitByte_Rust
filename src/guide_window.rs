@@ -3,13 +3,15 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, FontWeight, HighlightStyle, Image, ImageFormat, StyledText, Window, WindowBounds,
-    WindowHandle, WindowOptions, div, img, prelude::*, px, rgb, size,
+    AnyElement, App, Context, FontWeight, HighlightStyle, Image, ImageFormat, StyledText, Window, WindowHandle, div,
+    img, prelude::*, px, rgb,
 };
 use nmr5_rtu_bitbyte_rust::guide::{self, hex_color};
 use serde_json::Value;
 
 /// Widest text column (maximized window); narrower windows use their whole width.
+/// Name of the window and of its Ajuda entry.
+pub const NAME: &str = "Guia NMR5";
 const MAX_COLUMN: f32 = 1100.;
 
 pub struct GuideView {
@@ -25,42 +27,26 @@ pub fn open_in_browser(cx: &mut App) {
     match guide::write_web(&dir) {
         Ok(page) => cx.open_url(&guide::file_url(&page)),
         // Rare (temp folder not writable): the native guide still works, so only the log records it.
-        Err(e) => {
-            if let Some(log) = nmr5_rtu_bitbyte_rust::log_dir() {
-                nmr5_rtu_bitbyte_rust::append_log(&log, &format!("---- guia no navegador: {}: {e}", dir.display()));
-            }
-        }
+        Err(e) => nmr5_rtu_bitbyte_rust::log(&format!("---- guia no navegador: {}: {e}", dir.display())),
     }
 }
 
 /// Opens the guide, or brings the open one to the front.
-pub fn open(existing: Option<WindowHandle<GuideView>>, cx: &mut App) -> WindowHandle<GuideView> {
-    if let Some(handle) = existing
-        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
-    {
-        return handle;
-    }
-    let bounds = Bounds::centered(None, size(px(840.), px(760.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions {
-            title: Some(nmr5_rtu_bitbyte_rust::sub_window_title("Guia NMR5").into()),
-            ..Default::default()
-        }),
-        app_id: Some("nmr5-rtu-bitbyte-rust".into()),
-        ..Default::default()
-    };
-    cx.open_window(options, |_, cx| {
-        cx.new(|_| GuideView {
-            doc: guide::guide(),
-            figures: guide::FIGURES
-                .iter()
-                .map(|(path, bytes)| (*path, Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))))
-                .collect(),
-            column: MAX_COLUMN,
-        })
+pub fn open(existing: Option<WindowHandle<GuideView>>, cx: &mut App) -> Option<WindowHandle<GuideView>> {
+    crate::reuse(existing, cx).or_else(|| {
+        let options = crate::window_options(NAME, 840., 760., false, true, cx);
+        let opened = cx.open_window(options, |_, cx| {
+            cx.new(|_| GuideView {
+                doc: guide::guide(),
+                figures: guide::FIGURES
+                    .iter()
+                    .map(|(path, bytes)| (*path, Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))))
+                    .collect(),
+                column: MAX_COLUMN,
+            })
+        });
+        crate::opened(NAME, opened)
     })
-    .expect("open the guide window")
 }
 
 impl GuideView {

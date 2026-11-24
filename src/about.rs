@@ -1,35 +1,21 @@
 //! Ajuda > Sobre: own window, so the GitHub and GitLab links can be clicked.
 
-use gpui::{
-    App, Bounds, Context, FontWeight, SharedString, Window, WindowBounds, WindowHandle, WindowOptions, div, prelude::*,
-    px, rgb, size,
-};
+use gpui::{App, Context, FontWeight, SharedString, Window, WindowHandle, div, prelude::*, px, rgb};
 use nmr5_rtu_bitbyte_rust as app;
 
 use crate::p;
 
+/// Name of the window and of its Ajuda entry.
+pub const NAME: &str = "Sobre";
+
 pub struct AboutView;
 
 /// Opens Sobre, or brings the open one to the front.
-pub fn open(existing: Option<WindowHandle<AboutView>>, cx: &mut App) -> WindowHandle<AboutView> {
-    if let Some(handle) = existing
-        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
-    {
-        return handle;
-    }
-    let bounds = Bounds::centered(None, size(px(560.), px(412.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions {
-            title: Some(nmr5_rtu_bitbyte_rust::sub_window_title("Sobre").into()),
-            ..Default::default()
-        }),
-        is_resizable: false,
-        is_minimizable: false,
-        ..Default::default()
-    };
-    cx.open_window(options, |_, cx| cx.new(|_| AboutView))
-        .expect("open the About window")
+pub fn open(existing: Option<WindowHandle<AboutView>>, cx: &mut App) -> Option<WindowHandle<AboutView>> {
+    crate::reuse(existing, cx).or_else(|| {
+        let options = crate::window_options(NAME, 560., 412., true, false, cx);
+        crate::opened(NAME, cx.open_window(options, |_, cx| cx.new(|_| AboutView)))
+    })
 }
 
 fn link(name: &'static str, url: &'static str) -> impl IntoElement {

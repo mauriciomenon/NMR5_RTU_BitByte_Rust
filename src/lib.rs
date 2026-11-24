@@ -17,6 +17,8 @@ pub const GPUI_VERSION: &str = "0.2.2";
 // Repositories (same names as the other NMR5 RTU BitByte versions).
 pub const GITHUB_URL: &str = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust";
 pub const GITLAB_URL: &str = "https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust";
+/// Application id of the windows (Wayland and X11 group them and take the icon of the installed .desktop file).
+pub const APP_ID: &str = "nmr5-rtu-bitbyte-rust";
 
 /// After the name of every other window ("Sobre - NMR5 RTU BitByte"), as the Python APP_SHORT_NAME.
 pub const APP_SHORT_NAME: &str = "NMR5 RTU BitByte";
@@ -58,6 +60,13 @@ pub fn log_dir() -> Option<std::path::PathBuf> {
         var("XDG_STATE_HOME")
             .map(|d| d.join("nmr5"))
             .or_else(|| var("HOME").map(|h| h.join(".local/state/nmr5")))
+    }
+}
+
+/// One report to the log when its folder is known (as the Python log_error): a failure the app goes on after.
+pub fn log(report: &str) {
+    if let Some(dir) = log_dir() {
+        append_log(&dir, report);
     }
 }
 

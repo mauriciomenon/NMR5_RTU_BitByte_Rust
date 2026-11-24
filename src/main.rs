@@ -90,16 +90,16 @@ const MENUS: [(&str, &[MenuItem]); 5] = [
             ("", "Ctrl+3", MenuAction::Tab(2)),
             ("", "Ctrl+4", MenuAction::Tab(3)),
             ("", "Ctrl+5", MenuAction::Tab(4)),
-            ("Gráfico da escala", "Ctrl+G", MenuAction::Chart),
+            (chart::NAME, "Ctrl+G", MenuAction::Chart),
         ],
     ),
     ("Configurações", &[("Tema", "\u{25b8}", MenuAction::Themes)]),
     (
         "Ajuda",
         &[
-            ("Guia NMR5", "F1", MenuAction::Guide),
+            (guide_window::NAME, "F1", MenuAction::Guide),
             ("Guia no navegador", "", MenuAction::GuideBrowser),
-            ("Sobre", "", MenuAction::About),
+            (about::NAME, "", MenuAction::About),
         ],
     ),
 ];
@@ -318,16 +318,16 @@ impl MainView {
         // The chart reads MainView when it renders, so it opens after this update of MainView ends.
         cx.defer(move |cx| {
             let handle = chart::open(main.clone(), existing, cx);
-            main.update(cx, |this, _| this.chart_window = Some(handle));
+            main.update(cx, |this, _| this.chart_window = handle);
         });
     }
 
     fn open_guide(&mut self, cx: &mut Context<Self>) {
-        self.guide_window = Some(guide_window::open(self.guide_window, cx));
+        self.guide_window = guide_window::open(self.guide_window, cx);
     }
 
     fn open_about(&mut self, cx: &mut Context<Self>) {
-        self.about_window = Some(about::open(self.about_window, cx));
+        self.about_window = about::open(self.about_window, cx);
     }
 
     /// Every text field, editable or not.
@@ -415,9 +415,8 @@ impl MainView {
         theme::set(index);
         if let Some(dir) = theme::settings_dir()
             && let Err(e) = theme::save(&dir, index)
-            && let Some(log) = nmr5_rtu_bitbyte_rust::log_dir()
         {
-            nmr5_rtu_bitbyte_rust::append_log(&log, &format!("---- tema: {}: {e}", dir.display()));
+            nmr5_rtu_bitbyte_rust::log(&format!("---- tema: {}: {e}", dir.display()));
         }
         self.open_menu = None;
         self.themes_open = false;
@@ -1590,6 +1589,35 @@ fn is_word(text: &str, i: usize, len: usize) -> bool {
     letter(text[..i].chars().next_back()) || letter(text[i + len..].chars().next())
 }
 
+/// Options of a window other than the main one: centered, `w` x `h`, titled "<name> - NMR5 RTU BitByte";
+/// `fixed`: neither resized nor minimized; `app_id`: grouped with the main window, as each one was.
+pub fn window_options(name: &str, w: f32, h: f32, fixed: bool, app_id: bool, cx: &mut App) -> WindowOptions {
+    WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(w), px(h)), cx))),
+        titlebar: Some(gpui::TitlebarOptions {
+            title: Some(nmr5_rtu_bitbyte_rust::sub_window_title(name).into()),
+            ..Default::default()
+        }),
+        is_resizable: !fixed,
+        is_minimizable: !fixed,
+        app_id: app_id.then(|| nmr5_rtu_bitbyte_rust::APP_ID.into()),
+        ..Default::default()
+    }
+}
+
+/// The window `existing`, brought to the front, while it is still open.
+pub fn reuse<V: 'static>(existing: Option<WindowHandle<V>>, cx: &mut App) -> Option<WindowHandle<V>> {
+    existing.filter(|handle| handle.update(cx, |_, window, _| window.activate_window()).is_ok())
+}
+
+/// A secondary window that does not open is not critical (owner rule: the app closes only on a critical event): it
+/// goes to the log and the app goes on.
+pub fn opened<V, E: std::fmt::Display>(name: &str, result: Result<WindowHandle<V>, E>) -> Option<WindowHandle<V>> {
+    result
+        .map_err(|e| nmr5_rtu_bitbyte_rust::log(&format!("---- janela {name}: {e}")))
+        .ok()
+}
+
 /// Panics also go to the log file (time, thread, message, location, backtrace); then the default hook runs.
 fn install_panic_log() {
     let previous = std::panic::take_hook();
@@ -1646,9 +1674,7 @@ fn choose_display() -> Option<nmr5_rtu_bitbyte_rust::display::Warning> {
         Choice::Use(Backend::Wayland, warning) => {
             if let Some(w) = &warning {
                 eprintln!("{}", w.text());
-                if let Some(dir) = nmr5_rtu_bitbyte_rust::log_dir() {
-                    nmr5_rtu_bitbyte_rust::append_log(&dir, &format!("---- aviso\n{}", w.text()));
-                }
+                nmr5_rtu_bitbyte_rust::log(&format!("---- aviso\n{}", w.text()));
             }
             warning
         }
@@ -1684,7 +1710,7 @@ fn main() {
                 ..Default::default()
             }),
             // Linux: matches the .desktop file of the .deb (menu icon and window grouping).
-            app_id: Some("nmr5-rtu-bitbyte-rust".into()),
+            app_id: Some(nmr5_rtu_bitbyte_rust::APP_ID.into()),
             ..Default::default()
         };
         let main = cx

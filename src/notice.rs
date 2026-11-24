@@ -16,19 +16,8 @@ pub struct NoticeView {
 }
 
 pub fn open(warning: Warning, cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(620.), px(200.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions {
-            title: Some(nmr5_rtu_bitbyte_rust::sub_window_title(WARNING_TITLE).into()),
-            ..Default::default()
-        }),
-        is_resizable: false,
-        is_minimizable: false,
-        app_id: Some("nmr5-rtu-bitbyte-rust".into()),
-        ..Default::default()
-    };
-    cx.open_window(options, |_, cx| {
+    let options = crate::window_options(WARNING_TITLE, 620., 200., true, true, cx);
+    let opened = cx.open_window(options, |_, cx| {
         cx.new(|cx| NoticeView {
             command: warning
                 .install
@@ -36,8 +25,9 @@ pub fn open(warning: Warning, cx: &mut App) {
                 .map(|(_, command)| cx.new(|cx| TextInput::new(command, cx))),
             warning,
         })
-    })
-    .expect("open the display warning window");
+    });
+    // The warning is already on stderr and in the log: a window that does not open loses nothing.
+    crate::opened(WARNING_TITLE, opened);
 }
 
 fn button(id: &'static str, label: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
