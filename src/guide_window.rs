@@ -9,10 +9,15 @@ use gpui::{
 use nmr5_rtu_bitbyte_rust::guide::{self, hex_color};
 use serde_json::Value;
 
-/// Widest text column (maximized window); narrower windows use their whole width.
 /// Name of the window and of its Ajuda entry.
 pub const NAME: &str = "Guia NMR5";
+/// Widest text column (maximized window); narrower windows use their whole width.
 const MAX_COLUMN: f32 = 1100.;
+
+/// The palette of the guide: the default (light) theme in every theme, as the Python app; the guide is a light page.
+fn light() -> &'static nmr5_rtu_bitbyte_rust::theme::Palette {
+    &nmr5_rtu_bitbyte_rust::theme::THEMES[nmr5_rtu_bitbyte_rust::theme::DEFAULT].2
+}
 
 pub struct GuideView {
     doc: Value,
@@ -233,9 +238,11 @@ impl GuideView {
         let longest: Vec<(usize, usize)> = (0..header.len())
             .map(|c| {
                 let head = header.get(c).map(cell_text).unwrap_or_default();
-                let bold = |n: usize| n * 11 / 10 + 1;
                 rows.iter().filter_map(|r| r.get(c)).map(cell_text).fold(
-                    (bold(head.chars().count()), bold(longest_word(&head))),
+                    (
+                        crate::bold_chars(head.chars().count()),
+                        crate::bold_chars(longest_word(&head)),
+                    ),
                     |(text, word), s| (text.max(s.chars().count()), word.max(longest_word(&s))),
                 )
             })
@@ -245,9 +252,7 @@ impl GuideView {
         let (widths, grow) = guide::table_widths(&longest, self.column - 2.);
         // Owner 19/11: the app's (stronger) line color, also inside the guide's tables; the light one, as the guide is
         // a light page in every theme.
-        let line = nmr5_rtu_bitbyte_rust::theme::THEMES[nmr5_rtu_bitbyte_rust::theme::DEFAULT]
-            .2
-            .line;
+        let line = light().line;
         let row = |cells: &[Value], head: bool| {
             div()
                 .flex()
@@ -332,13 +337,8 @@ impl Render for GuideView {
                     // GPUI text cannot be selected: the browser copy can (and prints).
                     .child(
                         // The guide is a light page in every theme (as the Python app): its button too.
-                        crate::segment_with(
-                            &nmr5_rtu_bitbyte_rust::theme::THEMES[nmr5_rtu_bitbyte_rust::theme::DEFAULT].2,
-                            "guide-browser".into(),
-                            "Abrir no navegador",
-                            false,
-                        )
-                        .on_click(cx.listener(|_, _, _, cx| open_in_browser(cx))),
+                        crate::segment_with(light(), "guide-browser".into(), "Abrir no navegador", false)
+                            .on_click(cx.listener(|_, _, _, cx| open_in_browser(cx))),
                     ),
             )
             .child(

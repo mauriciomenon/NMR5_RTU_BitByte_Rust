@@ -281,12 +281,11 @@ pub fn index_of(key: &str) -> Option<usize> {
 
 /// Folder of the settings file (the QSettings user scope of the Python app, organization "NMR5").
 pub fn settings_dir() -> Option<PathBuf> {
-    let var = |k| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
     if cfg!(windows) {
-        var("APPDATA").map(|d| d.join("NMR5"))
+        crate::env_dir("APPDATA").map(|d| d.join("NMR5"))
     } else {
-        var("XDG_CONFIG_HOME")
-            .or_else(|| var("HOME").map(|h| h.join(".config")))
+        crate::env_dir("XDG_CONFIG_HOME")
+            .or_else(|| crate::env_dir("HOME").map(|h| h.join(".config")))
             .map(|d| d.join("NMR5"))
     }
 }

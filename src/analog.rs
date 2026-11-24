@@ -114,10 +114,6 @@ impl Scaling {
     }
 }
 
-pub fn bias_scale(t: Transducer, p: Polarity, min: f64, max: f64) -> (f64, f64) {
-    Scaling::new(t, p, min, max).bias_scale()
-}
-
 /// (min, max) from BIAS and SCALE read from the database; unique only with the transducer chosen.
 pub fn range_from_bias_scale(t: Transducer, p: Polarity, bias: f64, scale: f64) -> (f64, f64) {
     match (p, t) {
@@ -630,6 +626,10 @@ mod tests {
     }
     use Polarity::*;
     use Transducer::*;
+
+    fn bias_scale(t: Transducer, p: Polarity, min: f64, max: f64) -> (f64, f64) {
+        Scaling::new(t, p, min, max).bias_scale()
+    }
 
     fn near(a: f64, b: f64, tol: f64) -> bool {
         (a - b).abs() <= tol

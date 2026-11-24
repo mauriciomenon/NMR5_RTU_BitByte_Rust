@@ -265,11 +265,8 @@ impl MainView {
             })
             .collect();
         // "--tab N" opens tab N (0-4): lets a capture script show a tab without clicking.
-        let args: Vec<String> = std::env::args().collect();
-        let tab = args
-            .iter()
-            .position(|a| a == "--tab")
-            .and_then(|i| args.get(i + 1)?.parse::<usize>().ok())
+        let tab = arg("--tab")
+            .and_then(|i| i.parse::<usize>().ok())
             .and_then(|i| TABS.get(i))
             .map_or(Tab::Analog, |t| t.0);
         let search = cx.new(|cx| {
@@ -1436,10 +1433,14 @@ impl Render for MainView {
 /// Width and alignment of a table column.
 type Col = (f32, data::Align);
 
+/// Characters a bold text of `n` characters takes in regular ones: about 10% more (headers of the tables).
+pub fn bold_chars(n: usize) -> usize {
+    n * 11 / 10 + 1
+}
+
 /// Column widths that fit the longest text (no cut field, e.g. IP), and the alignment of each column's cells.
 fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String>>) -> Vec<Col> {
-    // Headers are bold: about 10% wider than the same count of regular characters.
-    let mut chars: Vec<usize> = headers.iter().map(|h| h.chars().count() * 11 / 10 + 1).collect();
+    let mut chars: Vec<usize> = headers.iter().map(|h| bold_chars(h.chars().count())).collect();
     let mut kinds = vec![data::CellKind::Empty; headers.len()];
     for row in rows {
         for ((c, k), cell) in chars.iter_mut().zip(kinds.iter_mut()).zip(row) {
@@ -1582,6 +1583,19 @@ fn is_word(text: &str, i: usize, len: usize) -> bool {
     letter(text[..i].chars().next_back()) || letter(text[i + len..].chars().next())
 }
 
+/// Value after `name` on the command line (capture scripts: "--tab 4", "--theme dracula", "--eng 50"), or None.
+fn arg(name: &str) -> Option<String> {
+    let args: Vec<String> = std::env::args().collect();
+    args.iter()
+        .position(|a| a == name)
+        .and_then(|i| args.get(i + 1).cloned())
+}
+
+/// Whether `name` is on the command line (capture scripts: "--chart", "--about").
+fn flag(name: &str) -> bool {
+    std::env::args().any(|a| a == name)
+}
+
 /// Options of a window other than the main one: centered, `w` x `h`, titled "<name> - NMR5 RTU BitByte";
 /// `fixed`: neither resized nor minimized; `app_id`: grouped with the main window, as each one was.
 pub fn window_options(name: &str, w: f32, h: f32, fixed: bool, app_id: bool, cx: &mut App) -> WindowOptions {
@@ -1654,9 +1668,7 @@ fn choose_display() -> Option<nmr5_rtu_bitbyte_rust::display::Warning> {
             // "--display-warning" shows, over X11, the warning of a start without DISPLAY (capture scripts: gpui
             // 0.2.2 needs xdg_wm_base 2+, which the WSLg compositor lacks, so the real fallback cannot open there).
             let hidden_display = |k: &str| std::env::var(k).ok().filter(|_| k != "DISPLAY");
-            let demo = std::env::args()
-                .any(|a| a == "--display-warning")
-                .then(|| display::decide(hidden_display, false, &os_release));
+            let demo = flag("--display-warning").then(|| display::decide(hidden_display, false, &os_release));
             // SAFETY: first thing in main, before gpui or any other thread starts.
             unsafe { std::env::remove_var("WAYLAND_DISPLAY") };
             match demo {
@@ -1682,12 +1694,7 @@ fn main() {
     install_panic_log();
     // The theme of the last run; "--theme KEY" (capture scripts) shows another one for this run only.
     theme::set(theme::settings_dir().map_or(theme::DEFAULT, |dir| theme::load(&dir)));
-    let args: Vec<String> = std::env::args().collect();
-    if let Some(index) = args
-        .iter()
-        .position(|a| a == "--theme")
-        .and_then(|i| theme::index_of(args.get(i + 1)?))
-    {
+    if let Some(index) = arg("--theme").and_then(|key| theme::index_of(&key)) {
         theme::set(index);
     }
     #[cfg(target_os = "linux")]
@@ -1716,51 +1723,43 @@ fn main() {
             .expect("open the main window");
         // Capture scripts, no clicking: "--chart" / "--guide" / "--about" open Exibir > Grafico / Ajuda > Guia NMR5 /
         // Ajuda > Sobre; "--menu N" opens menu N (0-4) of the bar.
-        let args: Vec<String> = std::env::args().collect();
-        let value = |name: &str| {
-            args.iter()
-                .position(|a| a == name)
-                .and_then(|i| args.get(i + 1).cloned())
-        };
         main.update(cx, |view, _, cx| {
             // "--bitbyt N" / "--pntno N" fill the BITBYTE → PNTNO / PNTNO → BITBYTE field and convert (no typing).
             for (name, to_pntno) in [("--bitbyt", true), ("--pntno", false)] {
-                if let Some(text) = value(name) {
+                if let Some(text) = arg(name) {
                     let c = &view.converters[usize::from(!to_pntno)];
                     c.input.update(cx, |input, cx| input.set_text(&text, cx));
                     view.convert(to_pntno, cx);
                 }
             }
             // "--eng X" types X in Valor de engenharia (the current value off the 5 points, for captures).
-            if let Some(text) = value("--eng") {
+            if let Some(text) = arg("--eng") {
                 view.calc.edit(Field::Eng, &text);
                 view.sync_fields(cx);
             }
             // "--search TEXT" types TEXT in the search of Localização das UTRs and presses Ir.
-            if let Some(text) = value("--search") {
+            if let Some(text) = arg("--search") {
                 view.search.update(cx, |input, cx| input.set_text(&text, cx));
                 view.find(cx);
             }
             // "--sort 6" / "--sort 6,6": header 6 of the tab's table clicked once / twice (ascending / descending).
-            if let Some(cols) = value("--sort") {
+            if let Some(cols) = arg("--sort") {
                 let id = tab_table(view.tab);
                 let count = view.table_data(id, cx).0.len();
                 for col in cols.split(',').filter_map(|c| c.parse().ok()).filter(|&c| c < count) {
                     view.sort_by(id, col, cx);
                 }
             }
-            view.open_menu = value("--menu")
-                .and_then(|m| m.parse().ok())
-                .filter(|&m| m < MENUS.len());
+            view.open_menu = arg("--menu").and_then(|m| m.parse().ok()).filter(|&m| m < MENUS.len());
             // "--menu 3 --themes": Configurações with Tema open.
-            view.themes_open = args.iter().any(|a| a == "--themes");
-            if args.iter().any(|a| a == "--chart") {
+            view.themes_open = flag("--themes");
+            if flag("--chart") {
                 view.open_chart(cx);
             }
-            if args.iter().any(|a| a == "--guide") {
+            if flag("--guide") {
                 view.open_guide(cx);
             }
-            if args.iter().any(|a| a == "--about") {
+            if flag("--about") {
                 view.open_about(cx);
             }
         })

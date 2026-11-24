@@ -47,19 +47,21 @@ pub fn rust_version() -> &'static str {
 
 pub const PANIC_LOG: &str = "nmr5-rtu-bitbyte-rust-erro.log";
 
+/// A folder named by environment variable `name`, when it is set and not empty.
+pub fn env_dir(name: &str) -> Option<std::path::PathBuf> {
+    std::env::var_os(name)
+        .filter(|v| !v.is_empty())
+        .map(std::path::PathBuf::from)
+}
+
 /// Folder of the panic log: Windows %LOCALAPPDATA%\NMR5, Linux $XDG_STATE_HOME/nmr5 or ~/.local/state/nmr5.
 pub fn log_dir() -> Option<std::path::PathBuf> {
-    let var = |k| {
-        std::env::var_os(k)
-            .filter(|v| !v.is_empty())
-            .map(std::path::PathBuf::from)
-    };
     if cfg!(windows) {
-        var("LOCALAPPDATA").map(|d| d.join("NMR5"))
+        env_dir("LOCALAPPDATA").map(|d| d.join("NMR5"))
     } else {
-        var("XDG_STATE_HOME")
+        env_dir("XDG_STATE_HOME")
             .map(|d| d.join("nmr5"))
-            .or_else(|| var("HOME").map(|h| h.join(".local/state/nmr5")))
+            .or_else(|| env_dir("HOME").map(|h| h.join(".local/state/nmr5")))
     }
 }
 
