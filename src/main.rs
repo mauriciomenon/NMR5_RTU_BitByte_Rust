@@ -418,8 +418,7 @@ impl MainView {
         {
             nmr5_rtu_bitbyte_rust::log(&format!("---- tema: {}: {e}", dir.display()));
         }
-        self.open_menu = None;
-        self.themes_open = false;
+        self.close_menus(cx);
         cx.refresh_windows();
     }
 
@@ -533,10 +532,7 @@ impl MainView {
             cx.notify();
             return;
         }
-        self.open_menu = None;
-        self.themes_open = false;
-        self.context = None;
-        cx.notify();
+        self.close_menus(cx);
         match action {
             MenuAction::Themes => {}
             MenuAction::Clear => self.clear(window, cx),
@@ -550,6 +546,12 @@ impl MainView {
             MenuAction::GuideBrowser => guide_window::open_in_browser(cx),
             MenuAction::About => self.open_about(cx),
         }
+    }
+
+    /// Closes the open menu, its Tema list and the right-click menu.
+    fn close_menus(&mut self, cx: &mut Context<Self>) {
+        (self.open_menu, self.themes_open, self.context) = (None, false, None);
+        cx.notify();
     }
 
     fn open_context(&mut self, position: Point<Pixels>, items: Vec<CopyItem>, cx: &mut Context<Self>) {
@@ -1213,10 +1215,9 @@ impl Render for MainView {
                     .hover(move |s| s.bg(rgb(hover)))
                     .child(*title)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.open_menu = if this.open_menu == Some(i) { None } else { Some(i) };
-                        this.themes_open = false;
-                        this.context = None;
-                        cx.notify();
+                        let open = if this.open_menu == Some(i) { None } else { Some(i) };
+                        this.close_menus(cx);
+                        this.open_menu = open;
                     }))
             }));
         let panel = || {
@@ -1229,6 +1230,15 @@ impl Render for MainView {
                 .shadow_md()
                 .occlude()
         };
+        // One row of a menu (bar menus, Tema, right click): padding, hand pointer and the hover color.
+        let menu_row = |id: gpui::ElementId| {
+            div()
+                .id(id)
+                .px_3()
+                .py_1()
+                .cursor_pointer()
+                .hover(move |s| s.bg(rgb(hover)))
+        };
         let dropdown = self.open_menu.map(|i| {
             panel()
                 .top(px(MENU_BAR_HEIGHT))
@@ -1239,16 +1249,11 @@ impl Render for MainView {
                         MenuAction::Tab(t) => TABS[t].1,
                         _ => label,
                     };
-                    div()
-                        .id(label)
+                    menu_row(label.into())
                         .flex()
-                        .px_3()
-                        .py_1()
-                        .cursor_pointer()
                         .when(action == MenuAction::Themes && self.themes_open, |d| {
                             d.bg(rgb(selected))
                         })
-                        .hover(move |s| s.bg(rgb(hover)))
                         .child(div().flex_1().child(label))
                         .child(div().text_color(rgb(colors.muted)).child(keys))
                         // Configurações > Tema opens under the mouse, as a menu of the Python app.
@@ -1271,13 +1276,8 @@ impl Render for MainView {
                 .left(px(menu_left(i) + DROPDOWN_W - 4.))
                 .w(px(160.))
                 .children(theme::THEMES.iter().enumerate().map(|(t, (key, name, _))| {
-                    div()
-                        .id(*key)
+                    menu_row((*key).into())
                         .flex()
-                        .px_3()
-                        .py_1()
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(rgb(hover)))
                         .child(
                             div()
                                 .w(px(20.))
@@ -1294,40 +1294,24 @@ impl Render for MainView {
             let h = items.len() as f32 * 28. + 10.;
             let left = f32::from(at.x).min(f32::from(viewport.width) - w - 4.).max(0.);
             let top = f32::from(at.y).min(f32::from(viewport.height) - h - 4.).max(0.);
-            div()
-                .absolute()
+            panel()
                 .left(px(left))
                 .top(px(top))
                 .w(px(w))
-                .py_1()
-                .bg(rgb(colors.menu))
-                .border_1()
-                .border_color(rgb(colors.line))
-                .shadow_md()
-                .occlude()
                 .children(items.iter().enumerate().map(|(n, (label, text))| {
                     let text = text.clone();
-                    div()
-                        .id(("context", n))
-                        .px_3()
-                        .py_1()
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(rgb(hover)))
+                    menu_row(("context", n).into())
                         .child(*label)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                            this.context = None;
-                            cx.notify();
+                            this.close_menus(cx);
                         }))
                 }))
         });
         // Any click outside an open menu closes it (and does nothing else).
         let backdrop = (self.open_menu.is_some() || self.context.is_some()).then(|| {
             let close = |this: &mut MainView, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<MainView>| {
-                this.open_menu = None;
-                this.themes_open = false;
-                this.context = None;
-                cx.notify();
+                this.close_menus(cx);
             };
             div()
                 .absolute()
@@ -1420,10 +1404,7 @@ impl Render for MainView {
             .on_action(cx.listener(|this, _: &OpenChart, _, cx| this.open_chart(cx)))
             .on_action(cx.listener(|this, _: &OpenGuide, _, cx| this.open_guide(cx)))
             .on_action(cx.listener(|this, _: &CloseMenus, _, cx| {
-                this.open_menu = None;
-                this.themes_open = false;
-                this.context = None;
-                cx.notify();
+                this.close_menus(cx);
             }))
             .bg(rgb(colors.bg))
             .text_color(rgb(colors.text))
