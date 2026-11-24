@@ -12,6 +12,10 @@
 - Corrigido: Ctrl+C copiava a celula selecionada de outra aba; agora so a da aba na tela.
 - Corrigido: a linha "Atual" mostra INT16 e HEX16 do valor calculado (`0x1999`), nao o texto digitado.
 - Corrigido: duplo clique num grupo de cabos (Laranja/Violeta) abria e fechava de novo.
+- Copiar linhas e tabelas usa o fim de linha do sistema (Windows CRLF; Linux e macOS LF, antes CRLF), como o app
+  Python.
+- Corrigido: uma faixa perto do limite numerico ainda desenhava tabela e grafico com BIAS infinito; agora so a
+  mensagem "Resultado fora da faixa numerica.".
 - Cursor e selecao de texto dos campos nas cores do tema (o azul fixo quase sumia nos temas escuros).
 - Cinza: texto escuro na celula selecionada (branco nao se lia). Selecionar tudo tira as marcas do `Ir`.
 - Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).

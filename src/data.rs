@@ -112,6 +112,10 @@ pub fn channel_tip(row: &[String]) -> Option<String> {
     (!ip.is_empty()).then(|| format!("IEC 104 (TCP): IP {ip}, porta {port}"))
 }
 
+/// Line end of copied text: the system's, the one its spreadsheets and editors expect (as the Python os.linesep;
+/// GPUI and Qt put the text on the clipboard as is).
+pub const LINE_END: &str = if cfg!(windows) { "\r\n" } else { "\n" };
+
 /// Tab-separated lines (Excel pastes them as cells). Tabs and line breaks inside a cell become spaces.
 pub fn tsv<'a>(rows: impl IntoIterator<Item = &'a [String]>) -> String {
     rows.into_iter()
@@ -122,7 +126,7 @@ pub fn tsv<'a>(rows: impl IntoIterator<Item = &'a [String]>) -> String {
                 .join("\t")
         })
         .collect::<Vec<_>>()
-        .join("\r\n")
+        .join(LINE_END)
 }
 
 /// Marks of a cable group row, closed and open, before its Par value: on screen only, never copied (as the Python
@@ -264,7 +268,10 @@ mod tests {
     #[test]
     fn tsv_pastes_as_cells() {
         let rows = [row(&["UTR501", "1"]), row(&["a\tb", "c\nd"])];
-        assert_eq!(tsv(rows.iter().map(Vec::as_slice)), "UTR501\t1\r\na b\tc d");
+        assert_eq!(
+            tsv(rows.iter().map(Vec::as_slice)),
+            format!("UTR501\t1{LINE_END}a b\tc d")
+        );
     }
 
     #[test]

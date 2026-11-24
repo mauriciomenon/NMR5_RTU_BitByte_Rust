@@ -406,7 +406,14 @@ impl Calc {
         if (max - min).abs() <= 1e-12 {
             return Err("Mínimo igual ao máximo.".into());
         }
-        Ok(Scaling::new(self.transducer, self.polarity, min, max))
+        let s = Scaling::new(self.transducer, self.polarity, min, max);
+        // A range near f64::MAX gives an infinite BIAS: the message of the value fields, no table nor chart (as the
+        // Python Calc.scaling), never a crash in fmt_g.
+        let (bias, scale) = s.bias_scale();
+        if !bias.is_finite() || !scale.is_finite() {
+            return Err("Resultado fora da faixa numérica.".into());
+        }
+        Ok(s)
     }
 
     /// (min, max, BIAS, SCALE) from the range fields.
@@ -418,10 +425,6 @@ impl Calc {
 
     fn range_changed(&mut self) -> Result<(), String> {
         let (_, _, bias, scale) = self.range()?;
-        // A range near f64::MAX gives an infinite BIAS: a message, as the value fields, never a crash in fmt_g.
-        if !bias.is_finite() || !scale.is_finite() {
-            return Err("Resultado fora da faixa numérica.".into());
-        }
         self.put(Field::Bias, fmt_num(bias));
         self.put(Field::Scale, fmt_num(scale));
         Ok(())
@@ -879,6 +882,13 @@ mod tests {
         let mut c = calc(Ma4To20, Unipolar, "0", "100");
         c.edit(Field::Max, &format!("1{}", "0".repeat(308)));
         assert_eq!(c.status, "Resultado fora da faixa numérica.");
+        // The BIAS field keeps its value; a value typed next draws no table nor chart with an infinite BIAS.
+        assert_eq!(c.text(Field::Bias), "-25");
+        c.edit(Field::Eng, "5");
+        assert_eq!(
+            (c.status.as_str(), c.table()),
+            ("Resultado fora da faixa numérica.", None)
+        );
         let mut c = calc(Ma4To20, Unipolar, "0", "100");
         c.edit(Field::Bias, &format!("-1{}", "0".repeat(308)));
         assert_eq!(c.status, "Resultado fora da faixa numérica.");
