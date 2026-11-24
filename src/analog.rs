@@ -6,6 +6,8 @@
 //!   Bipolar (always 0-20 type, -20..+20 mA): min = value at -20 mA, BIAS = value at 0 mA, SCALE = max.
 //! Same formulas, term by term, as the Web version 0.4.0 (logic.js), so the 5 apps give the same numbers.
 
+use crate::bitbyte::NO_VALUE;
+
 pub const RAW_MIN: i64 = -32768;
 pub const RAW_MAX: i64 = 32767;
 
@@ -103,8 +105,12 @@ impl Scaling {
     /// Outside the transducer current range or outside the INT16 the RTU sends.
     pub fn out_of_scale(&self, ma: f64, raw: i64) -> bool {
         let tol = (self.hi - self.lo).abs() * 1e-9;
-        let raw_low = if self.bipolar { RAW_MIN } else { 0 };
-        ma < self.lo - tol || ma > self.hi + tol || raw < raw_low || raw > RAW_MAX
+        ma < self.lo - tol || ma > self.hi + tol || raw < self.raw_low() || raw > RAW_MAX
+    }
+
+    /// Lowest INT16 the RTU sends for this transducer: -32768 bipolar, 0 unipolar.
+    pub fn raw_low(&self) -> i64 {
+        if self.bipolar { RAW_MIN } else { 0 }
     }
 }
 
@@ -130,12 +136,12 @@ pub fn fits16(raw: i64) -> bool {
     (RAW_MIN..=RAW_MAX).contains(&raw)
 }
 
-/// "0x%04x" of a 16-bit count; "--" outside 16 bits (a masked hex would look like a valid reading).
+/// "0x%04x" of a 16-bit count; NO_VALUE outside 16 bits (a masked hex would look like a valid reading).
 pub fn hex16(raw: i64) -> String {
     if fits16(raw) {
         format!("0x{:04x}", raw & 0xFFFF)
     } else {
-        "--".into()
+        NO_VALUE.into()
     }
 }
 
@@ -185,13 +191,17 @@ pub fn fmt_g(x: f64, precision: usize) -> String {
         let m = mantissa.trim_end_matches('0').trim_end_matches('.');
         return format!("{m}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
     }
-    let fixed = format!("{:.*}", (precision as i32 - 1 - exp).max(0) as usize, x);
-    let fixed = if fixed.contains('.') {
+    trim_fixed(&format!("{:.*}", (precision as i32 - 1 - exp).max(0) as usize, x))
+}
+
+/// A fixed-point text without its trailing zeros (nor the point they leave), "-0" written "0".
+fn trim_fixed(fixed: &str) -> String {
+    let t = if fixed.contains('.') {
         fixed.trim_end_matches('0').trim_end_matches('.')
     } else {
-        &fixed
+        fixed
     };
-    if fixed == "-0" { "0".into() } else { fixed.into() }
+    if t == "-0" { "0".into() } else { t.into() }
 }
 
 /// Field and table text: Python "%.6g", as the Python and Web versions.
@@ -204,11 +214,7 @@ pub fn fmt_num(x: f64) -> String {
 pub fn fmt4(x: f64) -> String {
     let s = fmt_num(x);
     match s.split_once('.') {
-        Some((_, decimals)) if decimals.len() > 4 && !s.contains('e') => {
-            let fixed = format!("{x:.4}");
-            let fixed = fixed.trim_end_matches('0').trim_end_matches('.');
-            if fixed == "-0" { "0".into() } else { fixed.into() }
-        }
+        Some((_, decimals)) if decimals.len() > 4 && !s.contains('e') => trim_fixed(&format!("{x:.4}")),
         _ => s,
     }
 }
@@ -228,58 +234,48 @@ fn split_sign(s: &str) -> (bool, &str) {
     }
 }
 
-/// Decimal number; the comma is a decimal point (operators type PT-BR numbers).
-pub fn parse_finite_float(text: &str, field: &str) -> Result<f64, String> {
-    // Owner 20/11: short, no lecturing ("Valor de ENG inválido."); "Corrente (mA)" is feminine.
-    let invalid = || {
-        let adjective = if field.starts_with("Corrente") {
-            "inválida"
-        } else {
-            "inválido"
-        };
-        format!("{field} {adjective}.")
-    };
+/// Decimal number typed in `field`; the comma is a decimal point (operators type PT-BR numbers).
+pub fn parse_finite_float(text: &str, field: Field) -> Result<f64, Status> {
+    let invalid = Status::Invalid(field);
     let t = trim_py(text).replace(',', ".");
     let (_, body) = split_sign(&t);
     let digits = body.bytes().filter(u8::is_ascii_digit).count();
     let dots = body.bytes().filter(|b| *b == b'.').count();
     if digits == 0 || dots > 1 || digits + dots != body.len() {
-        return Err(invalid());
+        return Err(invalid);
     }
-    let n: f64 = t.parse().map_err(|_| invalid())?;
+    let n: f64 = t.parse().map_err(|_| invalid)?;
     if !n.is_finite() {
-        return Err(invalid());
+        return Err(invalid);
     }
     Ok(n)
 }
 
-pub fn parse_int16(text: &str) -> Result<i64, String> {
-    let msg = || format!("INT16 fora de {RAW_MIN} a {RAW_MAX}.");
+pub fn parse_int16(text: &str) -> Result<i64, Status> {
     let t = trim_py(text);
     let (_, body) = split_sign(t);
     if body.is_empty() || !body.bytes().all(|b| b.is_ascii_digit()) {
-        return Err(msg());
+        return Err(Status::Int16Range);
     }
-    let n: i64 = t.parse().map_err(|_| msg())?;
+    let n: i64 = t.parse().map_err(|_| Status::Int16Range)?;
     if !(RAW_MIN..=RAW_MAX).contains(&n) {
-        return Err(msg());
+        return Err(Status::Int16Range);
     }
     Ok(n)
 }
 
 /// 0x0000..0xffff, read as two's complement 16 bits.
-pub fn parse_hex16(text: &str) -> Result<i64, String> {
-    let msg = || "HEX16 fora de 0x0000 a 0xffff.".to_string();
+pub fn parse_hex16(text: &str) -> Result<i64, Status> {
     let lower = trim_py(text).to_ascii_lowercase();
     let (negative, body) = split_sign(&lower);
     let digits = body.strip_prefix("0x").unwrap_or(body);
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(msg());
+        return Err(Status::Hex16Range);
     }
-    let n = i64::from_str_radix(digits, 16).map_err(|_| msg())?;
+    let n = i64::from_str_radix(digits, 16).map_err(|_| Status::Hex16Range)?;
     let n = if negative { -n } else { n };
     if !(0..=0xFFFF).contains(&n) {
-        return Err(msg());
+        return Err(Status::Hex16Range);
     }
     Ok(if n > 0x7FFF { n - 0x10000 } else { n })
 }
@@ -300,7 +296,7 @@ pub enum Field {
 
 impl Field {
     /// What the screen calls the field, also in its error messages (one place, as the Python FIELD_LABELS).
-    pub fn label(self) -> &'static str {
+    pub const fn label(self) -> &'static str {
         match self {
             Field::Min => "Valor de ENG mínimo",
             Field::Max => "Valor de ENG máximo",
@@ -325,6 +321,40 @@ pub const FIELDS: [Field; 8] = [
     Field::Hex16,
 ];
 
+/// Every message of the calculator's status line and of the chart, defined once (owner 20/11: short, no
+/// lecturing); `text()` is what the screen shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Status {
+    InScale,
+    OutOfScale(Transducer, Polarity),
+    Invalid(Field),
+    Int16Range,
+    Hex16Range,
+    SameRange,
+    SameBiasScale,
+    OutOfNumbers,
+    /// In place of the chart while the range is invalid.
+    InvalidScale,
+}
+
+impl Status {
+    pub fn text(self) -> String {
+        match self {
+            Status::InScale => "Dentro da escala".into(),
+            Status::OutOfScale(t, p) => format!("Fora da escala ({} {})", t.label(), p.label()),
+            // "Corrente (mA)" is feminine.
+            Status::Invalid(Field::Ma) => format!("{} inválida.", Field::Ma.label()),
+            Status::Invalid(f) => format!("{} inválido.", f.label()),
+            Status::Int16Range => format!("INT16 fora de {RAW_MIN} a {RAW_MAX}."),
+            Status::Hex16Range => "HEX16 fora de 0x0000 a 0xffff.".into(),
+            Status::SameRange => "Mínimo igual ao máximo.".into(),
+            Status::SameBiasScale => "BIAS igual a SCALE.".into(),
+            Status::OutOfNumbers => "Resultado fora da faixa numérica.".into(),
+            Status::InvalidScale => "Escala inválida.".into(),
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct Calc {
     pub transducer: Transducer,
@@ -332,8 +362,7 @@ pub struct Calc {
     text: [String; 8],
     /// The value field (eng, mA, INT16 or HEX16) the others are computed from.
     pub source: Field,
-    pub status: String,
-    pub out_of_scale: bool,
+    pub status: Status,
 }
 
 impl Default for Calc {
@@ -343,8 +372,7 @@ impl Default for Calc {
             polarity: Polarity::Unipolar,
             text: Default::default(),
             source: Field::Eng,
-            status: String::new(),
-            out_of_scale: false,
+            status: Status::InScale,
         };
         c.text[Field::Min as usize] = "0".into();
         c.text[Field::Max as usize] = "100".into();
@@ -365,22 +393,44 @@ impl Calc {
 
     /// 4-20 mA has no bipolar form: choosing it while Bipolar switches to Unipolar.
     pub fn set_transducer(&mut self, t: Transducer) {
-        self.transducer = t;
-        if t == Transducer::Ma4To20 {
-            self.polarity = Polarity::Unipolar;
-        }
-        let min = self.text(Field::Min).to_owned(); // copy: edit() borrows self mutably
-        self.edit(Field::Min, &min);
+        let p = if t == Transducer::Ma4To20 {
+            Polarity::Unipolar
+        } else {
+            self.polarity
+        };
+        self.choose(t, p);
     }
 
     /// Bipolar is -20..+20 mA: choosing it forces the 0-20 mA transducer.
     pub fn set_polarity(&mut self, p: Polarity) {
-        self.polarity = p;
-        if p == Polarity::Bipolar {
-            self.transducer = Transducer::Ma0To20;
-        }
+        let t = if p == Polarity::Bipolar {
+            Transducer::Ma0To20
+        } else {
+            self.transducer
+        };
+        self.choose(t, p);
+    }
+
+    /// Transducer and range form, then everything recomputed from the range fields.
+    fn choose(&mut self, t: Transducer, p: Polarity) {
+        (self.transducer, self.polarity) = (t, p);
         let min = self.text(Field::Min).to_owned(); // copy: edit() borrows self mutably
         self.edit(Field::Min, &min);
+    }
+
+    /// "4-20 mA Unipolar": the range form on screen.
+    pub fn faixa(&self) -> String {
+        format!("{} {}", self.transducer.label(), self.polarity.label())
+    }
+
+    /// INT16 of the calculator, or None while its field is invalid.
+    pub fn int16(&self) -> Option<i64> {
+        parse_int16(self.text(Field::Int16)).ok()
+    }
+
+    /// Value typed in a number field, or the status of its error.
+    pub fn number(&self, f: Field) -> Result<f64, Status> {
+        parse_finite_float(self.text(f), f)
     }
 
     /// The user typed `text` in `field`: keep it and recompute what depends on it.
@@ -400,62 +450,60 @@ impl Calc {
         }
     }
 
-    pub fn scaling(&self) -> Result<Scaling, String> {
-        let min = parse_finite_float(self.text(Field::Min), Field::Min.label())?;
-        let max = parse_finite_float(self.text(Field::Max), Field::Max.label())?;
+    pub fn scaling(&self) -> Result<Scaling, Status> {
+        let (min, max) = (self.number(Field::Min)?, self.number(Field::Max)?);
         if (max - min).abs() <= 1e-12 {
-            return Err("Mínimo igual ao máximo.".into());
+            return Err(Status::SameRange);
         }
         let s = Scaling::new(self.transducer, self.polarity, min, max);
         // A range near f64::MAX gives an infinite BIAS: the message of the value fields, no table nor chart (as the
         // Python Calc.scaling), never a crash in fmt_g.
         let (bias, scale) = s.bias_scale();
         if !bias.is_finite() || !scale.is_finite() {
-            return Err("Resultado fora da faixa numérica.".into());
+            return Err(Status::OutOfNumbers);
         }
         Ok(s)
     }
 
     /// (min, max, BIAS, SCALE) from the range fields.
-    pub fn range(&self) -> Result<(f64, f64, f64, f64), String> {
+    pub fn range(&self) -> Result<(f64, f64, f64, f64), Status> {
         let s = self.scaling()?;
         let (bias, scale) = s.bias_scale();
         Ok((s.min, s.max, bias, scale))
     }
 
-    fn range_changed(&mut self) -> Result<(), String> {
+    fn range_changed(&mut self) -> Result<(), Status> {
         let (_, _, bias, scale) = self.range()?;
         self.put(Field::Bias, fmt_num(bias));
         self.put(Field::Scale, fmt_num(scale));
         Ok(())
     }
 
-    fn bias_scale_changed(&mut self) -> Result<(), String> {
-        let bias = parse_finite_float(self.text(Field::Bias), Field::Bias.label())?;
-        let scale = parse_finite_float(self.text(Field::Scale), Field::Scale.label())?;
+    fn bias_scale_changed(&mut self) -> Result<(), Status> {
+        let (bias, scale) = (self.number(Field::Bias)?, self.number(Field::Scale)?);
         if (scale - bias).abs() <= 1e-12 {
-            return Err("BIAS igual a SCALE.".into());
+            return Err(Status::SameBiasScale);
         }
         let (min, max) = range_from_bias_scale(self.transducer, self.polarity, bias, scale);
         if !min.is_finite() || !max.is_finite() {
-            return Err("Resultado fora da faixa numérica.".into());
+            return Err(Status::OutOfNumbers);
         }
         self.put(Field::Min, fmt_g(min, 10));
         self.put(Field::Max, fmt_g(max, 10));
         Ok(())
     }
 
-    fn recompute_values(&mut self) -> Result<(), String> {
+    fn recompute_values(&mut self) -> Result<(), Status> {
         let s = self.scaling()?;
         let src = self.text(self.source).to_string();
         let (eng, ma, raw) = match self.source {
             Field::Eng => {
-                let eng = parse_finite_float(&src, Field::Eng.label())?;
+                let eng = self.number(Field::Eng)?;
                 let ma = s.ma_from_eng(eng);
                 (eng, ma, s.int16_from_ma(ma))
             }
             Field::Ma => {
-                let ma = parse_finite_float(&src, Field::Ma.label())?;
+                let ma = self.number(Field::Ma)?;
                 (s.eng_from_ma(ma), ma, s.int16_from_ma(ma))
             }
             _ => {
@@ -469,9 +517,8 @@ impl Calc {
             }
         };
         if !eng.is_finite() || !ma.is_finite() {
-            return Err("Resultado fora da faixa numérica.".into());
+            return Err(Status::OutOfNumbers);
         }
-        self.out_of_scale = s.out_of_scale(ma, raw);
         for (f, text) in [
             (Field::Eng, fmt_num(eng)),
             (Field::Ma, fmt_num(ma)),
@@ -482,10 +529,10 @@ impl Calc {
                 self.put(f, text);
             }
         }
-        self.status = if self.out_of_scale {
-            format!("Fora da escala ({} {})", self.transducer.label(), self.polarity.label())
+        self.status = if s.out_of_scale(ma, raw) {
+            Status::OutOfScale(self.transducer, self.polarity)
         } else {
-            String::new()
+            Status::InScale
         };
         Ok(())
     }
@@ -496,8 +543,20 @@ impl Calc {
     }
 }
 
-/// The 5 points (0% to 100% of the range) and the value of the calculator ("Atual"), in INT16 order. A current value
-/// on one of the points marks that row instead of repeating it.
+/// Columns of the calculator table: the value fields between the point and what the SCADA shows.
+pub const ANALOG_HEADERS: [&str; 6] = [
+    "Ponto",
+    Field::Eng.label(),
+    Field::Ma.label(),
+    Field::Int16.label(),
+    Field::Hex16.label(),
+    "SCADA",
+];
+/// Label of the calculator's own row in its table.
+pub const CURRENT_ROW: &str = "Atual";
+
+/// The 5 points (0% to 100% of the range) and the value of the calculator (CURRENT_ROW), in INT16 order. A current
+/// value on one of the points marks that row instead of repeating it.
 pub fn analog_rows(c: &Calc) -> Vec<Vec<String>> {
     let points = c.table().unwrap_or_default();
     let mut rows: Vec<(Option<i64>, Vec<String>)> = points
@@ -510,31 +569,30 @@ pub fn analog_rows(c: &Calc) -> Vec<Vec<String>> {
                     format!("{}%", k * 25),
                     fmt4(r.eng),
                     fmt4(r.ma),
-                    r.int16.map_or("--".into(), |v| v.to_string()),
-                    r.int16.map_or("--".into(), hex16),
-                    r.scada_eng.map_or("--".into(), fmt4),
+                    r.int16.map_or(NO_VALUE.into(), |v| v.to_string()),
+                    r.int16.map_or(NO_VALUE.into(), hex16),
+                    r.scada_eng.map_or(NO_VALUE.into(), fmt4),
                 ],
             )
         })
         .collect();
-    let current = parse_int16(c.text(Field::Int16)).ok().filter(|_| c.status.is_empty());
+    let current = c.int16().filter(|_| c.status == Status::InScale);
     if let (Some(raw), Ok((_, _, bias, scale))) = (current, c.range()) {
         match rows.iter_mut().find(|(int16, _)| *int16 == Some(raw)) {
-            Some((_, row)) => row[0] = format!("Atual ({})", row[0]),
+            Some((_, row)) => row[0] = format!("{CURRENT_ROW} ({})", row[0]),
             None => {
                 let at = rows
                     .iter()
                     .take_while(|(int16, _)| int16.is_some_and(|v| v < raw))
                     .count();
-                let text = |f: Field| c.text(f).to_string();
                 // The typed or computed value, cut to 4 decimals like the rest of the table.
-                let value = |f: Field| parse_finite_float(c.text(f), "").map_or(text(f), fmt4);
+                let value = |f: Field| c.number(f).map_or(c.text(f).to_string(), fmt4);
                 rows.insert(
                     at,
                     (
                         Some(raw),
                         vec![
-                            "Atual".into(),
+                            CURRENT_ROW.into(),
                             value(Field::Eng),
                             value(Field::Ma),
                             // From the count, not the typed text ("1999", "0XFFFF", "+100").
@@ -676,7 +734,7 @@ mod tests {
             let mut c = calc(Ma0To20, Bipolar, "-80", "80");
             c.edit(field, text);
             assert_eq!((c.text(Field::Ma), c.text(Field::Eng)), ("-20", "-80"), "{text}");
-            assert!(!c.out_of_scale);
+            assert!(!matches!(c.status, Status::OutOfScale(..)));
         }
     }
 
@@ -685,7 +743,7 @@ mod tests {
         let mut c = calc(Ma0To20, Unipolar, "0", "100");
         c.edit(Field::Ma, "-10");
         assert_eq!(c.text(Field::Int16), "-16383");
-        assert!(c.out_of_scale);
+        assert!(matches!(c.status, Status::OutOfScale(..)));
     }
 
     #[test]
@@ -813,7 +871,7 @@ mod tests {
             c.edit(Field::Eng, "40");
             let before: Vec<String> = FIELDS.iter().map(|&f| c.text(f).to_string()).collect();
             c.edit(field, text);
-            assert!(!c.status.is_empty(), "{field:?}={text:?} must report an error");
+            assert!(c.status != Status::InScale, "{field:?}={text:?} must report an error");
             for (i, &f) in FIELDS.iter().enumerate() {
                 let want = if f == field { text } else { before[i].as_str() };
                 assert_eq!(c.text(f), want, "{field:?}={text:?} changed {f:?}");
@@ -826,18 +884,18 @@ mod tests {
     fn status_texts_and_clearing() {
         let mut c = Calc::default(); // 4-20 mA Unipolar, 0..100
         c.edit(Field::Eng, "150");
-        assert_eq!(c.status, "Fora da escala (4-20 mA Unipolar)");
+        assert_eq!(c.status.text(), "Fora da escala (4-20 mA Unipolar)");
         c.edit(Field::Max, "0");
-        assert_eq!(c.status, "Mínimo igual ao máximo.");
+        assert_eq!(c.status.text(), "Mínimo igual ao máximo.");
         c.edit(Field::Max, "100");
         c.edit(Field::Bias, "100");
-        assert_eq!(c.status, "BIAS igual a SCALE.");
+        assert_eq!(c.status.text(), "BIAS igual a SCALE.");
         // 50 of 0..100 is 12 mA: INT(12 / 20 * 32767) = INT(19660.2).
         c.edit(Field::Eng, "50");
-        assert_eq!((c.status.as_str(), c.text(Field::Int16)), ("", "19660"));
+        assert_eq!((c.status, c.text(Field::Int16)), (Status::InScale, "19660"));
         c.set_polarity(Bipolar);
         c.edit(Field::Eng, "150");
-        assert_eq!(c.status, "Fora da escala (0-20 mA Bipolar)");
+        assert_eq!(c.status.text(), "Fora da escala (0-20 mA Bipolar)");
     }
 
     // Range min and max are 4/0 mA and 20 mA exactly; 0.001 beyond either end is out of scale.
@@ -847,7 +905,7 @@ mod tests {
             for (eng, out) in [("-10", false), ("70", false), ("-10.001", true), ("70.001", true)] {
                 let mut c = calc(t, Unipolar, "-10", "70");
                 c.edit(Field::Eng, eng);
-                assert_eq!(c.out_of_scale, out, "{t:?} {eng}");
+                assert_eq!(matches!(c.status, Status::OutOfScale(..)), out, "{t:?} {eng}");
             }
         }
     }
@@ -877,27 +935,27 @@ mod tests {
     fn numeric_overflow_and_zero_span() {
         let mut c = calc(Ma4To20, Unipolar, "0", "0.00000000001");
         c.edit(Field::Eng, &format!("1{}", "0".repeat(308))); // 1e308 * 16 / 1e-11 overflows
-        assert_eq!(c.status, "Resultado fora da faixa numérica.");
+        assert_eq!(c.status.text(), "Resultado fora da faixa numérica.");
         // A range or a BIAS near f64::MAX gave an infinite result that crashed fmt_g: now the same message.
         let mut c = calc(Ma4To20, Unipolar, "0", "100");
         c.edit(Field::Max, &format!("1{}", "0".repeat(308)));
-        assert_eq!(c.status, "Resultado fora da faixa numérica.");
+        assert_eq!(c.status.text(), "Resultado fora da faixa numérica.");
         // The BIAS field keeps its value; a value typed next draws no table nor chart with an infinite BIAS.
         assert_eq!(c.text(Field::Bias), "-25");
         c.edit(Field::Eng, "5");
         assert_eq!(
-            (c.status.as_str(), c.table()),
+            (c.status.text().as_str(), c.table()),
             ("Resultado fora da faixa numérica.", None)
         );
         let mut c = calc(Ma4To20, Unipolar, "0", "100");
         c.edit(Field::Bias, &format!("-1{}", "0".repeat(308)));
-        assert_eq!(c.status, "Resultado fora da faixa numérica.");
+        assert_eq!(c.status.text(), "Resultado fora da faixa numérica.");
         for max in ["0.000000000001", "-0.000000000001", "0.0000000000001", "0"] {
             let c = calc(Ma4To20, Unipolar, "0", max);
-            assert_eq!(c.status, "Mínimo igual ao máximo.", "{max}");
+            assert_eq!(c.status.text(), "Mínimo igual ao máximo.", "{max}");
         }
         let c = calc(Ma4To20, Unipolar, "0", "0.000000000002");
-        assert_eq!(c.status, "");
+        assert_eq!(c.status, Status::InScale);
     }
 
     // Python test_table_unipolar_steps_start_at_range_inf: the spreadsheet assumes min 0, the apps add min.
@@ -1004,7 +1062,7 @@ mod tests {
         ] {
             assert_eq!(parse_int16(t), Ok(v));
             assert_eq!(parse_hex16(t), Ok(v));
-            assert_eq!(parse_finite_float(t, "Valor"), Ok(v as f64));
+            assert_eq!(parse_finite_float(t, Field::Eng), Ok(v as f64));
         }
         for t in [
             "\u{ff11}\u{ff12}",
@@ -1021,21 +1079,29 @@ mod tests {
             "+",
             "\u{200b}7",
         ] {
-            assert_eq!(parse_int16(t).unwrap_err(), "INT16 fora de -32768 a 32767.", "{t:?}");
-            assert_eq!(parse_hex16(t).unwrap_err(), "HEX16 fora de 0x0000 a 0xffff.", "{t:?}");
             assert_eq!(
-                parse_finite_float(t, "Valor de ENG").unwrap_err(),
+                parse_int16(t).unwrap_err().text(),
+                "INT16 fora de -32768 a 32767.",
+                "{t:?}"
+            );
+            assert_eq!(
+                parse_hex16(t).unwrap_err().text(),
+                "HEX16 fora de 0x0000 a 0xffff.",
+                "{t:?}"
+            );
+            assert_eq!(
+                parse_finite_float(t, Field::Eng).unwrap_err().text(),
                 "Valor de ENG inválido.",
                 "{t:?}"
             );
             assert_eq!(
-                parse_finite_float(t, "Corrente (mA)").unwrap_err(),
+                parse_finite_float(t, Field::Ma).unwrap_err().text(),
                 "Corrente (mA) inválida.",
                 "{t:?}"
             );
         }
         for (t, v) in [("1,5", 1.5), ("-1.5", -1.5), (" +,5 ", 0.5), ("5.", 5.0)] {
-            assert_eq!(parse_finite_float(t, "Valor"), Ok(v));
+            assert_eq!(parse_finite_float(t, Field::Eng), Ok(v));
         }
         for t in [
             "1e3",
@@ -1048,7 +1114,7 @@ mod tests {
             "\u{ff11},5",
             "1.\u{665}",
         ] {
-            assert!(parse_finite_float(t, "Valor").is_err(), "{t:?}");
+            assert!(parse_finite_float(t, Field::Eng).is_err(), "{t:?}");
         }
         for (t, v) in [("0xFF", 255), ("ff", 255), (" 0X7fff ", 32767), ("+8000", -32768)] {
             assert_eq!(parse_hex16(t), Ok(v));

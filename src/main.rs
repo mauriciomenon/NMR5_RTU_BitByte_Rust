@@ -14,7 +14,9 @@ use gpui::{
     TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions, actions, div, prelude::*, px, rgb, size,
 };
 use input::TextInput;
-use nmr5_rtu_bitbyte_rust::analog::{self, Calc, FIELDS, Field, Polarity, Transducer};
+use nmr5_rtu_bitbyte_rust::analog::{
+    self, ANALOG_HEADERS, CURRENT_ROW, Calc, FIELDS, Field, Polarity, Status, Transducer,
+};
 use nmr5_rtu_bitbyte_rust::{bitbyte, data, search, theme};
 use std::collections::{HashMap, HashSet};
 
@@ -166,7 +168,6 @@ fn tab_table(tab: Tab) -> &'static str {
     }
 }
 
-const ANALOG_HEADERS: [&str; 6] = ["Ponto", "Valor de ENG", "Corrente (mA)", "INT16", "HEX16", "SCADA"];
 /// Legend under the calculator table, two entries two tabs apart.
 const ANALOG_NOTE: [&str; 2] = [
     "Legenda: Valor de ENG \u{2192} Valor de Engenharia",
@@ -595,7 +596,7 @@ impl MainView {
             bitbyte::ptno_from_bitbyte(&text)
         };
         let (number, message) = if value < 0 {
-            (bitbyte::NO_NUMBER.to_string(), bitbyte::INVALID_INPUT)
+            (bitbyte::NO_VALUE.to_string(), bitbyte::INVALID_INPUT)
         } else {
             (value.to_string(), "")
         };
@@ -749,12 +750,8 @@ impl MainView {
                 this.sync_fields(cx);
             }))
         });
-        let status_color = if c.status.is_empty() { p().ok } else { p().bad };
-        let status = if c.status.is_empty() {
-            "Dentro da escala".to_string()
-        } else {
-            c.status.clone()
-        };
+        let status_color = if c.status == Status::InScale { p().ok } else { p().bad };
+        let status = c.status.text();
         let fields =
             |list: [Field; 4], cx: &mut Context<Self>| div().flex().gap_3().children(list.map(|f| self.labeled(f, cx)));
         // Owner 19/11: narrower fields, and a small chart beside them that follows the calculation.
@@ -950,7 +947,7 @@ impl MainView {
                     let found = id == T_RTU && self.found.contains(&(n, c));
                     cell(text, *col, content)
                         // Owner 20/11: the calculator row ("Atual"), label and values, in bold.
-                        .when(id == T_ANALOG && cells[0].starts_with("Atual"), |d| {
+                        .when(id == T_ANALOG && cells[0].starts_with(CURRENT_ROW), |d| {
                             d.font_weight(FontWeight::BOLD)
                         })
                         .when(found, |d| d.text_color(rgb(colors.found)))

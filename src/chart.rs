@@ -9,7 +9,7 @@ use gpui::{
     App, Bounds, ContentMask, Context, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder,
     Pixels, Window, WindowBounds, WindowHandle, WindowOptions, canvas, div, fill, point, prelude::*, px, rgb, size,
 };
-use nmr5_rtu_bitbyte_rust::analog::{self, Calc, Field, Polarity};
+use nmr5_rtu_bitbyte_rust::analog::{self, Calc, Field, Status};
 
 use crate::{MainView, p};
 
@@ -65,12 +65,9 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
     let (Ok((_, _, bias, scale)), Some(rows)) = (calc.range(), calc.table()) else {
         return None;
     };
-    let range = match calc.polarity {
-        Polarity::Unipolar => (0.0, analog::RAW_MAX as f64),
-        Polarity::Bipolar => (analog::RAW_MIN as f64, analog::RAW_MAX as f64),
-    };
-    let current = analog::parse_int16(calc.text(Field::Int16))
-        .ok()
+    let range = (calc.scaling().ok()?.raw_low() as f64, analog::RAW_MAX as f64);
+    let current = calc
+        .int16()
         .map(|raw| (raw as f64, analog::eng_from_int16(bias, scale, raw)));
     // A negative INT16 while unipolar (out of scale) widens the axis, so the point stays inside the plot.
     let (xmin, xmax) = (current.map_or(range.0, |c| c.0.min(range.0)), range.1);
@@ -110,8 +107,7 @@ pub fn caption(calc: &Calc) -> Option<String> {
     let (_, _, bias, scale) = calc.range().ok()?;
     let mut text = format!("BIAS: {}   SCALE: {}", analog::fmt_num(bias), analog::fmt_num(scale));
     // The pair is the calculator's own INT16 and Valor de ENG (owner 20/11: 0, not the SCADA -0.00152593).
-    let eng = analog::parse_finite_float(calc.text(Field::Eng), "");
-    if let (Ok(raw), Ok(eng)) = (analog::parse_int16(calc.text(Field::Int16)), eng) {
+    if let (Some(raw), Ok(eng)) = (calc.int16(), calc.number(Field::Eng)) {
         text += &format!("   ({raw}, {})", analog::fmt_num(eng));
     }
     Some(text)
@@ -317,7 +313,7 @@ impl Render for ChartView {
 pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixels>>>>>) -> gpui::Div {
     let root = div().flex().flex_col().gap_2();
     let (Ok((min, max, bias, scale)), Some(rows), Some(g)) = (calc.range(), calc.table(), geometry(calc, w, h)) else {
-        return root.child("Escala inválida.");
+        return root.child(Status::InvalidScale.text());
     };
     let Geometry {
         plot,
@@ -502,11 +498,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
     // Owner 20/11: three groups (range, min/máx, BIAS/SCALE), one tab apart, first line under the plot; the same
     // layout for the calculated value.
     let summary = groups(vec![
-        vec![pair(
-            "Faixa:",
-            format!("{} {}", calc.transducer.label(), calc.polarity.label()),
-            false,
-        )],
+        vec![pair("Faixa:", calc.faixa(), false)],
         vec![
             pair("mín:", analog::fmt4(min), false),
             pair("máx:", analog::fmt4(max), false),
@@ -525,7 +517,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
             vec![pair("HEX16:", analog::hex16(x as i64), true)],
             vec![pair("SCADA:", analog::fmt4(y), true)],
         ]),
-        None => div().text_center().child("INT16 inválido."),
+        None => div().text_center().child(Status::Invalid(Field::Int16).text()),
     };
     root.child(plot_area).child(
         div()

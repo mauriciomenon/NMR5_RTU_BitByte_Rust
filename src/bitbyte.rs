@@ -19,7 +19,8 @@ pub const EXCEPTIONS: &str = "Atenção: cálculo não aplicável para SEMD1, SE
 pub const TO_PNTNO: &str = "BITBYTE \u{2192} PNTNO";
 pub const TO_BITBYT: &str = "PNTNO \u{2192} BITBYTE";
 pub const CONVERT: &str = "Converter";
-pub const NO_NUMBER: &str = "--";
+/// In place of a number that does not exist: the converter result of an invalid input, a count outside 16 bits.
+pub const NO_VALUE: &str = "--";
 pub const RANGE_TITLE: &str = "Faixas definidas";
 /// "S_F" is TeX notation: the screen writes S with a subscript F (start of the BITBYTE range of the row).
 pub const RANGE_HEADERS: [&str; 5] = ["Tipo", "S_F", "BITBYTE", "PNTNO", "Equação"];
