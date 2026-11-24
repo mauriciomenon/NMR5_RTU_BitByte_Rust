@@ -125,6 +125,11 @@ pub fn tsv<'a>(rows: impl IntoIterator<Item = &'a [String]>) -> String {
         .join("\r\n")
 }
 
+/// Marks of a cable group row, closed and open, before its Par value: on screen only, never copied (as the Python
+/// CABLE_GROUP_CLOSED/OPEN).
+pub const CABLE_GROUP_CLOSED: &str = "\u{25b8}";
+pub const CABLE_GROUP_OPEN: &str = "\u{25be}";
+
 pub fn is_cable_group(row: &[String]) -> bool {
     CABLE_GROUP_RINGS.contains(&row[5].as_str())
 }

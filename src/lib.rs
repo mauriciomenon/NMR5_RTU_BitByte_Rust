@@ -18,8 +18,16 @@ pub const GPUI_VERSION: &str = "0.2.2";
 pub const GITHUB_URL: &str = "https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust";
 pub const GITLAB_URL: &str = "https://gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust";
 
+/// After the name of every other window ("Sobre - NMR5 RTU BitByte"), as the Python APP_SHORT_NAME.
+pub const APP_SHORT_NAME: &str = "NMR5 RTU BitByte";
+
 pub fn window_title() -> String {
-    format!("NMR5 RTU BitByte {APP_VERSION} - Rust")
+    format!("{APP_SHORT_NAME} {APP_VERSION} - Rust")
+}
+
+/// Title of a window other than the main one: "<name> - NMR5 RTU BitByte".
+pub fn sub_window_title(name: &str) -> String {
+    format!("{name} - {APP_SHORT_NAME}")
 }
 
 /// "commit <full hash> - AAAA-MM-DD" from the official build (the build_* scripts set the variables), else "dev".
@@ -76,6 +84,7 @@ mod tests {
             "Cargo.toml must pin {pin}"
         );
         assert_eq!(super::window_title(), "NMR5 RTU BitByte 1.1.0 - Rust");
+        assert_eq!(super::sub_window_title("Sobre"), "Sobre - NMR5 RTU BitByte");
         let label = super::build_label();
         assert!(label == "dev" || label.split(" - ").count() == 2, "{label}");
     }

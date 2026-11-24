@@ -20,7 +20,7 @@ pub fn open(warning: Warning, cx: &mut App) {
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
-            title: Some(format!("{WARNING_TITLE} - NMR5 RTU BitByte").into()),
+            title: Some(nmr5_rtu_bitbyte_rust::sub_window_title(WARNING_TITLE).into()),
             ..Default::default()
         }),
         is_resizable: false,

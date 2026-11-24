@@ -21,7 +21,7 @@ pub fn open(existing: Option<WindowHandle<AboutView>>, cx: &mut App) -> WindowHa
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
-            title: Some("Sobre - NMR5 RTU BitByte".into()),
+            title: Some(nmr5_rtu_bitbyte_rust::sub_window_title("Sobre").into()),
             ..Default::default()
         }),
         is_resizable: false,

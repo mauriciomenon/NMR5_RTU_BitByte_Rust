@@ -298,6 +298,22 @@ pub enum Field {
     Hex16,
 }
 
+impl Field {
+    /// What the screen calls the field, also in its error messages (one place, as the Python FIELD_LABELS).
+    pub fn label(self) -> &'static str {
+        match self {
+            Field::Min => "Valor de ENG mínimo",
+            Field::Max => "Valor de ENG máximo",
+            Field::Bias => "BIAS",
+            Field::Scale => "SCALE",
+            Field::Eng => "Valor de ENG",
+            Field::Ma => "Corrente (mA)",
+            Field::Int16 => "INT16",
+            Field::Hex16 => "HEX16",
+        }
+    }
+}
+
 pub const FIELDS: [Field; 8] = [
     Field::Min,
     Field::Max,
@@ -385,8 +401,8 @@ impl Calc {
     }
 
     pub fn scaling(&self) -> Result<Scaling, String> {
-        let min = parse_finite_float(self.text(Field::Min), "Valor de ENG mínimo")?;
-        let max = parse_finite_float(self.text(Field::Max), "Valor de ENG máximo")?;
+        let min = parse_finite_float(self.text(Field::Min), Field::Min.label())?;
+        let max = parse_finite_float(self.text(Field::Max), Field::Max.label())?;
         if (max - min).abs() <= 1e-12 {
             return Err("Mínimo igual ao máximo.".into());
         }
@@ -412,8 +428,8 @@ impl Calc {
     }
 
     fn bias_scale_changed(&mut self) -> Result<(), String> {
-        let bias = parse_finite_float(self.text(Field::Bias), "BIAS")?;
-        let scale = parse_finite_float(self.text(Field::Scale), "SCALE")?;
+        let bias = parse_finite_float(self.text(Field::Bias), Field::Bias.label())?;
+        let scale = parse_finite_float(self.text(Field::Scale), Field::Scale.label())?;
         if (scale - bias).abs() <= 1e-12 {
             return Err("BIAS igual a SCALE.".into());
         }
@@ -431,12 +447,12 @@ impl Calc {
         let src = self.text(self.source).to_string();
         let (eng, ma, raw) = match self.source {
             Field::Eng => {
-                let eng = parse_finite_float(&src, "Valor de ENG")?;
+                let eng = parse_finite_float(&src, Field::Eng.label())?;
                 let ma = s.ma_from_eng(eng);
                 (eng, ma, s.int16_from_ma(ma))
             }
             Field::Ma => {
-                let ma = parse_finite_float(&src, "Corrente (mA)")?;
+                let ma = parse_finite_float(&src, Field::Ma.label())?;
                 (s.eng_from_ma(ma), ma, s.int16_from_ma(ma))
             }
             _ => {

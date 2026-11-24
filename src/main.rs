@@ -130,19 +130,6 @@ fn bind_keys(cx: &mut App) {
     ]);
 }
 
-fn field_label(f: Field) -> &'static str {
-    match f {
-        Field::Min => "Valor de ENG mínimo",
-        Field::Max => "Valor de ENG máximo",
-        Field::Bias => "BIAS",
-        Field::Scale => "SCALE",
-        Field::Eng => "Valor de ENG",
-        Field::Ma => "Corrente (mA)",
-        Field::Int16 => "INT16",
-        Field::Hex16 => "HEX16",
-    }
-}
-
 #[derive(Clone, Copy, PartialEq)]
 enum Tab {
     Analog,
@@ -730,10 +717,10 @@ impl MainView {
             .w(px(FIELD_W))
             .child(
                 div()
-                    .id(field_label(f))
+                    .id(f.label())
                     .text_color(rgb(p().muted))
-                    .when(field_label(f).contains("ENG"), |d| d.tooltip(tip(ENG_TIP)))
-                    .child(field_label(f)),
+                    .when(f.label().contains("ENG"), |d| d.tooltip(tip(ENG_TIP)))
+                    .child(f.label()),
             )
             .child(self.copyable(&self.input(f), cx))
     }
@@ -888,9 +875,9 @@ impl MainView {
                 let mut row = row.clone();
                 if let Some(i) = group {
                     let mark = if self.open_groups.contains(i) {
-                        "\u{25be}"
+                        data::CABLE_GROUP_OPEN
                     } else {
-                        "\u{25b8}"
+                        data::CABLE_GROUP_CLOSED
                     };
                     row[2] = format!("{mark} {}", row[2]);
                 }

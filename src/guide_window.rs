@@ -44,7 +44,7 @@ pub fn open(existing: Option<WindowHandle<GuideView>>, cx: &mut App) -> WindowHa
     let options = WindowOptions {
         window_bounds: Some(WindowBounds::Windowed(bounds)),
         titlebar: Some(gpui::TitlebarOptions {
-            title: Some("Guia NMR5 - NMR5 RTU BitByte".into()),
+            title: Some(nmr5_rtu_bitbyte_rust::sub_window_title("Guia NMR5").into()),
             ..Default::default()
         }),
         app_id: Some("nmr5-rtu-bitbyte-rust".into()),
