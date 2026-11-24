@@ -17,7 +17,7 @@ pessoal e so no fim troca a pasta de produtos.
 
 | Sistema | Comando | Produtos | Ultima conferencia |
 |---|---|---|---|
-| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe` e `.zip` | 2026-11-24: 50 min com o GPUI compilado do zero e a maquina ocupada; com `target` pronto, 1 a 2 min |
+| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe`, `.zip`, instalador | 2026-11-24: 50 min com o GPUI compilado do zero e a maquina ocupada; com `target` pronto, 1 a 2 min |
 | Debian 13 amd64 (do Windows, via WSL) | `pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1` | `dist\debian\amd64\`: `.deb`, `.run`, `.zip` | 2026-11-17 |
 | Debian 13 amd64 | `./build_debian_amd64.sh` | `dist/debian/amd64/` | 2026-11-17 |
 | macOS arm64 | `./build_macos_arm64.sh` | `dist/macos/arm64/` | nao testado (sem Mac) |
