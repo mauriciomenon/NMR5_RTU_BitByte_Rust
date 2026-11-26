@@ -501,6 +501,13 @@ impl MainView {
         self.inputs().find(|e| e.read(cx).is_focused(window)).cloned()
     }
 
+    /// A field reached by Tab shows its text selected, as in Qt: typing replaces it.
+    fn select_focused(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if let Some(input) = self.focused_input(window, cx) {
+            input.update(cx, |i, cx| i.select_all_text(cx));
+        }
+    }
+
     /// Text of cell (row, col) of a table as copied, empty outside it.
     fn cell_text(&self, tab: Tab, row: usize, col: usize, cx: &App) -> String {
         let rows = self.table(tab, cx).rows;
@@ -1548,8 +1555,14 @@ impl Render for MainView {
             .on_action(cx.listener(|this, _: &MenuRight, _, cx| this.menu_side(true, cx)))
             .on_action(cx.listener(|this, _: &Activate, window, cx| this.activate(window, cx)))
             .on_action(cx.listener(|this, _: &CloseMenus, window, cx| this.close_level(window, cx)))
-            .on_action(|_: &FocusNext, window, _| window.focus_next())
-            .on_action(|_: &FocusPrev, window, _| window.focus_prev())
+            .on_action(cx.listener(|this, _: &FocusNext, window, cx| {
+                window.focus_next();
+                this.select_focused(window, cx);
+            }))
+            .on_action(cx.listener(|this, _: &FocusPrev, window, cx| {
+                window.focus_prev();
+                this.select_focused(window, cx);
+            }))
             .bg(rgb(colors.bg))
             .text_color(rgb(colors.text))
             .font_family(FONT)
