@@ -198,8 +198,9 @@ linha, Copiar tabela (e Copiar IP e porta nos canais IEC 104); no cabecalho: Cop
 Editar: Copiar (Ctrl+C), Copiar tabela (Ctrl+Shift+C), Selecionar tudo (Ctrl+A). Arquivo > Limpar
 filtros/cálculos volta o conversor, a calculadora e a busca ao inicio.
 
-Teclado: Alt ou F10 destaca o menu Arquivo; setas andam pelos menus e itens (seta para a direita abre Tema), Enter ou
-Espaco executa, Esc fecha um nivel. Tab e Shift+Tab passam de um campo para o outro. Enter ou Espaco na linha
+Teclado: Alt (apertado e solto sozinho; Alt+Shift e Alt+Tab nao contam) ou F10 destaca o menu Arquivo; setas andam
+pelos menus e itens (seta para a direita abre Tema), Enter ou Espaco executa, Esc fecha um nivel; um menu aberto pelo
+mouse tambem pega essas teclas. Tab e Shift+Tab passam de um campo para o outro e selecionam o texto. Enter ou Espaco na linha
 Laranja/Violeta clicada abre ou fecha o grupo. Sobre e o aviso do Linux fecham com OK, Enter ou Esc.
 
 Localizacao das UTRs (66 linhas), Canais e protocolos (banco do SCADA) e Cabos (documento 6006-DC-7199-E R1;

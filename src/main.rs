@@ -10,7 +10,8 @@ mod notice;
 
 use gpui::{
     App, Application, Bounds, ClickEvent, ClipboardItem, Context, ElementId, Entity, FocusHandle, FontStyle,
-    FontWeight, HighlightStyle, KeyBinding, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Stateful,
+    FontWeight, HighlightStyle, KeyBinding, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent, Pixels,
+    Point, SharedString, Stateful,
     StyledText, TextRun, TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions, actions, anchored,
     deferred, div, prelude::*, px, rgb, size,
 };
@@ -31,7 +32,7 @@ const ENG_TIP: &str = "Unidades de Engenharia";
 // row), Tab between the fields, Esc; Dismiss closes Sobre and the display warning (Enter and Esc).
 actions!(
     nmr5,
-    [OpenMenuBar, MenuUp, MenuDown, MenuLeft, MenuRight, Activate, CloseMenus, FocusNext, FocusPrev, Dismiss]
+    [AltAlone, OpenMenuBar, MenuUp, MenuDown, MenuLeft, MenuRight, Activate, CloseMenus, FocusNext, FocusPrev, Dismiss]
 );
 
 /// A command of a menu entry or of its key: one action (Run) carries every command, so each key is bound once (KEYS).
@@ -125,7 +126,7 @@ fn bind_keys(cx: &mut App) {
     let main = Some("MainView");
     cx.bind_keys(KEYS.map(|(key, action)| KeyBinding::new(key, Run(action), main)));
     cx.bind_keys([
-        KeyBinding::new("alt", OpenMenuBar, main),
+        KeyBinding::new("alt", AltAlone, main),
         KeyBinding::new("f10", OpenMenuBar, main),
         KeyBinding::new("up", MenuUp, main),
         KeyBinding::new("down", MenuDown, main),
@@ -173,6 +174,18 @@ impl Menu {
             MENUS[self.index].1.len()
         }
     }
+
+    /// Row of Tema in this menu (Configurações), where the keyboard goes back when the themes close.
+    fn themes_row(&self) -> Option<usize> {
+        MENUS[self.index].1.iter().position(|e| e.1 == MenuAction::Themes)
+    }
+}
+
+/// Alt pressed and released alone opens the menu bar, as in Qt and Win32: `alone` after the modifiers went from
+/// `before` to `now`. A press that does not start from no modifier, or another modifier before the release (Alt+Shift
+/// switches the keyboard layout; AltGr is Ctrl+Alt), cancels it; GPUI sends its "alt" after those too.
+fn alt_alone(alone: bool, before: Modifiers, now: Modifiers) -> bool {
+    now == Modifiers::alt() && (alone || before == Modifiers::none())
 }
 
 /// A tab of the window; each has one table, so the tab also names its table (selection, menus, copy).
@@ -291,6 +304,9 @@ struct MainView {
     menu_focus: Option<FocusHandle>,
     /// Row of the cable table last clicked (Qt's current row): Enter and Space open or close its group.
     current_cable: Option<usize>,
+    /// Alt went down alone and nothing else happened yet (see `alt_alone`); the modifiers held now.
+    alt_alone: bool,
+    modifiers: Modifiers,
     /// Right-click menu: position and (label, text copied).
     context: Option<(Point<Pixels>, Vec<CopyItem>)>,
     chart_window: Option<WindowHandle<chart::ChartView>>,
@@ -299,7 +315,14 @@ struct MainView {
 }
 
 impl MainView {
-    fn new(cx: &mut Context<Self>) -> Self {
+    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        // An Alt pressed before leaving the window (Alt+Tab) is not an Alt alone when the window comes back.
+        cx.observe_window_activation(window, |this, window, _| {
+            if !window.is_window_active() {
+                this.alt_alone = false;
+            }
+        })
+        .detach();
         let converters = [0, 1].map(|i| {
             let input = cx.new(|cx| TextInput::new("", cx));
             cx.subscribe(&input, move |this: &mut MainView, _, _: &input::Submitted, cx| this.convert(i, cx))
@@ -365,6 +388,8 @@ impl MainView {
             menu: None,
             menu_focus: None,
             current_cable: None,
+            alt_alone: false,
+            modifiers: Modifiers::none(),
             context: None,
             chart_window: None,
             about_window: None,
@@ -1464,8 +1489,9 @@ impl Render for MainView {
                 ),
             )
         });
-        // Any click outside an open menu closes it (and does nothing else).
-        let backdrop = (self.menu.is_some() || self.context.is_some()).then(|| {
+        // Any click outside an open menu list closes it (and does nothing else); a title highlighted alone (Alt, F10)
+        // goes with any click, which still acts (the root's capture listener).
+        let backdrop = (self.menu.is_some_and(|m| m.popup) || self.context.is_some()).then(|| {
             let close = |this: &mut MainView, _: &MouseDownEvent, window: &mut Window, cx: &mut Context<MainView>| {
                 this.leave_menus(window, cx);
             };
@@ -1550,6 +1576,25 @@ impl Render for MainView {
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, Run(action): &Run, window, cx| this.run(*action, window, cx)))
             .on_action(cx.listener(|this, _: &OpenMenuBar, window, cx| this.open_menu_bar(window, cx)))
+            // GPUI sends "alt" on the release of any Alt held alone at the end; only a real Alt alone opens the bar.
+            .on_action(cx.listener(|this, _: &AltAlone, window, cx| {
+                this.modifiers = Modifiers::none();
+                if std::mem::take(&mut this.alt_alone) {
+                    this.open_menu_bar(window, cx);
+                } else {
+                    cx.propagate();
+                }
+            }))
+            .on_modifiers_changed(cx.listener(|this, e: &ModifiersChangedEvent, _, _| {
+                this.alt_alone = alt_alone(this.alt_alone, this.modifiers, e.modifiers);
+                this.modifiers = e.modifiers;
+            }))
+            .capture_any_mouse_down(cx.listener(|this, _: &MouseDownEvent, window, cx| {
+                this.alt_alone = false;
+                if this.menu.is_some_and(|m| !m.popup) {
+                    this.leave_menus(window, cx);
+                }
+            }))
             .on_action(cx.listener(|this, _: &MenuUp, _, cx| this.menu_step(false, cx)))
             .on_action(cx.listener(|this, _: &MenuDown, _, cx| this.menu_step(true, cx)))
             .on_action(cx.listener(|this, _: &MenuLeft, _, cx| this.menu_side(false, cx)))
@@ -1815,7 +1860,7 @@ fn main() {
         };
         let main = cx
             .open_window(options, |window, cx| {
-                let view = cx.new(MainView::new);
+                let view = cx.new(|cx| MainView::new(window, cx));
                 // Keys (Ctrl+C, Ctrl+1...) work from the start, before any click.
                 window.focus(&view.read(cx).focus.clone());
                 view
@@ -1879,4 +1924,38 @@ fn main() {
         .detach();
         cx.activate(true);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::alt_alone;
+    use gpui::Modifiers;
+
+    /// Whether Alt counts as alone when the modifiers go through `states` and then back to none.
+    fn opens(states: &[Modifiers]) -> bool {
+        let (mut alone, mut before) = (false, Modifiers::none());
+        for &now in states {
+            (alone, before) = (alt_alone(alone, before, now), now);
+        }
+        alone
+    }
+
+    #[test]
+    fn only_an_alt_pressed_and_released_alone_opens_the_menu_bar() {
+        let alt = Modifiers::alt();
+        let shift = Modifiers::shift();
+        let ctrl = Modifiers::control();
+        let alt_shift = Modifiers { shift: true, ..alt };
+        let alt_ctrl = Modifiers { control: true, ..alt };
+        assert!(opens(&[alt]));
+        // Alt+Shift (keyboard layout), either key released first, or Shift pressed first.
+        assert!(!opens(&[alt, alt_shift, alt]));
+        assert!(!opens(&[alt, alt_shift, shift]));
+        assert!(!opens(&[shift, alt_shift, alt]));
+        // AltGr is Ctrl+Alt; Ctrl+Alt released in any order.
+        assert!(!opens(&[ctrl, alt_ctrl, alt]));
+        assert!(!opens(&[alt, alt_ctrl, alt]));
+        // A second Alt alone after one that did not count.
+        assert!(opens(&[alt, alt_shift, alt, Modifiers::none(), alt]));
+    }
 }
