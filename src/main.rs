@@ -1394,6 +1394,9 @@ impl Render for MainView {
                     .when(self.menu.is_some_and(|m| m.index == i), |d| d.bg(rgb(selected)))
                     .hover(move |s| s.bg(rgb(hover)))
                     .child(*title)
+                    // A press on the bar leaves the focus in the field (GPUI would give it to the window, as to any
+                    // focusable parent): the menu gives it back, and Editar > Copiar copies that field.
+                    .on_mouse_down(MouseButton::Left, |_, window, _| window.prevent_default())
                     .on_click(cx.listener(move |this, _, window, cx| {
                         let open = !this.menu.is_some_and(|m| m.index == i && m.popup);
                         let back = this.menu_focus.take().or_else(|| window.focused(cx));
