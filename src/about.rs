@@ -42,7 +42,7 @@ impl Render for AboutView {
                 div()
                     .text_size(px(20.))
                     .font_weight(FontWeight::BOLD)
-                    .child(app::APP_TITLE),
+                    .child(app::app_title()),
             )
             .child(div().font_weight(FontWeight::SEMIBOLD).child(format!(
                 "Versão {} - {}",

@@ -7,6 +7,7 @@ use gpui::{
     img, prelude::*, px, rgb,
 };
 use nmr5_rtu_bitbyte_rust::guide::{self, hex_color};
+use nmr5_rtu_bitbyte_rust::layout;
 use serde_json::Value;
 
 /// Name of the window and of its Ajuda entry.
@@ -240,8 +241,8 @@ impl GuideView {
                 let head = header.get(c).map(cell_text).unwrap_or_default();
                 rows.iter().filter_map(|r| r.get(c)).map(cell_text).fold(
                     (
-                        crate::bold_chars(head.chars().count()),
-                        crate::bold_chars(longest_word(&head)),
+                        layout::bold_chars(head.chars().count()),
+                        layout::bold_chars(longest_word(&head)),
                     ),
                     |(text, word), s| (text.max(s.chars().count()), word.max(longest_word(&s))),
                 )

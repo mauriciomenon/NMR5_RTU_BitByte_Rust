@@ -17,7 +17,7 @@ use input::TextInput;
 use nmr5_rtu_bitbyte_rust::analog::{
     self, ANALOG_HEADERS, CURRENT_ROW, Calc, FIELDS, Field, Polarity, Status, Transducer,
 };
-use nmr5_rtu_bitbyte_rust::{bitbyte, data, search, theme};
+use nmr5_rtu_bitbyte_rust::{bitbyte, data, layout, search, theme};
 use std::collections::{HashMap, HashSet};
 
 /// Colors of the theme on screen (Configurações > Tema).
@@ -853,7 +853,7 @@ impl MainView {
             .collect();
         let header_refs: Vec<&str> = headers.iter().map(String::as_str).collect();
         // Alignment from the values without marks (Par stays a centered range column), width with the mark.
-        let mut widths = column_widths(&header_refs, rows.iter());
+        let mut widths = layout::column_widths(&header_refs, rows.iter());
         if groups.iter().any(Option::is_some) {
             widths[data::CABLE_PAIR].0 += 16.;
         }
@@ -865,7 +865,7 @@ impl MainView {
             _ => {}
         }
         // Inside the table border (1 px each side).
-        let fitted = fit_widths(&widths.iter().map(|w| w.0).collect::<Vec<_>>(), width - 2.);
+        let fitted = layout::fit_widths(&widths.iter().map(|w| w.0).collect::<Vec<_>>(), width - 2.);
         widths.iter_mut().zip(fitted).for_each(|(w, f)| w.0 = f);
         let formula = headers.iter().position(|h| h == "Equação");
         // Owner 20/11: in a color column the squares line up vertically; square and name form one block as wide as the
@@ -1419,50 +1419,6 @@ impl Render for MainView {
     }
 }
 
-/// Width and alignment of a table column.
-type Col = (f32, data::Align);
-
-/// Characters a bold text of `n` characters takes in regular ones: about 10% more (headers of the tables).
-pub fn bold_chars(n: usize) -> usize {
-    n * 11 / 10 + 1
-}
-
-/// Column widths that fit the longest text (no cut field, e.g. IP), and the alignment of each column's cells.
-fn column_widths<'a>(headers: &[&str], rows: impl Iterator<Item = &'a Vec<String>>) -> Vec<Col> {
-    let mut chars: Vec<usize> = headers.iter().map(|h| bold_chars(h.chars().count())).collect();
-    let mut kinds = vec![data::CellKind::Empty; headers.len()];
-    for row in rows {
-        for ((c, k), cell) in chars.iter_mut().zip(kinds.iter_mut()).zip(row) {
-            *c = (*c).max(cell.chars().count());
-            *k = (*k).max(data::cell_kind(cell));
-        }
-    }
-    chars
-        .into_iter()
-        .zip(kinds)
-        .map(|(c, k)| (c as f32 * 8. + 28., k.align()))
-        .collect()
-}
-
-/// Widths of the columns of a table `total` px wide. Owner 19/11: columns are spaced by their centers, so they are
-/// equal; a column whose text needs more than its share keeps what it needs and the others split the rest equally.
-/// In a window too narrow for every text, each column gives back in proportion.
-fn fit_widths(need: &[f32], total: f32) -> Vec<f32> {
-    let sum: f32 = need.iter().sum();
-    if sum >= total {
-        return need.iter().map(|n| n * total / sum).collect();
-    }
-    let mut share = total / need.len() as f32;
-    // Each pass fixes the columns wider than the share; n passes reach the end.
-    for _ in 0..need.len() {
-        let (wide, rest) = need
-            .iter()
-            .fold((0., 0), |(w, r), &n| if n > share { (w + n, r) } else { (w, r + 1) });
-        share = (total - wide) / rest as f32;
-    }
-    need.iter().map(|&n| n.max(share)).collect()
-}
-
 /// Width of the content of a tab: the window less the 16 px padding on each side, up to MAX_W.
 fn content_width(window: &Window) -> f32 {
     f32::from(window.viewport_size().width).min(MAX_W) - 2. * 16.
@@ -1482,7 +1438,7 @@ enum Content {
 /// Side of the color square of the cable table.
 const SWATCH: f32 = 10.;
 
-fn cell(text: &str, (w, align): Col, content: Content) -> gpui::Div {
+fn cell(text: &str, (w, align): layout::Col, content: Content) -> gpui::Div {
     // Values never wrap; the widths come from fit_widths.
     let cell = div().w(px(w)).flex_none().px_3().py_1().whitespace_nowrap();
     let cell = match (content, data::color_swatch(text)) {
@@ -1766,28 +1722,4 @@ fn main() {
         .detach();
         cx.activate(true);
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::fit_widths;
-
-    #[test]
-    fn columns_are_equal_unless_a_text_needs_more() {
-        assert_eq!(fit_widths(&[50., 80., 60.], 600.), [200., 200., 200.]);
-        // The 356 px equation keeps its width; the others share the rest equally.
-        assert_eq!(
-            fit_widths(&[150., 60., 110., 90., 356.], 1000.),
-            [161., 161., 161., 161., 356.]
-        );
-        // 170 > 161: a second pass fixes it too.
-        assert_eq!(
-            fit_widths(&[170., 60., 110., 90., 356.], 1000.),
-            [170., 158., 158., 158., 356.]
-        );
-        // Two columns wider than the first share (250): the rest split what they leave.
-        assert_eq!(fit_widths(&[300., 400., 50., 50.], 1000.), [300., 400., 150., 150.]);
-        // Too narrow for every text: in proportion.
-        assert_eq!(fit_widths(&[100., 300.], 200.), [50., 150.]);
-    }
 }

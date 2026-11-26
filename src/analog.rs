@@ -604,6 +604,19 @@ pub fn analog_rows(c: &Calc) -> Vec<Vec<String>> {
     rows.into_iter().map(|(_, row)| row).collect()
 }
 
+/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)" of the calculator, three spaces apart, in
+/// the number format of the calculator fields; without the point when its INT16 is invalid. None when the scale is
+/// invalid (the chart says so).
+pub fn caption(c: &Calc) -> Option<String> {
+    let (_, _, bias, scale) = c.range().ok()?;
+    let mut text = format!("BIAS: {}   SCALE: {}", fmt_num(bias), fmt_num(scale));
+    // The pair is the calculator's own INT16 and Valor de ENG (owner 20/11: 0, not the SCADA -0.00152593).
+    if let (Some(raw), Ok(eng)) = (c.int16(), c.number(Field::Eng)) {
+        text += &format!("   ({raw}, {})", fmt_num(eng));
+    }
+    Some(text)
+}
+
 // Vectors from the spreadsheet, the SCADA database and the Web version 0.2.0 (tests/calculadora_v2.mjs).
 #[cfg(test)]
 mod tests {
@@ -979,6 +992,15 @@ mod tests {
         c.edit(Field::Int16, "19660");
         let rows = analog_rows(&c);
         assert_eq!((rows.len(), rows[2][0].as_str()), (5, "Atual (50%)"));
+    }
+
+    #[test]
+    fn caption_of_the_small_chart() {
+        // Default calculator: 4-20 mA, 0..100, ENG 0 (INT16 6553).
+        let mut c = Calc::default();
+        assert_eq!(caption(&c).as_deref(), Some("BIAS: -25   SCALE: 100   (6553, 0)"));
+        c.edit(Field::Int16, "abc");
+        assert_eq!(caption(&c).as_deref(), Some("BIAS: -25   SCALE: 100"));
     }
 
     #[test]

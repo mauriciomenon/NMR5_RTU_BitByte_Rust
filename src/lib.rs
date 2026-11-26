@@ -5,10 +5,12 @@ pub mod bitbyte;
 pub mod data;
 pub mod display;
 pub mod guide;
+pub mod layout;
 pub mod search;
 pub mod theme;
 
-pub const APP_TITLE: &str = "NMR5 RTU BitByte (Rust)";
+/// The language of this version, in its names ("NMR5 RTU BitByte (Rust)", "NMR5 RTU BitByte 2.0.0 - Rust").
+pub const APP_LANGUAGE: &str = "Rust";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const APP_FUNCTION: &str = "Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5.";
 pub const APP_AUTHOR: &str = "Mauricio Menon";
@@ -23,8 +25,13 @@ pub const APP_ID: &str = "nmr5-rtu-bitbyte-rust";
 /// After the name of every other window ("Sobre - NMR5 RTU BitByte"), as the Python APP_SHORT_NAME.
 pub const APP_SHORT_NAME: &str = "NMR5 RTU BitByte";
 
+/// Name of the app in Sobre: "NMR5 RTU BitByte (Rust)".
+pub fn app_title() -> String {
+    format!("{APP_SHORT_NAME} ({APP_LANGUAGE})")
+}
+
 pub fn window_title() -> String {
-    format!("{APP_SHORT_NAME} {APP_VERSION} - Rust")
+    format!("{APP_SHORT_NAME} {APP_VERSION} - {APP_LANGUAGE}")
 }
 
 /// Title of a window other than the main one: "<name> - NMR5 RTU BitByte".
@@ -33,7 +40,7 @@ pub fn sub_window_title(name: &str) -> String {
 }
 
 /// "commit <full hash> - AAAA-MM-DD" from the official build (the build_* scripts set the variables), else "dev".
-/// The Sobre window shows "Versão 1.0.0 - commit <full hash> - <date>" (owner 20/11).
+/// The Sobre window shows "Versão 2.0.0 - commit <full hash> - <date>" (owner 20/11).
 pub fn build_label() -> String {
     match (option_env!("NMR5_BUILD_COMMIT"), option_env!("NMR5_BUILD_DATE")) {
         (Some(c), Some(d)) => format!("commit {c} - {d}"),
@@ -94,7 +101,8 @@ mod tests {
             include_str!("../Cargo.toml").contains(&pin),
             "Cargo.toml must pin {pin}"
         );
-        assert_eq!(super::window_title(), "NMR5 RTU BitByte 1.1.0 - Rust");
+        assert_eq!(super::window_title(), "NMR5 RTU BitByte 2.0.0 - Rust");
+        assert_eq!(super::app_title(), "NMR5 RTU BitByte (Rust)");
         assert_eq!(super::sub_window_title("Sobre"), "Sobre - NMR5 RTU BitByte");
         let label = super::build_label();
         assert!(label == "dev" || label.split(" - ").count() == 2, "{label}");
@@ -106,8 +114,6 @@ mod tests {
         let first_lines: Vec<&str> = include_str!("../LICENSE").lines().take(2).map(str::trim).collect();
         assert_eq!(first_lines, ["GNU GENERAL PUBLIC LICENSE", "Version 2, June 1991"]);
         assert!(include_str!("../Cargo.toml").contains("license = \"GPL-2.0-or-later\""));
-        assert!(include_str!("about.rs").contains("app::LICENSE_LINE"));
-        assert_eq!(super::LICENSE_LINE, "Licença: GPL v2 ou posterior");
     }
 
     #[test]

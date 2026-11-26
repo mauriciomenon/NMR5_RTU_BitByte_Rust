@@ -10,6 +10,7 @@ use gpui::{
     Pixels, Window, WindowHandle, canvas, div, fill, point, prelude::*, px, rgb, size,
 };
 use nmr5_rtu_bitbyte_rust::analog::{self, Calc, Field, Status};
+use nmr5_rtu_bitbyte_rust::layout;
 
 use crate::{MainView, p};
 
@@ -102,22 +103,9 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
     })
 }
 
-/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)" of the calculator, three spaces apart, in
-/// the number format of the calculator fields; without the point when its INT16 is invalid. None when the scale is
-/// invalid (the chart says so).
-pub fn caption(calc: &Calc) -> Option<String> {
-    let (_, _, bias, scale) = calc.range().ok()?;
-    let mut text = format!("BIAS: {}   SCALE: {}", analog::fmt_num(bias), analog::fmt_num(scale));
-    // The pair is the calculator's own INT16 and Valor de ENG (owner 20/11: 0, not the SCADA -0.00152593).
-    if let (Some(raw), Ok(eng)) = (calc.int16(), calc.number(Field::Eng)) {
-        text += &format!("   ({raw}, {})", analog::fmt_num(eng));
-    }
-    Some(text)
-}
-
 /// The caption right under a chart `w` px wide, bold, centered on the plot (not on the axis labels).
 pub fn caption_line(calc: &Calc, w: f32) -> Option<gpui::Div> {
-    caption(calc).map(|text| {
+    analog::caption(calc).map(|text| {
         div()
             .w(px(w))
             // Owner 20/11: close to the mA row; the 11 px axis rows leave about 25 px of BOTTOM empty.
@@ -129,26 +117,6 @@ pub fn caption_line(calc: &Calc, w: f32) -> Option<gpui::Div> {
             .font_weight(FontWeight::BOLD)
             .child(text)
     })
-}
-
-/// Which labels at positions `pos` (pixels along one axis) stay: none closer than `gap` to another. The last one
-/// always stays, the first too unless it is the only one near the last; intermediate ones go first.
-fn spaced(pos: &[f32], gap: f32) -> Vec<bool> {
-    let mut order: Vec<usize> = (0..pos.len()).collect();
-    order.sort_by(|&a, &b| pos[a].total_cmp(&pos[b]));
-    let mut keep = vec![false; pos.len()];
-    let Some(&last) = order.last() else {
-        return keep;
-    };
-    let mut prev: Option<f32> = None;
-    for &i in &order {
-        let clear = prev.is_none_or(|p| pos[i] - p >= gap) && (i == last || pos[last] - pos[i] >= gap);
-        if clear || i == last {
-            keep[i] = true;
-            prev = Some(pos[i]);
-        }
-    }
-    keep
 }
 
 pub struct ChartView {
@@ -413,11 +381,11 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
     let axis_px: f32 = if full { 14. } else { 11. };
     let char_w = axis_px * 0.6;
     let row_gap = axis_px + 4.;
-    let keep_x = spaced(
+    let keep_x = layout::spaced(
         &labeled.iter().map(|l| plot.x(l.0)).collect::<Vec<_>>(),
         X_LABEL_GAP * axis_px / 14.,
     );
-    let keep_y = spaced(
+    let keep_y = layout::spaced(
         &labeled.iter().map(|l| plot.y(l.1)).collect::<Vec<_>>(),
         Y_LABEL_GAP * axis_px / 14.,
     );
@@ -514,28 +482,4 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
             .child(summary)
             .child(now),
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{caption, spaced};
-    use nmr5_rtu_bitbyte_rust::analog::{Calc, Field};
-
-    #[test]
-    fn caption_of_the_small_chart() {
-        // Default calculator: 4-20 mA, 0..100, ENG 0 (INT16 6553).
-        let mut calc = Calc::default();
-        assert_eq!(caption(&calc).as_deref(), Some("BIAS: -25   SCALE: 100   (6553, 0)"));
-        calc.edit(Field::Int16, "abc");
-        assert_eq!(caption(&calc).as_deref(), Some("BIAS: -25   SCALE: 100"));
-    }
-
-    #[test]
-    fn axis_labels_never_overlap_and_keep_the_ends() {
-        assert_eq!(spaced(&[0., 10., 30., 100.], 16.), [true, false, true, true]);
-        // Unsorted input, last two too close: the intermediate one goes, the end stays.
-        assert_eq!(spaced(&[100., 0., 90., 50.], 16.), [true, true, false, true]);
-        assert_eq!(spaced(&[5.], 16.), [true]);
-        assert!(spaced(&[], 16.).is_empty());
-    }
 }
