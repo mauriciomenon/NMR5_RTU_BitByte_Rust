@@ -664,11 +664,10 @@ impl MainView {
         let Some(m) = &mut self.menu else {
             return cx.propagate();
         };
-        let themes_row = MENUS[m.index].1.iter().position(|e| e.1 == MenuAction::Themes);
-        if right && m.popup && !m.themes && m.cursor.is_some() && m.cursor == themes_row {
+        if right && m.popup && !m.themes && m.cursor.is_some() && m.cursor == m.themes_row() {
             (m.themes, m.cursor) = (true, Some(0));
         } else if !right && m.themes {
-            (m.themes, m.cursor) = (false, themes_row);
+            (m.themes, m.cursor) = (false, m.themes_row());
         } else {
             let index = (m.index + if right { 1 } else { MENUS.len() - 1 }) % MENUS.len();
             *m = Menu {
@@ -684,8 +683,7 @@ impl MainView {
     fn close_level(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match &mut self.menu {
             Some(m) if m.themes => {
-                let themes_row = MENUS[m.index].1.iter().position(|e| e.1 == MenuAction::Themes);
-                (m.themes, m.cursor) = (false, themes_row);
+                (m.themes, m.cursor) = (false, m.themes_row());
             }
             Some(m) if m.popup => (m.popup, m.cursor) = (false, None),
             None if self.context.is_none() => return cx.propagate(),
