@@ -71,16 +71,21 @@ pub fn spaced(pos: &[f32], gap: f32) -> Vec<bool> {
 mod tests {
     use super::*;
 
-    // The widths the ports draw for the channel table (PORTE_POC: "caracteres x 8 + 28, cabecalho x 1,1 + 1"): the
-    // bold 17-letter header counts 19 characters, the 12-character IP 12.
+    // The rule the ports copy (PORTE_POC: "caracteres x 8 + 28, cabecalho x 1,1 + 1"), with the widths of the channel
+    // table on screen: in the native capture of 2.0.0 (1060 px window) a selected cell of UTR is 100 px wide and one
+    // of Canal alternativo 180 px; both keep what they need (fit_widths gives the narrow columns 90 px).
     #[test]
     fn column_width_rule_of_every_port() {
-        let rows = [vec!["1".to_string(), "172.31.93.14".to_string()]];
+        let rows = [vec!["UTR506-1*".to_string(), "201".to_string()]];
         assert_eq!(
-            column_widths(&["Canal alternativo", "IP"], rows.iter()),
-            [(180., Align::Center), (124., Align::Center)]
+            column_widths(&["UTR", "Canal alternativo"], rows.iter()),
+            [(100., Align::Left), (180., Align::Center)]
         );
-        assert_eq!(column_widths(&["Tipo"], [vec!["2WAY sem timestamp".to_string()]].iter()), [(172., Align::Left)]);
+        // The 8 columns in the 1026 px inside the table: UTR starts at x 17 and Canal alternativo at 297 on screen.
+        assert_eq!(
+            fit_widths(&[100., 76., 76., 180., 180., 148., 148., 68.], 1026.),
+            [100., 90., 90., 180., 180., 148., 148., 90.]
+        );
     }
 
     #[test]
