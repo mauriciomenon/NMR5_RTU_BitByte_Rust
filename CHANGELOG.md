@@ -2,7 +2,8 @@
 
 ## 2.0.0 - nao publicada
 
-- Teclado: Alt ou F10 abre a barra de menus (setas, Enter ou Espaco, Esc); Tab e Shift+Tab entre os campos; Enter ou
+- Teclado: Alt (apertado e solto sozinho) ou F10 destaca o menu Arquivo; setas, Enter ou Espaco e Esc andam, abrem e
+  fecham, e um menu aberto pelo mouse tambem pega essas teclas; Tab e Shift+Tab entre os campos; Enter ou
   Espaco abre e fecha o grupo Laranja/Violeta da linha clicada; Sobre e o aviso do Linux fecham com Enter e Esc.
 - Corrigido: Valor de ENG enorme (1e17 em 0..100) mostrava INT16 9223372036854775807; agora "Resultado fora da faixa
   numérica.".
@@ -10,7 +11,8 @@
 - Corrigido: colar uma celula do Excel deixava o fim de linha no campo (a busca nao achava).
 - Corrigido: escrita por IME (chines, japones) podia fechar o app ao copiar.
 - Menu do clique direito sempre inteiro dentro da janela, tambem perto da borda de baixo.
-- Sobre com 600 px de largura: a linha "Versão ... - commit ... - data" cabe numa linha com qualquer commit.
+- Sobre com 600 px de largura: a linha "Versão ... - commit ... - data" cabe numa linha (sobram uns 40 px); o OK
+  ganhou a borda dos outros botoes (2 px maior, como o Converter).
 - Aviso do Linux: o campo do comando de instalacao e so leitura.
 - Guia no navegador grava a copia web na pasta do app do usuario (`%LOCALAPPDATA%\NMR5\guia`,
   `~/.local/state/nmr5/guia`), nao mais num nome fixo da pasta temporaria.

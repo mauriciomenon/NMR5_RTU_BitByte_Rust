@@ -1,7 +1,6 @@
 //! Themes of Configurações > Tema: the same 7 themes, names and colors as the Python app (theme.py, style.qss).
-//! The chosen theme is kept between runs in the
-//! same kind of file as the Python app (QSettings ini): %APPDATA%\NMR5\nmr5-rtu-bitbyte-rust.ini on Windows,
-//! $XDG_CONFIG_HOME/NMR5 or ~/.config/NMR5 on Linux.
+//! The chosen theme is kept between runs in the same kind of file as the Python app (QSettings ini):
+//! %APPDATA%\NMR5\nmr5-rtu-bitbyte-rust.ini on Windows, $XDG_CONFIG_HOME/NMR5 or ~/.config/NMR5 on Linux.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
