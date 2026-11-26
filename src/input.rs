@@ -67,6 +67,15 @@ fn utf8_offset(text: &str, utf16: usize) -> usize {
         .unwrap_or(text.len())
 }
 
+/// Selection after an IME composition put `new_text` at byte `start`: `selected` (UTF-16, inside `new_text`) from
+/// its start, never past its end; without one, the caret after it. GPUI's example added the end of the replaced
+/// range and could select past the text, so a copy sliced out of bounds and closed the app.
+fn composed_selection(start: usize, new_text: &str, selected: Option<Range<usize>>) -> Range<usize> {
+    selected.map_or(start + new_text.len()..start + new_text.len(), |r| {
+        start + utf8_offset(new_text, r.start)..start + utf8_offset(new_text, r.end)
+    })
+}
+
 /// Emitted when the user changes the text (not by set_text).
 pub struct Changed;
 
@@ -414,11 +423,7 @@ impl EntityInputHandler for TextInput {
         let range = self.edit_range(range_utf16);
         self.content = (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..]).into();
         self.marked_range = (!new_text.is_empty()).then(|| range.start..range.start + new_text.len());
-        // The IME selection is inside new_text: offsets from its start, never past its end (GPUI's example added
-        // range.end and could select past the text, then a copy sliced out of bounds).
-        self.selected_range = new_selected_range_utf16
-            .map(|r| range.start + utf8_offset(new_text, r.start)..range.start + utf8_offset(new_text, r.end))
-            .unwrap_or_else(|| range.start + new_text.len()..range.start + new_text.len());
+        self.selected_range = composed_selection(range.start, new_text, new_selected_range_utf16);
         cx.emit(Changed);
         cx.notify();
     }
@@ -692,13 +697,24 @@ impl Focusable for TextInput {
 
 #[cfg(test)]
 mod tests {
-    use super::{paste_text, utf8_offset};
+    use super::{composed_selection, paste_text, utf8_offset};
 
     #[test]
     fn pasted_text_is_one_line_without_carriage_returns() {
         assert_eq!(paste_text("123\r\n"), "123");
         assert_eq!(paste_text("1\r\n2"), "1  2");
         assert_eq!(paste_text("UTR501\tCasa\n"), "UTR501\tCasa");
+    }
+
+    // The case that closed the app: "ab" with "b" marked (1..2), the IME sends "bc" selecting 2..2 of it. The text is
+    // now "abc" (3 bytes); GPUI's example gave 3..4 and the next copy sliced past the end.
+    #[test]
+    fn ime_selection_stays_inside_the_composed_text() {
+        assert_eq!(composed_selection(1, "bc", Some(2..2)), 3..3);
+        assert_eq!(composed_selection(1, "bc", Some(0..1)), 1..2);
+        assert_eq!(composed_selection(1, "bc", None), 3..3);
+        // "ç" is 2 bytes and 1 UTF-16 unit: the selection after it lands on a char boundary.
+        assert_eq!(composed_selection(0, "çc", Some(1..2)), 2..3);
     }
 
     #[test]

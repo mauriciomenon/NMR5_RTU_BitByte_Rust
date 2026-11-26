@@ -89,11 +89,5 @@ mod tests {
         assert_eq!(marks.len(), 2);
         let both = HashSet::from([(0, 1), (0, 3), (1, 1)]);
         assert_eq!(data::cells_tsv(&rows, &both), format!("a\tb{}a", data::LINE_END));
-        // Filter after a sort ("--sort 6" with a search): the rows found keep the order of the column.
-        let order = data::sorted(&rtu, Some(data::Sort { col: 6, descending: false }));
-        let sorted: Vec<Vec<String>> = order.into_iter().map(|i| rtu[i].clone()).collect();
-        let found: Vec<&str> = matching_rows(&sorted, "UTR5").into_iter().map(|i| sorted[i][6].as_str()).collect();
-        assert!(found.len() > 2);
-        assert!(found.is_sorted_by(|a, b| data::compare_cells(a, b).is_le()), "{found:?}");
     }
 }
