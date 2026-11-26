@@ -27,12 +27,15 @@ pub struct GuideView {
     column: f32,
 }
 
-/// Ajuda > Guia no navegador: the web copy of the guide (selectable text), written to the temp folder.
+/// Ajuda > Guia no navegador: the web copy of the guide (selectable text), written to the user's own app folder (a
+/// fixed name in a shared /tmp could be a link planted by another user), the temp folder only without one.
 pub fn open_in_browser(cx: &mut App) {
-    let dir = std::env::temp_dir().join("nmr5-rtu-bitbyte-guia");
+    let dir = nmr5_rtu_bitbyte_rust::log_dir()
+        .map(|d| d.join("guia"))
+        .unwrap_or_else(|| std::env::temp_dir().join("nmr5-rtu-bitbyte-guia"));
     match guide::write_web(&dir) {
         Ok(page) => cx.open_url(&guide::file_url(&page)),
-        // Rare (temp folder not writable): the native guide still works, so only the log records it.
+        // Rare (folder not writable): the native guide still works, so only the log records it.
         Err(e) => nmr5_rtu_bitbyte_rust::log(&format!("---- guia no navegador: {}: {e}", dir.display())),
     }
 }
@@ -338,7 +341,7 @@ impl Render for GuideView {
                     // GPUI text cannot be selected: the browser copy can (and prints).
                     .child(
                         // The guide is a light page in every theme (as the Python app): its button too.
-                        crate::segment_with(light(), "guide-browser".into(), "Abrir no navegador", false)
+                        crate::button(light(), "guide-browser".into(), "Abrir no navegador", false)
                             .on_click(cx.listener(|_, _, _, cx| open_in_browser(cx))),
                     ),
             )

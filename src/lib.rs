@@ -61,7 +61,8 @@ pub fn env_dir(name: &str) -> Option<std::path::PathBuf> {
         .map(std::path::PathBuf::from)
 }
 
-/// Folder of the panic log: Windows %LOCALAPPDATA%\NMR5, Linux $XDG_STATE_HOME/nmr5 or ~/.local/state/nmr5.
+/// Folder of the error log (and of the web copy of the guide): Windows %LOCALAPPDATA%\NMR5, Linux
+/// $XDG_STATE_HOME/nmr5 or ~/.local/state/nmr5.
 pub fn log_dir() -> Option<std::path::PathBuf> {
     if cfg!(windows) {
         env_dir("LOCALAPPDATA").map(|d| d.join("NMR5"))

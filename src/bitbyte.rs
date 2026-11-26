@@ -24,6 +24,8 @@ pub const NO_VALUE: &str = "--";
 pub const RANGE_TITLE: &str = "Faixas definidas";
 /// "S_F" is TeX notation: the screen writes S with a subscript F (start of the BITBYTE range of the row).
 pub const RANGE_HEADERS: [&str; 5] = ["Tipo", "S_F", "BITBYTE", "PNTNO", "Equação"];
+/// Column of the equations in RANGE_HEADERS and RANGES.
+pub const EQUATION: usize = 4;
 // Owner 19/11: one short line per equation, all with d = BITBYTE - S_F (RANGE_NOTE); 20/11: no dot for thousands
 // (confusing). U+2212 minus, U+00B7 product; "div" (integer division) pairs with "mod" (floor brackets fell back to a font that drew L
 // and J). S_F only where an equation uses d.
@@ -343,13 +345,13 @@ mod tests {
         for row in &RANGES[..7] {
             let (lo, hi) = row[2].split_once('-').unwrap();
             let (p_lo, p_hi) = row[3].split_once('-').unwrap();
-            let uses_d = row[4].contains('d');
+            let uses_d = row[EQUATION].contains('d');
             assert_eq!(row[1].is_empty(), !uses_d, "{}", row[0]);
             if uses_d {
                 assert_eq!(n(row[1]), n(lo), "{}", row[0]);
             }
             for (b, p) in [(n(lo), n(p_lo)), (n(hi), n(p_hi))] {
-                let got = eval(row[4], b - n(lo), b);
+                let got = eval(row[EQUATION], b - n(lo), b);
                 assert_eq!(Some(got), pntno_from_bitbyte(&b.to_string()), "{} {b}", row[0]);
                 assert_eq!(got, p, "{} {b}", row[0]);
             }

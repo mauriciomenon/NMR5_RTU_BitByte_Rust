@@ -9,14 +9,13 @@ mod input;
 mod notice;
 
 use gpui::{
-    App, Application, Bounds, ClickEvent, ClipboardItem, Context, Entity, FocusHandle, FontStyle, FontWeight,
-    HighlightStyle, KeyBinding, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Stateful, StyledText,
-    TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions, actions, div, prelude::*, px, rgb, size,
+    App, Application, Bounds, ClickEvent, ClipboardItem, Context, ElementId, Entity, FocusHandle, FontStyle,
+    FontWeight, HighlightStyle, KeyBinding, MouseButton, MouseDownEvent, Pixels, Point, SharedString, Stateful,
+    StyledText, TextRun, TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions, actions, anchored,
+    deferred, div, prelude::*, px, rgb, size,
 };
 use input::TextInput;
-use nmr5_rtu_bitbyte_rust::analog::{
-    self, ANALOG_HEADERS, CURRENT_ROW, Calc, FIELDS, Field, Polarity, Status, Transducer,
-};
+use nmr5_rtu_bitbyte_rust::analog::{self, ANALOG_HEADERS, CURRENT_ROW, Calc, FIELDS, Field, Polarity, Status, Transducer};
 use nmr5_rtu_bitbyte_rust::{bitbyte, data, layout, search, theme};
 use std::collections::{HashMap, HashSet};
 
@@ -28,24 +27,14 @@ fn p() -> &'static theme::Palette {
 /// Hover text of every "ENG" (engineering units) label.
 const ENG_TIP: &str = "Unidades de Engenharia";
 
+// Keys that are not menu commands: the menus by keyboard (as the Qt menu bar), Enter/Space (also on a cable group
+// row), Tab between the fields, Esc; Dismiss closes Sobre and the display warning (Enter and Esc).
 actions!(
     nmr5,
-    [
-        CopySelection,
-        CopyTable,
-        SelectAll,
-        Quit,
-        ShowTab1,
-        ShowTab2,
-        ShowTab3,
-        ShowTab4,
-        ShowTab5,
-        OpenChart,
-        OpenGuide,
-        CloseMenus
-    ]
+    [OpenMenuBar, MenuUp, MenuDown, MenuLeft, MenuRight, Activate, CloseMenus, FocusNext, FocusPrev, Dismiss]
 );
 
+/// A command of a menu entry or of its key: one action (Run) carries every command, so each key is bound once (KEYS).
 #[derive(Clone, Copy, PartialEq)]
 enum MenuAction {
     Quit,
@@ -62,77 +51,132 @@ enum MenuAction {
     Themes,
 }
 
+#[derive(Clone, PartialEq, gpui::Action)]
+#[action(namespace = nmr5, no_json)]
+struct Run(MenuAction);
+
 // GPUI on Windows draws no native menu bar (set_menus only stores the menus), so the app draws its own.
-// (label, shortcut, action); Exibir's tab entries take their labels from TABS. Each command is in one menu only.
-// Same menus as the Python app.
-type MenuItem = (&'static str, &'static str, MenuAction);
+// (label, action); Exibir's tab entries take their labels from TABS. Each command is in one menu only. Same menus
+// as the Python app.
+type MenuItem = (&'static str, MenuAction);
 const MENUS: [(&str, &[MenuItem]); 5] = [
     (
         "Arquivo",
-        &[
-            ("Limpar filtros/cálculos", "", MenuAction::Clear),
-            ("Sair", "Ctrl+Q", MenuAction::Quit),
-        ],
+        &[("Limpar filtros/cálculos", MenuAction::Clear), ("Sair", MenuAction::Quit)],
     ),
     (
         "Editar",
         &[
-            (data::COPY, "Ctrl+C", MenuAction::Copy),
-            (data::COPY_TABLE, "Ctrl+Shift+C", MenuAction::CopyTable),
-            ("Selecionar tudo", "Ctrl+A", MenuAction::SelectAll),
+            (data::COPY, MenuAction::Copy),
+            (data::COPY_TABLE, MenuAction::CopyTable),
+            ("Selecionar tudo", MenuAction::SelectAll),
         ],
     ),
     (
         "Exibir",
         &[
-            ("", "Ctrl+1", MenuAction::Tab(0)),
-            ("", "Ctrl+2", MenuAction::Tab(1)),
-            ("", "Ctrl+3", MenuAction::Tab(2)),
-            ("", "Ctrl+4", MenuAction::Tab(3)),
-            ("", "Ctrl+5", MenuAction::Tab(4)),
-            (chart::NAME, "Ctrl+G", MenuAction::Chart),
+            ("", MenuAction::Tab(0)),
+            ("", MenuAction::Tab(1)),
+            ("", MenuAction::Tab(2)),
+            ("", MenuAction::Tab(3)),
+            ("", MenuAction::Tab(4)),
+            (chart::NAME, MenuAction::Chart),
         ],
     ),
-    ("Configurações", &[("Tema", "\u{25b8}", MenuAction::Themes)]),
+    ("Configurações", &[("Tema", MenuAction::Themes)]),
     (
         "Ajuda",
         &[
-            (guide_window::NAME, "F1", MenuAction::Guide),
-            ("Guia no navegador", "", MenuAction::GuideBrowser),
-            (about::NAME, "", MenuAction::About),
+            (guide_window::NAME, MenuAction::Guide),
+            ("Guia no navegador", MenuAction::GuideBrowser),
+            (about::NAME, MenuAction::About),
         ],
     ),
 ];
-/// Width of each menu of the bar: 80 px, or what a longer name needs with 12 px on each side (as the Python app;
-/// GPUI draws "Configurações" about 5 px wider than Qt).
-const MENU_WIDTHS: [f32; 5] = [80., 80., 80., 116., 80.];
+/// The key of each menu command, bound in the main window; the menus show it ("ctrl-shift-c" as "Ctrl+Shift+C").
+const KEYS: [(&str, MenuAction); 11] = [
+    ("ctrl-q", MenuAction::Quit),
+    ("ctrl-c", MenuAction::Copy),
+    ("ctrl-shift-c", MenuAction::CopyTable),
+    ("ctrl-a", MenuAction::SelectAll),
+    ("ctrl-1", MenuAction::Tab(0)),
+    ("ctrl-2", MenuAction::Tab(1)),
+    ("ctrl-3", MenuAction::Tab(2)),
+    ("ctrl-4", MenuAction::Tab(3)),
+    ("ctrl-5", MenuAction::Tab(4)),
+    ("ctrl-g", MenuAction::Chart),
+    ("f1", MenuAction::Guide),
+];
 const MENU_BAR_HEIGHT: f32 = 29.;
-/// Width of an open menu, and left edge of menu `i`.
+/// Width of an open menu.
 const DROPDOWN_W: f32 = 290.;
 
-fn menu_left(i: usize) -> f32 {
-    8. + MENU_WIDTHS[..i].iter().sum::<f32>()
+/// Right column of a menu entry: its key as the menus write it, the arrow of Tema.
+fn shortcut(action: MenuAction) -> String {
+    if action == MenuAction::Themes {
+        return "\u{25b8}".into();
+    }
+    let key = KEYS.iter().find(|k| k.1 == action).map_or("", |k| k.0);
+    let capital = |part: &str| part[..1].to_uppercase() + &part[1..];
+    key.split('-').filter(|p| !p.is_empty()).map(capital).collect::<Vec<_>>().join("+")
 }
 
 fn bind_keys(cx: &mut App) {
-    let ctx = Some("MainView");
+    let main = Some("MainView");
+    cx.bind_keys(KEYS.map(|(key, action)| KeyBinding::new(key, Run(action), main)));
     cx.bind_keys([
-        KeyBinding::new("ctrl-c", CopySelection, ctx),
-        KeyBinding::new("ctrl-shift-c", CopyTable, ctx),
-        KeyBinding::new("ctrl-a", SelectAll, ctx),
-        KeyBinding::new("ctrl-q", Quit, ctx),
-        KeyBinding::new("ctrl-1", ShowTab1, ctx),
-        KeyBinding::new("ctrl-2", ShowTab2, ctx),
-        KeyBinding::new("ctrl-3", ShowTab3, ctx),
-        KeyBinding::new("ctrl-4", ShowTab4, ctx),
-        KeyBinding::new("ctrl-5", ShowTab5, ctx),
-        KeyBinding::new("ctrl-g", OpenChart, ctx),
-        KeyBinding::new("f1", OpenGuide, ctx),
-        KeyBinding::new("escape", CloseMenus, ctx),
+        KeyBinding::new("alt", OpenMenuBar, main),
+        KeyBinding::new("f10", OpenMenuBar, main),
+        KeyBinding::new("up", MenuUp, main),
+        KeyBinding::new("down", MenuDown, main),
+        KeyBinding::new("left", MenuLeft, main),
+        KeyBinding::new("right", MenuRight, main),
+        KeyBinding::new("enter", Activate, main),
+        KeyBinding::new("space", Activate, main),
+        KeyBinding::new("escape", CloseMenus, main),
+        KeyBinding::new("tab", FocusNext, main),
+        KeyBinding::new("shift-tab", FocusPrev, main),
+        KeyBinding::new("enter", Dismiss, Some("Dialog")),
+        KeyBinding::new("escape", Dismiss, Some("Dialog")),
     ]);
 }
 
+/// The bar menu open, as the Qt menu bar: by mouse, or by keyboard (Alt or F10 highlights the first title; arrows,
+/// Enter, Space and Esc move, open, run and close).
 #[derive(Clone, Copy, PartialEq)]
+struct Menu {
+    /// Menu of the bar.
+    index: usize,
+    /// Its list is open (false: only the title is highlighted).
+    popup: bool,
+    /// Configurações > Tema open beside it.
+    themes: bool,
+    /// Entry the keyboard highlights in the innermost open list (the themes while `themes`).
+    cursor: Option<usize>,
+}
+
+impl Menu {
+    fn new(index: usize) -> Menu {
+        Menu {
+            index,
+            popup: true,
+            themes: false,
+            cursor: None,
+        }
+    }
+
+    /// Entries of the innermost open list.
+    fn len(&self) -> usize {
+        if self.themes {
+            theme::THEMES.len()
+        } else {
+            MENUS[self.index].1.len()
+        }
+    }
+}
+
+/// A tab of the window; each has one table, so the tab also names its table (selection, menus, copy).
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Tab {
     Analog,
     BitByte,
@@ -141,6 +185,7 @@ enum Tab {
     Cables,
 }
 
+/// The tabs in screen order (`tab as usize` is the index).
 const TABS: [(Tab, &str); 5] = [
     (Tab::Analog, "Pontos Analógicos"),
     (Tab::BitByte, bitbyte::TAB),
@@ -149,22 +194,41 @@ const TABS: [(Tab, &str); 5] = [
     (Tab::Cables, "Cabos"),
 ];
 
-// Table ids: selection, context menu and Editar > Copiar tabela find the data by them.
-const T_ANALOG: &str = "t-analog";
-const T_RANGES: &str = "t-ranges";
-const T_RTU: &str = "t-rtu";
-const T_CHANNELS: &str = "t-channels";
-const T_CABLES: &str = "t-cables";
-/// Tables a click on a header sorts, as the Python app.
-const SORTABLE: [&str; 3] = [T_RTU, T_CHANNELS, T_CABLES];
+impl Tab {
+    fn label(self) -> &'static str {
+        TABS[self as usize].1
+    }
 
-fn tab_table(tab: Tab) -> &'static str {
-    match tab {
-        Tab::Analog => T_ANALOG,
-        Tab::BitByte => T_RANGES,
-        Tab::Rtu => T_RTU,
-        Tab::Channels => T_CHANNELS,
-        Tab::Cables => T_CABLES,
+    /// Tables a click on a header sorts, as the Python app.
+    fn sortable(self) -> bool {
+        matches!(self, Tab::Rtu | Tab::Channels | Tab::Cables)
+    }
+}
+
+/// A table as on screen and as copied, built in one place (`MainView::table`) so its rows, their cable groups and
+/// their addresses always line up.
+struct Table {
+    headers: Vec<String>,
+    /// Cells without the screen marks (open/close, "*").
+    rows: data::Rows,
+    /// Per row: the cable group it opens (Laranja/Violeta rows).
+    groups: Vec<Option<usize>>,
+    /// Per row: IP and port of an IEC 104 channel.
+    addresses: Vec<Option<(String, String)>>,
+}
+
+impl Table {
+    fn new(headers: &[&str], rows: data::Rows) -> Table {
+        Table {
+            headers: headers.iter().map(|h| h.to_string()).collect(),
+            groups: vec![None; rows.len()],
+            addresses: vec![None; rows.len()],
+            rows,
+        }
+    }
+
+    fn tsv(&self) -> String {
+        data::tsv(std::iter::once(self.headers.as_slice()).chain(self.rows.iter().map(Vec::as_slice)))
     }
 }
 
@@ -190,7 +254,7 @@ type CopyItem = (&'static str, String);
 /// Selected cell (row None: the whole table, after Selecionar tudo).
 #[derive(Clone, Copy, PartialEq)]
 struct Selection {
-    table: &'static str,
+    tab: Tab,
     row: Option<usize>,
     col: usize,
 }
@@ -207,7 +271,8 @@ struct MainView {
     focus: FocusHandle,
     tab: Tab,
     calc: Calc,
-    fields: Vec<(Field, Entity<TextInput>)>,
+    /// One per field, in FIELDS order (`field as usize`).
+    fields: [Entity<TextInput>; 8],
     /// One per direction of bitbyte::DIRECTIONS.
     converters: [Converter; 2],
     rtu: data::Rows,
@@ -216,14 +281,16 @@ struct MainView {
     /// Indexes of the Laranja/Violeta cable rows shown open (9 conductors).
     open_groups: HashSet<usize>,
     /// Column and direction of each sortable table whose header was clicked (data order until then).
-    sorts: HashMap<&'static str, data::Sort>,
+    sorts: HashMap<Tab, data::Sort>,
     selection: Option<Selection>,
     /// Search field of the Localização das UTRs tab, and the cells "Ir" (or Enter) marked: (shown row, column).
     search: Entity<TextInput>,
     found: HashSet<(usize, usize)>,
-    open_menu: Option<usize>,
-    /// Configurações > Tema open beside its menu.
-    themes_open: bool,
+    menu: Option<Menu>,
+    /// Focus to give back when a menu opened by Alt or F10 closes.
+    menu_focus: Option<FocusHandle>,
+    /// Row of the cable table last clicked (Qt's current row): Enter and Space open or close its group.
+    current_cable: Option<usize>,
     /// Right-click menu: position and (label, text copied).
     context: Option<(Point<Pixels>, Vec<CopyItem>)>,
     chart_window: Option<WindowHandle<chart::ChartView>>,
@@ -244,24 +311,21 @@ impl MainView {
             }
         });
         let calc = Calc::default();
-        let fields = FIELDS
-            .iter()
-            .map(|&f| {
-                // BIAS and SCALE are the result of the scale (what goes to the database): result box.
-                let entity = cx.new(|cx| {
-                    let mut input = TextInput::new(calc.text(f), cx);
-                    input.strong = matches!(f, Field::Bias | Field::Scale);
-                    input
-                });
-                cx.subscribe(&entity, move |this: &mut MainView, input, _: &input::Changed, cx| {
-                    let text = input.read(cx).content.to_string();
-                    this.calc.edit(f, &text);
-                    this.sync_fields(cx);
-                })
-                .detach();
-                (f, entity)
+        let fields = FIELDS.map(|f| {
+            // BIAS and SCALE are the result of the scale (what goes to the database): result box.
+            let entity = cx.new(|cx| {
+                let mut input = TextInput::new(calc.text(f), cx);
+                input.strong = matches!(f, Field::Bias | Field::Scale);
+                input
+            });
+            cx.subscribe(&entity, move |this: &mut MainView, input, _: &input::Changed, cx| {
+                let text = input.read(cx).content.to_string();
+                this.calc.edit(f, &text);
+                this.sync_fields(cx);
             })
-            .collect();
+            .detach();
+            entity
+        });
         // "--tab N" opens tab N (0-4): lets a capture script show a tab without clicking.
         let tab = arg("--tab")
             .and_then(|i| i.parse::<usize>().ok())
@@ -298,8 +362,9 @@ impl MainView {
             selection: None,
             search,
             found: HashSet::new(),
-            open_menu: None,
-            themes_open: false,
+            menu: None,
+            menu_focus: None,
+            current_cable: None,
             context: None,
             chart_window: None,
             about_window: None,
@@ -329,39 +394,67 @@ impl MainView {
     fn inputs(&self) -> impl Iterator<Item = &Entity<TextInput>> {
         self.fields
             .iter()
-            .map(|(_, e)| e)
             .chain(self.converters.iter().flat_map(|c| [&c.input, &c.output]))
             .chain(std::iter::once(&self.search))
     }
 
     /// Rows of a table in the order on screen (the data order until a header is clicked).
-    fn sorted(&self, id: &str, rows: &data::Rows) -> data::Rows {
-        data::sorted(rows, self.sorts.get(id).copied())
+    fn sorted(&self, tab: Tab, rows: &data::Rows) -> data::Rows {
+        data::sorted(rows, self.sorts.get(&tab).copied())
             .into_iter()
             .map(|i| rows[i].clone())
             .collect()
     }
 
-    /// UTR rows on screen: the ones with the text of the search field, in the order of the table.
-    fn rtu_shown(&self, cx: &App) -> data::Rows {
-        let query = self.search.read(cx).content.to_string();
-        let rows = self.sorted(T_RTU, &self.rtu);
-        search::matching_rows(&rows, &query)
-            .into_iter()
-            .map(|i| rows[i].clone())
-            .collect()
+    /// The table of a tab as on screen: in the order of the header clicked, the UTRs with the text of the search
+    /// field, the open cable groups with their conductors.
+    fn table(&self, tab: Tab, cx: &App) -> Table {
+        match tab {
+            Tab::Analog => Table::new(&ANALOG_HEADERS, analog::analog_rows(&self.calc)),
+            Tab::BitByte => Table::new(
+                &bitbyte::RANGE_HEADERS,
+                bitbyte::RANGES.iter().map(|r| r.map(String::from).to_vec()).collect(),
+            ),
+            Tab::Rtu => {
+                let rows = self.sorted(tab, &self.rtu);
+                let found = search::matching_rows(&rows, &self.search.read(cx).content);
+                Table::new(&data::RTU_HEADERS, found.into_iter().map(|i| rows[i].clone()).collect())
+            }
+            Tab::Channels => {
+                let rows = self.sorted(tab, &self.channels);
+                let address = |r: &Vec<String>| data::channel_address(r).map(|(ip, port)| (ip.into(), port.into()));
+                Table {
+                    addresses: rows.iter().map(address).collect(),
+                    ..Table::new(
+                        &data::CHANNEL_HEADERS[..data::CHANNEL_SHOWN],
+                        rows.iter().map(|r| r[..data::CHANNEL_SHOWN].to_vec()).collect(),
+                    )
+                }
+            }
+            Tab::Cables => {
+                let (groups, rows) =
+                    data::cable_shown(&self.cables, self.sorts.get(&tab).copied(), &self.open_groups)
+                        .into_iter()
+                        .unzip();
+                Table {
+                    groups,
+                    ..Table::new(&data::CABLE_HEADERS, rows)
+                }
+            }
+        }
     }
 
     /// A click on header `col` of a sortable table: ascending, the same header again flips the direction.
-    fn sort_by(&mut self, id: &'static str, col: usize, cx: &mut Context<Self>) {
-        if !SORTABLE.contains(&id) {
+    fn sort_by(&mut self, tab: Tab, col: usize, cx: &mut Context<Self>) {
+        if !tab.sortable() {
             return;
         }
-        let descending = self.sorts.get(id).is_some_and(|s| s.col == col && !s.descending);
-        self.sorts.insert(id, data::Sort { col, descending });
+        let descending = self.sorts.get(&tab).is_some_and(|s| s.col == col && !s.descending);
+        self.sorts.insert(tab, data::Sort { col, descending });
         // Rows move: a selected row index would now point elsewhere; the "Ir" marks are found again on the new order.
         self.selection = None;
-        if id == T_RTU && !self.found.is_empty() {
+        self.current_cable = None;
+        if tab == Tab::Rtu && !self.found.is_empty() {
             self.find(cx);
         }
         cx.notify();
@@ -370,22 +463,9 @@ impl MainView {
     /// "Ir" (or Enter in the search field): every cell of the rows on screen that holds the text gets the theme's
     /// `found` text color, with no background.
     fn find(&mut self, cx: &mut Context<Self>) {
-        let needle = search::fold(self.search.read(cx).content.trim());
         self.selection = None;
-        self.found = if needle.is_empty() {
-            HashSet::new()
-        } else {
-            // shortcut: no scroll to the first mark; the filter already puts the matching rows at the top.
-            self.rtu_shown(cx)
-                .iter()
-                .enumerate()
-                .flat_map(|(r, row)| {
-                    (0..row.len())
-                        .map(move |c| (r, c))
-                        .filter(|&(_, c)| search::fold(&row[c]).contains(&needle))
-                })
-                .collect()
-        };
+        // shortcut: no scroll to the first mark; the filter already puts the matching rows at the top.
+        self.found = search::matching_cells(&self.table(Tab::Rtu, cx).rows, &self.search.read(cx).content);
         cx.notify();
     }
 
@@ -421,43 +501,9 @@ impl MainView {
         self.inputs().find(|e| e.read(cx).is_focused(window)).cloned()
     }
 
-    /// Cable rows as shown: group rows (with their index) and, under an open group, its 9 conductors.
-    fn cable_shown(&self) -> Vec<(Option<usize>, Vec<String>)> {
-        data::cable_shown(&self.cables, self.sorts.get(T_CABLES).copied(), &self.open_groups)
-    }
-
-    /// (headers, rows) of a table as copied: the values on screen, without the open/close marks.
-    fn table_data(&self, id: &str, cx: &App) -> (Vec<String>, data::Rows) {
-        let strings = |h: &[&str]| h.iter().map(|s| s.to_string()).collect::<Vec<_>>();
-        match id {
-            T_ANALOG => (strings(&ANALOG_HEADERS), analog::analog_rows(&self.calc)),
-            T_RANGES => (
-                strings(&bitbyte::RANGE_HEADERS),
-                bitbyte::RANGES.iter().map(|r| strings(r)).collect(),
-            ),
-            T_RTU => (strings(&data::RTU_HEADERS), self.rtu_shown(cx)),
-            T_CHANNELS => (
-                strings(&data::CHANNEL_HEADERS[..data::CHANNEL_SHOWN]),
-                self.sorted(T_CHANNELS, &self.channels)
-                    .iter()
-                    .map(|r| r[..data::CHANNEL_SHOWN].to_vec())
-                    .collect(),
-            ),
-            _ => (
-                strings(&data::CABLE_HEADERS),
-                self.cable_shown().into_iter().map(|(_, r)| r).collect(),
-            ),
-        }
-    }
-
-    fn table_tsv(&self, id: &str, cx: &App) -> String {
-        let (headers, rows) = self.table_data(id, cx);
-        data::tsv(std::iter::once(headers.as_slice()).chain(rows.iter().map(Vec::as_slice)))
-    }
-
     /// Text of cell (row, col) of a table as copied, empty outside it.
-    fn cell_text(&self, id: &str, row: usize, col: usize, cx: &App) -> String {
-        let (_, rows) = self.table_data(id, cx);
+    fn cell_text(&self, tab: Tab, row: usize, col: usize, cx: &App) -> String {
+        let rows = self.table(tab, cx).rows;
         rows.get(row).and_then(|r| r.get(col)).cloned().unwrap_or_default()
     }
 
@@ -466,26 +512,14 @@ impl MainView {
     fn copy_selection(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let text = if let Some(input) = self.focused_input(window, cx) {
             Some(input.read(cx).copy_text())
-        } else if let Some(s) = self.selection.filter(|s| s.table == tab_table(self.tab)) {
+        } else if let Some(s) = self.selection.filter(|s| s.tab == self.tab) {
             // Only the tab on screen: a selection left on another tab is not shown, so it is not copied.
             Some(match s.row {
-                None => self.table_tsv(s.table, cx),
-                Some(r) => self.cell_text(s.table, r, s.col, cx),
+                None => self.table(s.tab, cx).tsv(),
+                Some(r) => self.cell_text(s.tab, r, s.col, cx),
             })
         } else if self.tab == Tab::Rtu && !self.found.is_empty() {
-            let rows = self.rtu_shown(cx);
-            let mut marks: Vec<_> = self.found.iter().copied().collect();
-            marks.sort_unstable();
-            let mut lines: Vec<Vec<String>> = Vec::new();
-            let mut last = None;
-            for (r, c) in marks {
-                if last != Some(r) {
-                    lines.push(Vec::new());
-                    last = Some(r);
-                }
-                lines.last_mut().expect("a line per row").push(rows[r][c].clone());
-            }
-            Some(data::tsv(lines.iter().map(Vec::as_slice)))
+            Some(data::cells_tsv(&self.table(Tab::Rtu, cx).rows, &self.found))
         } else {
             None
         };
@@ -495,7 +529,7 @@ impl MainView {
     }
 
     fn copy_table(&mut self, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(self.table_tsv(tab_table(self.tab), cx)));
+        cx.write_to_clipboard(ClipboardItem::new_string(self.table(self.tab, cx).tsv()));
     }
 
     /// Editar > Selecionar tudo: the focused field's text, else the table of the tab.
@@ -506,7 +540,7 @@ impl MainView {
             // The whole table replaces the "Ir" marks, as a click on a cell does.
             self.found.clear();
             self.selection = Some(Selection {
-                table: tab_table(self.tab),
+                tab: self.tab,
                 row: None,
                 col: 0,
             });
@@ -522,14 +556,17 @@ impl MainView {
     }
 
     fn run(&mut self, action: MenuAction, window: &mut Window, cx: &mut Context<Self>) {
-        if action == MenuAction::Themes {
-            self.themes_open = true;
-            cx.notify();
-            return;
+        if action != MenuAction::Themes {
+            self.leave_menus(window, cx);
         }
-        self.close_menus(cx);
         match action {
-            MenuAction::Themes => {}
+            // Configurações > Tema opens the list beside it; by keyboard, on its first theme.
+            MenuAction::Themes => {
+                if let Some(m) = &mut self.menu {
+                    (m.themes, m.cursor) = (true, m.cursor.map(|_| 0));
+                }
+                cx.notify();
+            }
             MenuAction::Clear => self.clear(window, cx),
             MenuAction::Quit => cx.quit(),
             MenuAction::Copy => self.copy_selection(window, cx),
@@ -545,45 +582,152 @@ impl MainView {
 
     /// Closes the open menu, its Tema list and the right-click menu.
     fn close_menus(&mut self, cx: &mut Context<Self>) {
-        (self.open_menu, self.themes_open, self.context) = (None, false, None);
+        (self.menu, self.context) = (None, None);
+        cx.notify();
+    }
+
+    /// Closes the menus and gives the focus back to the field the keyboard took it from (Alt, F10), as Qt does: an
+    /// entry then acts on that field (Editar > Copiar copies its text).
+    fn leave_menus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_menus(cx);
+        if let Some(focus) = self.menu_focus.take() {
+            window.focus(&focus);
+        }
+    }
+
+    /// Alt or F10: the first title of the bar highlighted, as the Qt menu bar; again, the bar is left.
+    fn open_menu_bar(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.menu.is_some() {
+            return self.leave_menus(window, cx);
+        }
+        self.context = None;
+        self.menu = Some(Menu {
+            popup: false,
+            ..Menu::new(0)
+        });
+        // The arrows and Enter go to the menu, not to a text field.
+        self.menu_focus = window.focused(cx);
+        window.focus(&self.focus);
+        cx.notify();
+    }
+
+    /// Up or Down: open the list of the highlighted title, or move along the open list (round).
+    fn menu_step(&mut self, down: bool, cx: &mut Context<Self>) {
+        let Some(m) = &mut self.menu else {
+            return cx.propagate();
+        };
+        let n = m.len();
+        m.popup = true;
+        m.cursor = Some(match m.cursor {
+            None if down => 0,
+            None => n - 1,
+            Some(c) => (c + if down { 1 } else { n - 1 }) % n,
+        });
+        cx.notify();
+    }
+
+    /// Left or Right: Tema opens or closes its list; otherwise the next menu of the bar, open if this one was.
+    fn menu_side(&mut self, right: bool, cx: &mut Context<Self>) {
+        let Some(m) = &mut self.menu else {
+            return cx.propagate();
+        };
+        let themes_row = MENUS[m.index].1.iter().position(|e| e.1 == MenuAction::Themes);
+        if right && m.popup && !m.themes && m.cursor.is_some() && m.cursor == themes_row {
+            (m.themes, m.cursor) = (true, Some(0));
+        } else if !right && m.themes {
+            (m.themes, m.cursor) = (false, themes_row);
+        } else {
+            let index = (m.index + if right { 1 } else { MENUS.len() - 1 }) % MENUS.len();
+            *m = Menu {
+                popup: m.popup,
+                cursor: m.popup.then_some(0),
+                ..Menu::new(index)
+            };
+        }
+        cx.notify();
+    }
+
+    /// Esc: one level of menu closes (Tema, the list, the bar), or the right-click menu.
+    fn close_level(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match &mut self.menu {
+            Some(m) if m.themes => {
+                let themes_row = MENUS[m.index].1.iter().position(|e| e.1 == MenuAction::Themes);
+                (m.themes, m.cursor) = (false, themes_row);
+            }
+            Some(m) if m.popup => (m.popup, m.cursor) = (false, None),
+            None if self.context.is_none() => return cx.propagate(),
+            _ => return self.leave_menus(window, cx),
+        }
+        cx.notify();
+    }
+
+    /// Enter or Space: run the entry the keyboard highlights (or open the highlighted title); without a menu, open
+    /// or close the cable group of the current row, as the Python app.
+    fn activate(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        match self.menu {
+            Some(m) if !m.popup => self.menu_step(true, cx),
+            Some(Menu {
+                cursor: Some(c),
+                themes: true,
+                ..
+            }) => {
+                self.leave_menus(window, cx);
+                self.set_theme(c, cx);
+            }
+            Some(Menu {
+                cursor: Some(c), index, ..
+            }) => self.run(MENUS[index].1[c].1, window, cx),
+            Some(_) => {}
+            None => {
+                let row = self.current_cable.filter(|_| self.tab == Tab::Cables);
+                let group = row.and_then(|r| *self.table(Tab::Cables, cx).groups.get(r)?);
+                match group {
+                    Some(g) if self.focused_input(window, cx).is_none() => self.toggle_group(g, cx),
+                    _ => cx.propagate(),
+                }
+            }
+        }
+    }
+
+    /// Opens or closes cable group `group` (a click on its row, or Enter and Space): the rows below it move, so the
+    /// selected cell would point elsewhere.
+    fn toggle_group(&mut self, group: usize, cx: &mut Context<Self>) {
+        if !self.open_groups.remove(&group) {
+            self.open_groups.insert(group);
+        }
+        self.selection = None;
         cx.notify();
     }
 
     fn open_context(&mut self, position: Point<Pixels>, items: Vec<CopyItem>, cx: &mut Context<Self>) {
-        self.open_menu = None;
+        self.menu = None;
         self.context = Some((position, items));
         cx.notify();
     }
 
     /// Right click on a cell: the cell is selected and the menu copies it, its row or the table.
-    fn cell_context(&mut self, id: &'static str, row: usize, col: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (_, rows) = self.table_data(id, cx);
-        let Some(cells) = rows.get(row) else { return };
+    fn cell_context(&mut self, tab: Tab, row: usize, col: usize, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let table = self.table(tab, cx);
+        let Some(cells) = table.rows.get(row) else { return };
         let mut items = vec![
             (data::COPY_VALUE, cells.get(col).cloned().unwrap_or_default()),
             (data::COPY_ROW, data::tsv([cells.as_slice()])),
-            (data::COPY_TABLE, self.table_tsv(id, cx)),
+            (data::COPY_TABLE, table.tsv()),
         ];
-        if id == T_CHANNELS
-            && let Some((ip, port)) = self
-                .sorted(T_CHANNELS, &self.channels)
-                .get(row)
-                .and_then(|r| data::channel_address(r))
-        {
+        if let Some((ip, port)) = &table.addresses[row] {
             items.push((data::COPY_ADDRESS, format!("{ip}:{port}")));
         }
         self.open_context(at, items, cx);
     }
 
-    fn header_context(&mut self, id: &'static str, at: Point<Pixels>, cx: &mut Context<Self>) {
-        let (headers, _) = self.table_data(id, cx);
+    fn header_context(&mut self, tab: Tab, at: Point<Pixels>, cx: &mut Context<Self>) {
+        let table = self.table(tab, cx);
         let items = vec![
-            (data::COPY_HEADER, data::tsv([headers.as_slice()])),
-            (data::COPY_TABLE, self.table_tsv(id, cx)),
+            (data::COPY_HEADER, data::tsv([table.headers.as_slice()])),
+            (data::COPY_TABLE, table.tsv()),
         ];
         self.open_context(at, items, cx);
     }
-
     /// Converter button of direction `i` (bitbyte::DIRECTIONS); Enter in its field does the same.
     fn convert(&mut self, i: usize, cx: &mut Context<Self>) {
         let c = &mut self.converters[i];
@@ -622,7 +766,7 @@ impl MainView {
             .child(div().w(px(LABEL_W)).font_weight(FontWeight::SEMIBOLD).child(bitbyte::DIRECTIONS[i].0))
             .child(self.copyable(&c.input, cx).w(px(RESULT_W)))
             .child(
-                segment(("convert", i).into(), bitbyte::CONVERT, true)
+                button(p(), ("convert", i).into(), bitbyte::CONVERT, true)
                     .on_click(cx.listener(move |this, _, _, cx| this.convert(i, cx))),
             )
             .child(self.copyable(&c.output, cx).w(px(RESULT_W)).font_weight(FontWeight::BOLD))
@@ -647,7 +791,7 @@ impl MainView {
             )
     }
 
-    fn render_bitbyte(&self, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_bitbyte(&self, width: f32, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let [d, div_mod] = bitbyte::RANGE_NOTE;
         div()
             .flex()
@@ -657,12 +801,12 @@ impl MainView {
             .max_h(px(MAX_TAB_H))
             .gap_2()
             .child(section(bitbyte::TITLE))
-            .child(self.render_converter_line(true, width, cx))
-            .child(self.render_converter_line(false, width, cx))
+            .child(self.render_converter_line(0, width, cx))
+            .child(self.render_converter_line(1, width, cx))
             // Owner 19/11: the ranges sit halfway between the converter and the reference, which is at the bottom.
             .child(div().flex_1())
             .child(section(bitbyte::RANGE_TITLE))
-            .child(self.table_view(T_RANGES, false, width, cx))
+            .child(self.table_view(Tab::BitByte, false, width, window, cx))
             // Owner 20/11: legend in the note size, about 5 tabs between its two parts.
             .child(legend(math(d, NOTE_PX), 5., div_mod))
             .child(div().flex_1())
@@ -672,21 +816,13 @@ impl MainView {
 
     /// Show the computed texts; the field being typed already holds its own text.
     fn sync_fields(&mut self, cx: &mut Context<Self>) {
-        for (f, entity) in self.fields.clone() {
-            let want = self.calc.text(f).to_string();
+        for (f, entity) in FIELDS.iter().zip(self.fields.clone()) {
+            let want = self.calc.text(*f).to_string();
             if entity.read(cx).content.as_ref() != want {
                 entity.update(cx, |input, cx| input.set_text(&want, cx));
             }
         }
         cx.notify();
-    }
-
-    fn input(&self, f: Field) -> Entity<TextInput> {
-        self.fields
-            .iter()
-            .find(|(g, _)| *g == f)
-            .map(|(_, e)| e.clone())
-            .expect("every field has an input")
     }
 
     fn labeled(&self, f: Field, cx: &mut Context<Self>) -> gpui::Div {
@@ -700,7 +836,7 @@ impl MainView {
                     .text_color(rgb(p().muted))
                     .child(f.label()),
             )
-            .child(self.copyable(&self.input(f), cx))
+            .child(self.copyable(&self.fields[f as usize], cx))
     }
 
     /// An option button of the calculator, filled while chosen; a click applies `set` and shows the result.
@@ -711,10 +847,12 @@ impl MainView {
         set: impl Fn(&mut Calc) + 'static,
         cx: &mut Context<Self>,
     ) -> Stateful<gpui::Div> {
-        segment(SharedString::from(format!("o-{label}")), label, chosen).on_click(cx.listener(move |this, _, _, cx| {
-            set(&mut this.calc);
-            this.sync_fields(cx);
-        }))
+        button(p(), ElementId::Name(format!("o-{label}").into()), label, chosen).on_click(cx.listener(
+            move |this, _, _, cx| {
+                set(&mut this.calc);
+                this.sync_fields(cx);
+            },
+        ))
     }
 
     fn render_analog(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -754,7 +892,7 @@ impl MainView {
                     // Right edge of the row, aligned with the table below; opens the chart in its own window.
                     .child(div().flex_1())
                     .child(
-                        segment("open-chart".into(), "Gráfico", false)
+                        button(p(), "open-chart".into(), "Gráfico", false)
                             .on_click(cx.listener(|this, _, _, cx| this.open_chart(cx))),
                     ),
             )
@@ -794,7 +932,7 @@ impl MainView {
                             div()
                                 .flex()
                                 .flex_col()
-                                .child(chart::body(&self.calc, chart_w, SMALL_CHART_H, None))
+                                .child(chart::body(&self.calc, chart_w, SMALL_CHART_H, None, window))
                                 .children(chart::caption_line(&self.calc, chart_w)),
                         )
                     }),
@@ -805,36 +943,33 @@ impl MainView {
                     .flex_col()
                     .gap_2()
                     .child(section("Tabela"))
-                    .child(self.table_view(T_ANALOG, false, width, cx))
+                    .child(self.table_view(Tab::Analog, false, width, window, cx))
                     .child(legend(ANALOG_NOTE[0], 2., ANALOG_NOTE[1])),
             )
     }
 
-    /// A table `width` px wide whose cells can be selected (click) and copied (right click, Editar menu). Scrolling
-    /// tables fill the height left; the others take their rows' height.
-    fn table_view(&self, id: &'static str, scroll: bool, width: f32, cx: &mut Context<Self>) -> gpui::Div {
-        let (headers, rows) = self.table_data(id, cx);
+    /// The table of `tab`, `width` px wide, whose cells can be selected (click) and copied (right click, Editar
+    /// menu). Scrolling tables fill the height left; the others take their rows' height.
+    fn table_view(&self, tab: Tab, scroll: bool, width: f32, window: &Window, cx: &mut Context<Self>) -> gpui::Div {
+        let Table {
+            headers,
+            rows,
+            groups,
+            addresses,
+        } = self.table(tab, cx);
         let colors = p();
-        let groups: Vec<Option<usize>> = if id == T_CABLES {
-            self.cable_shown().into_iter().map(|(g, _)| g).collect()
-        } else {
-            vec![None; rows.len()]
-        };
-        // Hover text of the IEC 104 channel rows, in the order on screen.
-        let tips: Vec<Option<String>> = if id == T_CHANNELS {
-            self.sorted(T_CHANNELS, &self.channels)
-                .iter()
-                .map(|r| data::channel_tip(r))
-                .collect()
-        } else {
-            vec![None; rows.len()]
-        };
+        let id = tab.label();
+        // Hover text of the IEC 104 channel rows.
+        let tips: Vec<Option<String>> = addresses
+            .iter()
+            .map(|a| a.as_ref().map(|(ip, port)| data::channel_tip((ip, port))))
+            .collect();
         // Open/close mark on the pair number of a Laranja/Violeta group (owner: "expandir em cima do numero").
         let shown: data::Rows = rows
             .iter()
             .zip(&groups)
-            .enumerate()
-            .map(|(n, (row, group))| {
+            .zip(&tips)
+            .map(|((row, group), tip)| {
                 let mut row = row.clone();
                 if let Some(i) = group {
                     let mark = if self.open_groups.contains(i) {
@@ -845,49 +980,46 @@ impl MainView {
                     row[data::CABLE_PAIR] = format!("{mark} {}", row[data::CABLE_PAIR]);
                 }
                 // "*" on the IEC 104 UTRs, explained by the note under the table (screen only, not copied).
-                if tips[n].is_some() {
+                if tip.is_some() {
                     row[0].push(data::NOTE_MARK);
                 }
                 row
             })
             .collect();
         let header_refs: Vec<&str> = headers.iter().map(String::as_str).collect();
-        // Alignment from the values without marks (Par stays a centered range column), width with the mark.
-        let mut widths = layout::column_widths(&header_refs, rows.iter());
-        if groups.iter().any(Option::is_some) {
-            widths[data::CABLE_PAIR].0 += 16.;
-        }
+        // Widths of the texts as shown (with the marks).
+        let mut widths = layout::column_widths(&header_refs, shown.iter());
         // Owner 19/11: the calculator table follows the converter's ranges table (label left, values centered); the
         // UTR, channel and cable tables are centered throughout.
-        match id {
-            T_ANALOG => widths.iter_mut().skip(1).for_each(|w| w.1 = data::Align::Center),
-            T_RTU | T_CHANNELS | T_CABLES => widths.iter_mut().for_each(|w| w.1 = data::Align::Center),
-            _ => {}
+        match tab {
+            Tab::Analog => widths.iter_mut().skip(1).for_each(|w| w.1 = data::Align::Center),
+            Tab::Rtu | Tab::Channels | Tab::Cables => widths.iter_mut().for_each(|w| w.1 = data::Align::Center),
+            Tab::BitByte => {}
         }
         // Inside the table border (1 px each side).
         let fitted = layout::fit_widths(&widths.iter().map(|w| w.0).collect::<Vec<_>>(), width - 2.);
         widths.iter_mut().zip(fitted).for_each(|(w, f)| w.0 = f);
-        let formula = headers.iter().position(|h| h == "Equação");
+        // The "=" of every equation at one place: the left sides right aligned in the width of the widest.
+        let equation_left = (tab == Tab::BitByte).then(|| {
+            rows.iter()
+                .filter_map(|r| r[bitbyte::EQUATION].split_once(" = "))
+                .map(|(left, _)| text_width(window, left, RANGES_PX))
+                .fold(0., f32::max)
+        });
         // Owner 20/11: in a color column the squares line up vertically; square and name form one block as wide as the
         // longest name of the column, left aligned inside and centered in the cell.
         let color_block = |c: usize| {
-            (id == T_CABLES && data::CABLE_COLOR_COLUMNS.contains(&c)).then(|| {
-                let chars = rows
-                    .iter()
-                    .filter(|r| data::color_swatch(&r[c]).is_some())
-                    .map(|r| r[c].chars().count())
-                    .max()
-                    .unwrap_or(0);
-                // shortcut: 7.5 px per character of 14 px Segoe UI; a wrong guess moves the block, never the squares.
-                SWATCH + 8. + chars as f32 * 7.5
+            (tab == Tab::Cables && data::CABLE_COLOR_COLUMNS.contains(&c)).then(|| {
+                let names = rows.iter().map(|r| &r[c]).filter(|name| data::color_swatch(name).is_some());
+                SWATCH + 8. + names.map(|name| text_width(window, name, FONT_PX)).fold(0., f32::max)
             })
         };
-        let all = self.selection.is_some_and(|s| s.table == id && s.row.is_none());
+        let all = self.selection.is_some_and(|s| s.tab == tab && s.row.is_none());
         let row_count = shown.len();
         let body = shown.into_iter().enumerate().map(|(n, cells)| {
             let picked = self
                 .selection
-                .and_then(|s| (s.table == id && s.row == Some(n)).then_some(s.col));
+                .and_then(|s| (s.tab == tab && s.row == Some(n)).then_some(s.col));
             // Every other row in the theme's second row color (the Rust theme has one color), as the Python app. The
             // line between two rows is the top border of the lower one: a row's own background never covers it (a
             // bottom border at a fractional position was painted over by the next row's background).
@@ -905,15 +1037,15 @@ impl MainView {
                     d.bg(rgb(colors.selected)).text_color(rgb(colors.selected_text))
                 })
                 .children(cells.iter().zip(&widths).enumerate().map(|(c, (text, col))| {
-                    let content = match color_block(c) {
-                        _ if Some(c) == formula => Content::Equation,
-                        Some(w) => Content::Color(w),
-                        None => Content::Plain,
+                    let content = match (equation_left.filter(|_| c == bitbyte::EQUATION), color_block(c)) {
+                        (Some(w), _) => Content::Equation(w),
+                        (_, Some(w)) => Content::Color(w),
+                        _ => Content::Plain,
                     };
-                    let found = id == T_RTU && self.found.contains(&(n, c));
+                    let found = tab == Tab::Rtu && self.found.contains(&(n, c));
                     cell(text, *col, content)
                         // Owner 20/11: the calculator row ("Atual"), label and values, in bold.
-                        .when(id == T_ANALOG && cells[0].starts_with(CURRENT_ROW), |d| {
+                        .when(tab == Tab::Analog && cells[0].starts_with(CURRENT_ROW), |d| {
                             d.font_weight(FontWeight::BOLD)
                         })
                         .when(found, |d| d.text_color(rgb(colors.found)))
@@ -923,10 +1055,10 @@ impl MainView {
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                                this.select_cell(id, n, c, window, cx);
+                                this.select_cell(tab, n, c, window, cx);
                                 // A double click copies the cell, as the Python app.
                                 if e.click_count >= 2 {
-                                    let text = this.cell_text(id, n, c, cx);
+                                    let text = this.cell_text(tab, n, c, cx);
                                     cx.write_to_clipboard(ClipboardItem::new_string(text));
                                 }
                             }),
@@ -934,33 +1066,25 @@ impl MainView {
                         .on_mouse_down(
                             MouseButton::Right,
                             cx.listener(move |this, e: &MouseDownEvent, window, cx| {
-                                this.select_cell(id, n, c, window, cx);
-                                this.cell_context(id, n, c, e.position, cx);
+                                this.select_cell(tab, n, c, window, cx);
+                                this.cell_context(tab, n, c, e.position, cx);
                             }),
                         )
                 }));
-            match groups[n] {
-                Some(i) => {
+            match (groups[n], &tips[n]) {
+                (Some(i), _) => {
                     let open = self.open_groups.contains(&i);
                     row.tooltip(tip(data::CABLE_GROUP_TIPS[usize::from(open)]))
                         .cursor_pointer()
                         .on_click(cx.listener(move |this, e: &ClickEvent, _, cx| {
                             // A double click (it also copies the cell) toggles once, not open and closed again.
-                            if e.click_count() > 1 {
-                                return;
+                            if e.click_count() == 1 {
+                                this.toggle_group(i, cx);
                             }
-                            if !this.open_groups.remove(&i) {
-                                this.open_groups.insert(i);
-                            }
-                            // Rows below move: a selected row index would now point elsewhere.
-                            this.selection = None;
-                            cx.notify();
                         }))
                 }
-                None => match &tips[n] {
-                    Some(text) => row.tooltip(tip(text.clone())),
-                    None => row,
-                },
+                (None, Some(text)) => row.tooltip(tip(text.clone())),
+                (None, None) => row,
             }
         });
         let header = div()
@@ -973,19 +1097,19 @@ impl MainView {
             .text_color(rgb(colors.header_text))
             .children(headers.iter().zip(&widths).enumerate().map(|(i, (text, col))| {
                 // The sorted column shows its direction beside the title (the width comes from the title alone).
-                let label = match self.sorts.get(id) {
+                let label = match self.sorts.get(&tab) {
                     Some(s) if s.col == i => format!("{text} {}", if s.descending { "\u{25be}" } else { "\u{25b4}" }),
                     _ => text.clone(),
                 };
                 let c = cell(&label, *col, Content::Plain).on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |this, _: &MouseDownEvent, _, cx| this.sort_by(id, i, cx)),
+                    cx.listener(move |this, _: &MouseDownEvent, _, cx| this.sort_by(tab, i, cx)),
                 );
                 eng_tip(c.id(("eng-head", i)), text).into_any_element()
             }))
             .on_mouse_down(
                 MouseButton::Right,
-                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.header_context(id, e.position, cx)),
+                cx.listener(move |this, e: &MouseDownEvent, _, cx| this.header_context(tab, e.position, cx)),
             );
         let table = div()
             .flex()
@@ -993,12 +1117,12 @@ impl MainView {
             .border_1()
             .border_color(rgb(colors.line))
             .bg(rgb(colors.table))
-            .when(id == T_RANGES, |d| d.text_size(px(RANGES_PX)))
+            .when(tab == Tab::BitByte, |d| d.text_size(px(RANGES_PX)))
             .child(header);
         if scroll {
             table.flex_1().min_h_0().child(
                 div()
-                    .id(SharedString::from(format!("{id}-scroll")))
+                    .id(("scroll", tab as usize))
                     .flex()
                     .flex_col()
                     .flex_1()
@@ -1011,13 +1135,16 @@ impl MainView {
         }
     }
 
-    fn select_cell(&mut self, id: &'static str, row: usize, col: usize, window: &mut Window, cx: &mut Context<Self>) {
+    fn select_cell(&mut self, tab: Tab, row: usize, col: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.found.clear();
         self.selection = Some(Selection {
-            table: id,
+            tab,
             row: Some(row),
             col,
         });
+        if tab == Tab::Cables {
+            self.current_cable = Some(row);
+        }
         // Out of any text field, so Ctrl+C copies the cell.
         window.focus(&self.focus);
         cx.notify();
@@ -1025,10 +1152,11 @@ impl MainView {
 
     fn render_plain(
         &self,
-        id: &'static str,
+        tab: Tab,
         title: Option<&'static str>,
         notes: &[&'static str],
         width: f32,
+        window: &Window,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         // Without notes, one empty note line keeps the table off the bottom edge of the window (owner 20/11).
@@ -1044,8 +1172,8 @@ impl MainView {
             .min_h_0()
             .gap_2()
             .children(title.map(section))
-            .when(id == T_RTU, |d| d.child(self.search_row(cx)))
-            .child(self.table_view(id, true, width, cx))
+            .when(tab == Tab::Rtu, |d| d.child(self.search_row(cx)))
+            .child(self.table_view(tab, true, width, window, cx))
             .child(note_line(left, right).text_color(rgb(p().muted)))
     }
 
@@ -1065,7 +1193,7 @@ impl MainView {
                     .child("Filtro ativo"),
             )
             .child(
-                segment("search-go".into(), "Ir", false)
+                button(p(), "search-go".into(), "Ir", false)
                     .w(px(42.))
                     .flex()
                     .justify_center()
@@ -1073,7 +1201,6 @@ impl MainView {
             )
     }
 }
-
 /// Width of a calculator field; height of the small chart beside the Escala and Valor fields (about their height).
 const FIELD_W: f32 = 140.;
 /// Converter line: width of its label and of each of its two fields.
@@ -1166,13 +1293,9 @@ fn section(title: &'static str) -> gpui::Div {
         .child(title)
 }
 
-/// Button in the colors of the theme on screen: filled with the primary color when chosen (`active`).
-fn segment(id: SharedString, label: &'static str, active: bool) -> Stateful<gpui::Div> {
-    segment_with(p(), id, label, active)
-}
-
-/// Button in the colors of `colors` (the guide window keeps the light ones in every theme).
-fn segment_with(colors: &theme::Palette, id: SharedString, label: &'static str, active: bool) -> Stateful<gpui::Div> {
+/// A button in `colors` (the theme on screen, `p()`; the guide keeps the light ones): filled with the primary color
+/// when `primary` (Converter, a chosen option, OK).
+pub fn button(colors: &theme::Palette, id: ElementId, label: &'static str, primary: bool) -> Stateful<gpui::Div> {
     let hover = colors.hover;
     div()
         .id(id)
@@ -1180,18 +1303,46 @@ fn segment_with(colors: &theme::Palette, id: SharedString, label: &'static str, 
         .py_1()
         .rounded_sm()
         .border_1()
-        .border_color(rgb(if active { colors.primary } else { colors.button_border }))
-        .bg(rgb(if active { colors.primary } else { colors.button }))
-        .text_color(rgb(if active { colors.on_primary } else { colors.text }))
-        .when(!active, |d| d.hover(move |s| s.bg(rgb(hover))))
+        .border_color(rgb(if primary { colors.primary } else { colors.button_border }))
+        .bg(rgb(if primary { colors.primary } else { colors.button }))
+        .text_color(rgb(if primary { colors.on_primary } else { colors.text }))
+        .when(!primary, |d| d.hover(move |s| s.bg(rgb(hover))))
         .cursor_pointer()
         .child(label)
+}
+
+/// `text` in the link color of the theme, opening `url` in the browser.
+pub fn link(text: &'static str, url: &'static str) -> Stateful<gpui::Div> {
+    div()
+        .id(url)
+        .text_color(rgb(p().accent))
+        .underline()
+        .cursor_pointer()
+        .child(text)
+        .on_click(move |_, _, cx| cx.open_url(url))
+}
+
+/// Width of `text` in the app font at `size` px, measured as GPUI draws it.
+fn text_width(window: &Window, text: &str, size: f32) -> f32 {
+    let run = TextRun {
+        len: text.len(),
+        font: gpui::font(FONT),
+        color: rgb(0).into(),
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let line = window.text_system().shape_line(text.to_string().into(), px(size), &[run], None);
+    f32::from(line.width)
 }
 
 impl Render for MainView {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = p();
         let (hover, selected) = (colors.hover, colors.selected);
+        // Each menu of the bar 80 px wide, or what a longer name needs with 12 px on each side (as the Python app).
+        let titles: Vec<f32> = MENUS.iter().map(|m| (text_width(window, m.0, FONT_PX) + 24.).max(80.)).collect();
+        let menu_left = |i: usize| 8. + titles[..i].iter().sum::<f32>();
         // GPUI on Windows draws no native menu bar, so the menu is drawn here.
         let menu_bar = div()
             .flex()
@@ -1204,23 +1355,24 @@ impl Render for MainView {
             .children(MENUS.iter().enumerate().map(|(i, (title, _))| {
                 div()
                     .id(*title)
-                    .w(px(MENU_WIDTHS[i]))
+                    .w(px(titles[i]))
                     .px_3()
                     .py_1()
                     .whitespace_nowrap()
                     .cursor_pointer()
-                    .when(self.open_menu == Some(i), |d| d.bg(rgb(selected)))
+                    .when(self.menu.is_some_and(|m| m.index == i), |d| d.bg(rgb(selected)))
                     .hover(move |s| s.bg(rgb(hover)))
                     .child(*title)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let open = if this.open_menu == Some(i) { None } else { Some(i) };
+                        let open = !this.menu.is_some_and(|m| m.index == i && m.popup);
                         this.close_menus(cx);
-                        this.open_menu = open;
+                        if open {
+                            this.menu = Some(Menu::new(i));
+                        }
                     }))
             }));
         let panel = || {
             div()
-                .absolute()
                 .py_1()
                 .bg(rgb(colors.menu))
                 .border_1()
@@ -1228,37 +1380,38 @@ impl Render for MainView {
                 .shadow_md()
                 .occlude()
         };
-        // One row of a menu (bar menus, Tema, right click): padding, hand pointer and the hover color.
-        let menu_row = |id: gpui::ElementId| {
+        // One row of a menu (bar menus, Tema, right click): padding, hand pointer and the hover color, which also
+        // marks the row the keyboard is on.
+        let menu_row = |id: ElementId, keyboard: bool| {
             div()
                 .id(id)
                 .px_3()
                 .py_1()
                 .cursor_pointer()
+                .when(keyboard, |d| d.bg(rgb(hover)))
                 .hover(move |s| s.bg(rgb(hover)))
         };
-        let dropdown = self.open_menu.map(|i| {
+        let dropdown = self.menu.filter(|m| m.popup).map(|m| {
             panel()
+                .absolute()
                 .top(px(MENU_BAR_HEIGHT))
-                .left(px(menu_left(i)))
+                .left(px(menu_left(m.index)))
                 .w(px(DROPDOWN_W))
-                .children(MENUS[i].1.iter().map(|&(label, keys, action)| {
+                .children(MENUS[m.index].1.iter().enumerate().map(|(r, &(label, action))| {
                     let label = match action {
                         MenuAction::Tab(t) => TABS[t].1,
                         _ => label,
                     };
-                    menu_row(label.into())
+                    menu_row(label.into(), !m.themes && m.cursor == Some(r))
                         .flex()
-                        .when(action == MenuAction::Themes && self.themes_open, |d| {
-                            d.bg(rgb(selected))
-                        })
+                        .when(action == MenuAction::Themes && m.themes, |d| d.bg(rgb(selected)))
                         .child(div().flex_1().child(label))
-                        .child(div().text_color(rgb(colors.muted)).child(keys))
+                        .child(div().text_color(rgb(colors.muted)).child(shortcut(action)))
                         // Configurações > Tema opens under the mouse, as a menu of the Python app.
                         .when(action == MenuAction::Themes, |d| {
                             d.on_hover(cx.listener(|this, hovered: &bool, _, cx| {
-                                if *hovered {
-                                    this.themes_open = true;
+                                if let Some(m) = this.menu.as_mut().filter(|_| *hovered) {
+                                    (m.themes, m.cursor) = (true, None);
                                     cx.notify();
                                 }
                             }))
@@ -1267,14 +1420,14 @@ impl Render for MainView {
                 }))
         });
         // The themes, beside Configurações > Tema; the one on screen checked.
-        let themes = (self.themes_open && self.open_menu.is_some()).then(|| {
-            let i = self.open_menu.unwrap_or(0);
+        let themes = self.menu.filter(|m| m.popup && m.themes).map(|m| {
             panel()
+                .absolute()
                 .top(px(MENU_BAR_HEIGHT))
-                .left(px(menu_left(i) + DROPDOWN_W - 4.))
+                .left(px(menu_left(m.index) + DROPDOWN_W - 4.))
                 .w(px(160.))
                 .children(theme::THEMES.iter().enumerate().map(|(t, (key, name, _))| {
-                    menu_row((*key).into())
+                    menu_row((*key).into(), m.cursor == Some(t))
                         .flex()
                         .child(
                             div()
@@ -1285,31 +1438,28 @@ impl Render for MainView {
                         .on_click(cx.listener(move |this, _, _, cx| this.set_theme(t, cx)))
                 }))
         });
-        let viewport = window.viewport_size();
+        // At the mouse, moved inside the window near its right and bottom edges.
         let context = self.context.as_ref().map(|(at, items)| {
-            // Kept inside the window near the right and bottom edges.
-            let w = 200.;
-            let h = items.len() as f32 * 28. + 10.;
-            let left = f32::from(at.x).min(f32::from(viewport.width) - w - 4.).max(0.);
-            let top = f32::from(at.y).min(f32::from(viewport.height) - h - 4.).max(0.);
-            panel()
-                .left(px(left))
-                .top(px(top))
-                .w(px(w))
-                .children(items.iter().enumerate().map(|(n, (label, text))| {
-                    let text = text.clone();
-                    menu_row(("context", n).into())
-                        .child(*label)
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                            this.close_menus(cx);
-                        }))
-                }))
+            deferred(
+                anchored().position(*at).snap_to_window_with_margin(px(4.)).child(
+                    panel()
+                        .w(px(200.))
+                        .children(items.iter().enumerate().map(|(n, (label, text))| {
+                            let text = text.clone();
+                            menu_row(("context", n).into(), false)
+                                .child(*label)
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
+                                    this.close_menus(cx);
+                                }))
+                        })),
+                ),
+            )
         });
         // Any click outside an open menu closes it (and does nothing else).
-        let backdrop = (self.open_menu.is_some() || self.context.is_some()).then(|| {
-            let close = |this: &mut MainView, _: &MouseDownEvent, _: &mut Window, cx: &mut Context<MainView>| {
-                this.close_menus(cx);
+        let backdrop = (self.menu.is_some() || self.context.is_some()).then(|| {
+            let close = |this: &mut MainView, _: &MouseDownEvent, window: &mut Window, cx: &mut Context<MainView>| {
+                this.leave_menus(window, cx);
             };
             div()
                 .absolute()
@@ -1372,14 +1522,14 @@ impl Render for MainView {
             )
             .map(|d| match self.tab {
                 Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
-                Tab::BitByte => d.child(self.render_bitbyte(width, cx).into_any_element()),
-                Tab::Rtu => d.child(self.render_plain(T_RTU, None, &[], width, cx).into_any_element()),
+                Tab::BitByte => d.child(self.render_bitbyte(width, window, cx).into_any_element()),
+                Tab::Rtu => d.child(self.render_plain(Tab::Rtu, None, &[], width, window, cx).into_any_element()),
                 Tab::Channels => d.child(
-                    self.render_plain(T_CHANNELS, None, &data::CHANNEL_NOTES, width, cx)
+                    self.render_plain(Tab::Channels, None, &data::CHANNEL_NOTES, width, window, cx)
                         .into_any_element(),
                 ),
                 Tab::Cables => d.child(
-                    self.render_plain(T_CABLES, Some(data::CABLE_TITLE), &[], width, cx)
+                    self.render_plain(Tab::Cables, Some(data::CABLE_TITLE), &[], width, window, cx)
                         .into_any_element(),
                 ),
             });
@@ -1390,20 +1540,16 @@ impl Render for MainView {
             .flex_col()
             .key_context("MainView")
             .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &CopySelection, window, cx| this.copy_selection(window, cx)))
-            .on_action(cx.listener(|this, _: &CopyTable, _, cx| this.copy_table(cx)))
-            .on_action(cx.listener(|this, _: &SelectAll, window, cx| this.select_all(window, cx)))
-            .on_action(cx.listener(|_, _: &Quit, _, cx| cx.quit()))
-            .on_action(cx.listener(|this, _: &ShowTab1, window, cx| this.show_tab(0, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowTab2, window, cx| this.show_tab(1, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowTab3, window, cx| this.show_tab(2, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowTab4, window, cx| this.show_tab(3, window, cx)))
-            .on_action(cx.listener(|this, _: &ShowTab5, window, cx| this.show_tab(4, window, cx)))
-            .on_action(cx.listener(|this, _: &OpenChart, _, cx| this.open_chart(cx)))
-            .on_action(cx.listener(|this, _: &OpenGuide, _, cx| this.open_guide(cx)))
-            .on_action(cx.listener(|this, _: &CloseMenus, _, cx| {
-                this.close_menus(cx);
-            }))
+            .on_action(cx.listener(|this, Run(action): &Run, window, cx| this.run(*action, window, cx)))
+            .on_action(cx.listener(|this, _: &OpenMenuBar, window, cx| this.open_menu_bar(window, cx)))
+            .on_action(cx.listener(|this, _: &MenuUp, _, cx| this.menu_step(false, cx)))
+            .on_action(cx.listener(|this, _: &MenuDown, _, cx| this.menu_step(true, cx)))
+            .on_action(cx.listener(|this, _: &MenuLeft, _, cx| this.menu_side(false, cx)))
+            .on_action(cx.listener(|this, _: &MenuRight, _, cx| this.menu_side(true, cx)))
+            .on_action(cx.listener(|this, _: &Activate, window, cx| this.activate(window, cx)))
+            .on_action(cx.listener(|this, _: &CloseMenus, window, cx| this.close_level(window, cx)))
+            .on_action(|_: &FocusNext, window, _| window.focus_next())
+            .on_action(|_: &FocusPrev, window, _| window.focus_prev())
             .bg(rgb(colors.bg))
             .text_color(rgb(colors.text))
             .font_family(FONT)
@@ -1418,7 +1564,6 @@ impl Render for MainView {
             .children(context)
     }
 }
-
 /// Width of the content of a tab: the window less the 16 px padding on each side, up to MAX_W.
 fn content_width(window: &Window) -> f32 {
     f32::from(window.viewport_size().width).min(MAX_W) - 2. * 16.
@@ -1428,8 +1573,8 @@ fn content_width(window: &Window) -> f32 {
 #[derive(Clone, Copy, PartialEq)]
 enum Content {
     Plain,
-    /// An equation of the ranges table (see `equation`).
-    Equation,
+    /// An equation of the ranges table (see `equation`), its left side right aligned in the given width.
+    Equation(f32),
     /// A cable color name after a small square of that color, in a block of the given width (same in the whole
     /// column, so the squares line up).
     Color(f32),
@@ -1442,7 +1587,7 @@ fn cell(text: &str, (w, align): layout::Col, content: Content) -> gpui::Div {
     // Values never wrap; the widths come from fit_widths.
     let cell = div().w(px(w)).flex_none().px_3().py_1().whitespace_nowrap();
     let cell = match (content, data::color_swatch(text)) {
-        (Content::Equation, _) => cell.child(equation(text)),
+        (Content::Equation(left), _) => cell.child(equation(text, left)),
         (Content::Color(block), Some(color)) => cell.child(
             div().flex().justify_center().child(
                 div()
@@ -1494,16 +1639,15 @@ fn math(text: &str, size: f32) -> gpui::Div {
     line
 }
 
-/// A rule typeset as an equation: every "=" in the column at the same place (the left sides are right aligned in a
-/// fixed width) and the variable d in italics, as in a math text.
-fn equation(rule: &str) -> gpui::Div {
+/// A rule typeset as an equation: every "=" in the column at the same place (the left sides right aligned in
+/// `left_w`, the widest of them) and the variable d in italics, as in a math text.
+fn equation(rule: &str, left_w: f32) -> gpui::Div {
     let Some((left, right)) = rule.split_once(" = ") else {
         return div().child(rule.to_string());
     };
     div()
         .flex()
-        // shortcut: "PNTNO" in 14 px Segoe UI is about 48 px; a longer left side would need a measured width.
-        .child(div().w(px(50.)).flex_none().text_right().child(left.to_string()))
+        .child(div().w(px(left_w)).flex_none().text_right().child(left.to_string()))
         .child(div().px_1().child("="))
         .child(italic_d(right))
 }
@@ -1574,19 +1718,16 @@ pub fn opened<V, E: std::fmt::Display>(name: &str, result: Result<WindowHandle<V
 fn install_panic_log() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        if let Some(dir) = nmr5_rtu_bitbyte_rust::log_dir() {
-            // shortcut: Unix seconds (UTC) instead of a calendar date, std has no date formatting.
-            let time = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_secs());
-            let report = format!(
-                "---- unix {time}, versao {}, thread {}\n{info}\n{}",
-                nmr5_rtu_bitbyte_rust::APP_VERSION,
-                std::thread::current().name().unwrap_or("?"),
-                std::backtrace::Backtrace::force_capture()
-            );
-            nmr5_rtu_bitbyte_rust::append_log(&dir, &report);
-        }
+        // shortcut: Unix seconds (UTC) instead of a calendar date, std has no date formatting.
+        let time = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs());
+        nmr5_rtu_bitbyte_rust::log(&format!(
+            "---- unix {time}, versao {}, thread {}\n{info}\n{}",
+            nmr5_rtu_bitbyte_rust::APP_VERSION,
+            std::thread::current().name().unwrap_or("?"),
+            std::backtrace::Backtrace::force_capture()
+        ));
         previous(info);
     }));
 }
@@ -1688,15 +1829,17 @@ fn main() {
             }
             // "--sort 6" / "--sort 6,6": header 6 of the tab's table clicked once / twice (ascending / descending).
             if let Some(cols) = arg("--sort") {
-                let id = tab_table(view.tab);
-                let count = view.table_data(id, cx).0.len();
+                let tab = view.tab;
+                let count = view.table(tab, cx).headers.len();
                 for col in cols.split(',').filter_map(|c| c.parse().ok()).filter(|&c| c < count) {
-                    view.sort_by(id, col, cx);
+                    view.sort_by(tab, col, cx);
                 }
             }
-            view.open_menu = arg("--menu").and_then(|m| m.parse().ok()).filter(|&m| m < MENUS.len());
             // "--menu 3 --themes": Configurações with Tema open.
-            view.themes_open = flag("--themes");
+            view.menu = arg("--menu").and_then(|m| m.parse().ok()).filter(|&m| m < MENUS.len()).map(|m| Menu {
+                themes: flag("--themes"),
+                ..Menu::new(m)
+            });
             if flag("--chart") {
                 view.open_chart(cx);
             }
