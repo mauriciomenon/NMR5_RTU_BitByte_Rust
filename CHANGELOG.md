@@ -10,6 +10,7 @@
 - Corrigido: colar uma celula do Excel deixava o fim de linha no campo (a busca nao achava).
 - Corrigido: escrita por IME (chines, japones) podia fechar o app ao copiar.
 - Menu do clique direito sempre inteiro dentro da janela, tambem perto da borda de baixo.
+- Sobre com 600 px de largura: a linha "Versão ... - commit ... - data" cabe numa linha com qualquer commit.
 - Aviso do Linux: o campo do comando de instalacao e so leitura.
 - Guia no navegador grava a copia web na pasta do app do usuario (`%LOCALAPPDATA%\NMR5\guia`,
   `~/.local/state/nmr5/guia`), nao mais num nome fixo da pasta temporaria.
