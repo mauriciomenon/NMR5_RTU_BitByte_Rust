@@ -589,15 +589,16 @@ impl MainView {
 
     /// Closes the open menu, its Tema list and the right-click menu.
     fn close_menus(&mut self, cx: &mut Context<Self>) {
-        (self.menu, self.context) = (None, None);
+        (self.menu, self.context, self.menu_focus) = (None, None, None);
         cx.notify();
     }
 
     /// Closes the menus and gives the focus back to the field the keyboard took it from (Alt, F10), as Qt does: an
     /// entry then acts on that field (Editar > Copiar copies its text).
     fn leave_menus(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let focus = self.menu_focus.take();
         self.close_menus(cx);
-        if let Some(focus) = self.menu_focus.take() {
+        if let Some(focus) = focus {
             window.focus(&focus);
         }
     }
