@@ -10,6 +10,7 @@
 - Corrigido: janela do grafico maximizada deixava o grafico encostado a esquerda; agora fica no centro, sob o titulo.
 - Corrigido: colar uma celula do Excel deixava o fim de linha no campo (a busca nao achava).
 - Corrigido: escrita por IME (chines, japones) podia fechar o app ao copiar.
+- Corrigido: Editar > Copiar pelo mouse nao copiava o campo de texto com o foco (o clique na barra tirava o foco).
 - Menu do clique direito sempre inteiro dentro da janela, tambem perto da borda de baixo.
 - Sobre com 600 px de largura: a linha "Versão ... - commit ... - data" cabe numa linha (sobram uns 40 px); o OK
   ganhou a borda dos outros botoes (2 px maior, como o Converter).
