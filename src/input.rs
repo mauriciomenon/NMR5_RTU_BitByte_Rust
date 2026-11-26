@@ -49,6 +49,24 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
+/// Clipboard text as one line: without the final line break of a copied cell ("123\r\n" from Excel) and with
+/// the other breaks as spaces.
+fn paste_text(text: &str) -> String {
+    text.trim_end_matches(['\r', '\n']).replace(['\r', '\n'], " ")
+}
+
+/// Byte offset in `text` of the UTF-16 offset `utf16` (the platform IME counts in UTF-16), at most its length.
+fn utf8_offset(text: &str, utf16: usize) -> usize {
+    let mut units = 0;
+    text.char_indices()
+        .find_map(|(i, c)| {
+            let at = (units >= utf16).then_some(i);
+            units += c.len_utf16();
+            at
+        })
+        .unwrap_or(text.len())
+}
+
 /// Emitted when the user changes the text (not by set_text).
 pub struct Changed;
 
@@ -110,13 +128,14 @@ impl TextInput {
         }
     }
 
+    /// The selected text, None when nothing is selected.
+    fn selected(&self) -> Option<&str> {
+        (!self.selected_range.is_empty()).then(|| &self.content[self.selected_range.clone()])
+    }
+
     /// The selected text, or all of it when nothing is selected.
     pub fn copy_text(&self) -> String {
-        if self.selected_range.is_empty() {
-            self.content.to_string()
-        } else {
-            self.content[self.selected_range.clone()].to_string()
-        }
+        self.selected().unwrap_or(&self.content).to_string()
     }
 
     pub fn is_focused(&self, window: &Window) -> bool {
@@ -162,8 +181,7 @@ impl TextInput {
     }
 
     fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(0, cx);
-        self.select_to(self.content.len(), cx)
+        self.select_all_text(cx)
     }
 
     fn home(&mut self, _: &Home, _: &mut Window, cx: &mut Context<Self>) {
@@ -213,27 +231,28 @@ impl TextInput {
 
     fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.replace_text_in_range(None, &text.replace('\n', " "), window, cx);
+            self.replace_text_in_range(None, &paste_text(&text), window, cx);
         }
     }
 
+    /// Enter: Submitted; a read-only field passes it on (the OK of the display warning, as a Qt dialog).
     fn enter(&mut self, _: &Enter, _: &mut Window, cx: &mut Context<Self>) {
-        cx.emit(Submitted);
+        if self.read_only {
+            cx.propagate();
+        } else {
+            cx.emit(Submitted);
+        }
     }
 
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
-            cx.write_to_clipboard(ClipboardItem::new_string(
-                self.content[self.selected_range.clone()].to_string(),
-            ));
+        if let Some(text) = self.selected() {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
         }
     }
 
     fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
-            cx.write_to_clipboard(ClipboardItem::new_string(
-                self.content[self.selected_range.clone()].to_string(),
-            ));
+        if let Some(text) = self.selected() {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
             self.replace_text_in_range(None, "", window, cx)
         }
     }
@@ -281,16 +300,15 @@ impl TextInput {
     }
 
     fn offset_from_utf16(&self, offset: usize) -> usize {
-        let mut utf8_offset = 0;
-        let mut utf16_count = 0;
-        for ch in self.content.chars() {
-            if utf16_count >= offset {
-                break;
-            }
-            utf16_count += ch.len_utf16();
-            utf8_offset += ch.len_utf8();
-        }
-        utf8_offset
+        utf8_offset(&self.content, offset)
+    }
+
+    /// The text range that typing or an IME composition replaces: the given one, else the marked, else the selection.
+    fn edit_range(&self, range_utf16: Option<Range<usize>>) -> Range<usize> {
+        range_utf16
+            .map(|r| self.range_from_utf16(&r))
+            .or(self.marked_range.clone())
+            .unwrap_or(self.selected_range.clone())
     }
 
     fn offset_to_utf16(&self, offset: usize) -> usize {
@@ -374,11 +392,7 @@ impl EntityInputHandler for TextInput {
         if self.read_only {
             return;
         }
-        let range = range_utf16
-            .as_ref()
-            .map(|range_utf16| self.range_from_utf16(range_utf16))
-            .or(self.marked_range.clone())
-            .unwrap_or(self.selected_range.clone());
+        let range = self.edit_range(range_utf16);
         self.content = (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..]).into();
         self.selected_range = range.start + new_text.len()..range.start + new_text.len();
         self.marked_range.take();
@@ -397,17 +411,13 @@ impl EntityInputHandler for TextInput {
         if self.read_only {
             return;
         }
-        let range = range_utf16
-            .as_ref()
-            .map(|range_utf16| self.range_from_utf16(range_utf16))
-            .or(self.marked_range.clone())
-            .unwrap_or(self.selected_range.clone());
+        let range = self.edit_range(range_utf16);
         self.content = (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..]).into();
         self.marked_range = (!new_text.is_empty()).then(|| range.start..range.start + new_text.len());
+        // The IME selection is inside new_text: offsets from its start, never past its end (GPUI's example added
+        // range.end and could select past the text, then a copy sliced out of bounds).
         self.selected_range = new_selected_range_utf16
-            .as_ref()
-            .map(|range_utf16| self.range_from_utf16(range_utf16))
-            .map(|new_range| new_range.start + range.start..new_range.end + range.end)
+            .map(|r| range.start + utf8_offset(new_text, r.start)..range.start + utf8_offset(new_text, r.end))
             .unwrap_or_else(|| range.start + new_text.len()..range.start + new_text.len());
         cx.emit(Changed);
         cx.notify();
@@ -677,5 +687,27 @@ impl Render for TextInput {
 impl Focusable for TextInput {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus_handle.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{paste_text, utf8_offset};
+
+    #[test]
+    fn pasted_text_is_one_line_without_carriage_returns() {
+        assert_eq!(paste_text("123\r\n"), "123");
+        assert_eq!(paste_text("1\r\n2"), "1  2");
+        assert_eq!(paste_text("UTR501\tCasa\n"), "UTR501\tCasa");
+    }
+
+    #[test]
+    fn ime_offsets_stay_inside_the_text() {
+        // "ç" is 2 bytes and 1 UTF-16 unit; "𝄞" 4 bytes and 2 units.
+        assert_eq!(utf8_offset("aç𝄞b", 0), 0);
+        assert_eq!(utf8_offset("aç𝄞b", 2), 3);
+        assert_eq!(utf8_offset("aç𝄞b", 4), 7);
+        assert_eq!(utf8_offset("bc", 2), 2);
+        assert_eq!(utf8_offset("bc", 9), 2);
     }
 }
