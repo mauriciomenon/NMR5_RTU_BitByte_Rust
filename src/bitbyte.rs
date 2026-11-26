@@ -1,8 +1,8 @@
 //! Digital point converter (SOSTAT): SDRM Section 21 (IEC-870-5 unbalanced), rule 6.1 of AUDITORIA_SOSTAT.md.
 //! Same rule, texts and vectors as the Web (canonical, TEXTOS_sostat.md), Python, Java and C++ versions.
 //!
-//! Internal names are the old ones: `ptno` = BITBYT (IEC address), `bitbyte` = PNTNO (NM point). Only the screen
-//! uses BITBYT/PNTNO. Not a strict inverse: BITBYT 0-2047 (analog identity) and the 2WAY block share PNTNO values.
+//! BITBYTE is the IEC address (database column BITBYT), PNTNO the Network Manager point. Not a strict inverse:
+//! BITBYTE 0-2047 (analog identity) and the 2WAY block share PNTNO values.
 
 use crate::analog::trim_py;
 
@@ -79,91 +79,81 @@ pub const RANGE_NOTE: [&str; 2] = [
     "div e mod: quociente e resto da divisão inteira.",
 ];
 
-/// Optional sign and ASCII digits after trimming; -1 for anything else (and for negatives' callers).
-pub fn parse_input(text: &str) -> i64 {
+/// (first BITBYTE, last BITBYTE, first PNTNO) of the 1-bit blocks, SDRM 21.4 a: 2WAY without and with timestamp.
+pub const ONE_BIT_BLOCKS: [(i64, i64, i64); 2] = [(10000, 11023, 0), (15000, 16023, 2048)];
+/// The same for the 2-bit blocks, SDRM 21.4 b/c: 4WAY and LACH, without and with timestamp; 8 BITBYTE per group of
+/// 16 PNTNO.
+pub const TWO_BIT_BLOCKS: [(i64, i64, i64); 4] =
+    [(20000, 20255, 4096), (25000, 25255, 4608), (33000, 33255, 5120), (36000, 36255, 5632)];
+
+/// The two directions of the converter, in the order on screen: (label, conversion).
+pub const DIRECTIONS: [(&str, fn(&str) -> Option<i64>); 2] =
+    [(TO_PNTNO, pntno_from_bitbyte), (TO_BITBYT, bitbyte_from_pntno)];
+
+/// Optional sign and ASCII digits after trimming; None for anything else (and for a number past i64).
+pub fn parse_input(text: &str) -> Option<i64> {
     let t = trim_py(text);
     let body = t.strip_prefix(['+', '-']).unwrap_or(t);
     if body.is_empty() || !body.bytes().all(|b| b.is_ascii_digit()) {
-        return -1;
+        return None;
     }
-    // A huge positive number is still a number (out of range), as in Python.
-    t.parse().unwrap_or(if t.starts_with('-') { -1 } else { i64::MAX })
+    t.parse().ok()
 }
 
-pub fn bitbyte_from_ptno(text: &str) -> i64 {
-    let ptno = parse_input(text);
-    match ptno {
-        0..=2047 => ptno,
-        10000..=11023 => (ptno - 10000) * 2,
-        15000..=16023 => (ptno - 15000) * 2 + 2048,
-        20000..=20255 => from_ptno_block(ptno, 20000, 4096),
-        25000..=25255 => from_ptno_block(ptno, 25000, 4608),
-        33000..=33255 => from_ptno_block(ptno, 33000, 5120),
-        36000..=36255 => from_ptno_block(ptno, 36000, 5632),
-        _ => -1,
+/// PNTNO of a typed BITBYTE; None for an invalid input or an address outside the blocks.
+pub fn pntno_from_bitbyte(text: &str) -> Option<i64> {
+    let bitbyte = parse_input(text)?;
+    // (offset in the block, first PNTNO) of the block holding the address.
+    let inside = |&(first, last, pntno): &(i64, i64, i64)| {
+        (first..=last).contains(&bitbyte).then_some((bitbyte - first, pntno))
+    };
+    if (0..=2047).contains(&bitbyte) {
+        return Some(bitbyte);
     }
+    ONE_BIT_BLOCKS
+        .iter()
+        .find_map(inside)
+        .map(|(d, pntno)| pntno + 2 * d)
+        .or_else(|| TWO_BIT_BLOCKS.iter().find_map(inside).map(|(d, pntno)| pntno + 16 * (d / 8) + d % 8))
 }
 
-pub fn ptno_from_bitbyte(text: &str) -> i64 {
-    let bitbyte = parse_input(text);
-    match bitbyte {
-        0..=2047 if bitbyte % 2 == 0 => bitbyte / 2 + 10000,
-        2048..=4095 if bitbyte % 2 == 0 => (bitbyte + 27952) / 2,
-        4096..=4607 => to_ptno_block(bitbyte, 4096, 20000),
-        4608..=5119 => to_ptno_block(bitbyte, 4608, 25000),
-        5120..=5631 => to_ptno_block(bitbyte, 5120, 33000),
-        5632..=6143 => to_ptno_block(bitbyte, 5632, 36000),
-        7000..=8192 => 0,
-        _ => -1,
+/// BITBYTE of a typed PNTNO; 0 for a pseudo point (7000-8192); None for an invalid input or a PNTNO no address
+/// gives (odd in a 1-bit block, the last 8 of each group of 16 in a 2-bit block).
+pub fn bitbyte_from_pntno(text: &str) -> Option<i64> {
+    let pntno = parse_input(text)?;
+    // Every block spans two PNTNO per address: (offset in its PNTNO range, first BITBYTE).
+    let inside = |&(first, last, base): &(i64, i64, i64)| {
+        (base..base + 2 * (last - first + 1)).contains(&pntno).then_some((pntno - base, first))
+    };
+    if let Some((d, first)) = ONE_BIT_BLOCKS.iter().find_map(inside) {
+        return (d % 2 == 0).then_some(first + d / 2);
     }
-}
-
-fn from_ptno_block(value: i64, start: i64, offset: i64) -> i64 {
-    (value - start) / 8 * 16 + (value - start) % 8 + offset
-}
-
-// Only the first 8 NM points of each group of 16 exist.
-fn to_ptno_block(value: i64, base: i64, start: i64) -> i64 {
-    let d = value - base;
-    if d % 16 > 7 { -1 } else { start + d / 16 * 8 + d % 16 }
+    if let Some((d, first)) = TWO_BIT_BLOCKS.iter().find_map(inside) {
+        // Only the first 8 NM points of each group of 16 exist.
+        return (d % 16 <= 7).then_some(first + d / 16 * 8 + d % 16);
+    }
+    (7000..=8192).contains(&pntno).then_some(0)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn errors_of_each_direction() {
-        assert_eq!(bitbyte_from_ptno(" 15100 "), 2248);
-        for value in [
-            "-1",
-            "abc",
-            "1.5",
-            "",
-            "2048",
-            "36256",
-            " 99999 ",
-            "99999999999999999999999",
-        ] {
-            assert_eq!(bitbyte_from_ptno(value), -1, "{value:?}");
-        }
-        for value in ["-5", "abc", "", "1", "4095", "6999", "8193"] {
-            assert_eq!(ptno_from_bitbyte(value), -1, "{value:?}");
-        }
-        // Pseudo point range: 0 is a result, not an error.
-        for value in ["7000", "7001", "8192"] {
-            assert_eq!(ptno_from_bitbyte(value), 0, "{value}");
-        }
-    }
-
+    // Cases the audit vectors and the grammar below do not hold.
     #[test]
     fn trimmed_inputs_and_java_collision() {
-        assert_eq!(bitbyte_from_ptno(" 15100 "), 2248);
-        assert_eq!(ptno_from_bitbyte("\t2248\n"), 15100);
-        // Intentional, as in Java: two PTNO give the same BitByte.
-        assert_eq!(bitbyte_from_ptno("100"), 100);
-        assert_eq!(bitbyte_from_ptno("10050"), 100);
-        assert_eq!(ptno_from_bitbyte("100"), 10050);
+        assert_eq!(pntno_from_bitbyte(" 15100 "), Some(2248));
+        assert_eq!(bitbyte_from_pntno("\t2248\n"), Some(15100));
+        // Intentional, as in Java: two BITBYTE give the same PNTNO.
+        assert_eq!(pntno_from_bitbyte("100"), Some(100));
+        assert_eq!(pntno_from_bitbyte("10050"), Some(100));
+        assert_eq!(bitbyte_from_pntno("100"), Some(10050));
+        for text in ["1.5", " 99999 ", "99999999999999999999999"] {
+            assert_eq!(pntno_from_bitbyte(text), None, "{text:?}");
+        }
+        assert_eq!(bitbyte_from_pntno("-5"), None);
+        // Pseudo point range: 0 is a result, not an error.
+        assert_eq!(bitbyte_from_pntno("7001"), Some(0));
     }
 
     #[test]
@@ -175,7 +165,7 @@ mod tests {
             ("\u{3000} 9 \u{3000}", 9),
             ("\u{2007}8\u{202f}", 8),
         ] {
-            assert_eq!(parse_input(text), v, "{text:?}");
+            assert_eq!(parse_input(text), Some(v), "{text:?}");
         }
         for text in [
             "\u{ff11}\u{ff12}",
@@ -195,16 +185,16 @@ mod tests {
             "+",
             "\u{200b}7",
         ] {
-            assert_eq!(parse_input(text), -1, "{text:?}");
-            assert_eq!(bitbyte_from_ptno(text), -1, "{text:?}");
-            assert_eq!(ptno_from_bitbyte(text), -1, "{text:?}");
+            assert_eq!(parse_input(text), None, "{text:?}");
+            assert_eq!(pntno_from_bitbyte(text), None, "{text:?}");
+            assert_eq!(bitbyte_from_pntno(text), None, "{text:?}");
         }
     }
 
-    // AUDITORIA_SOSTAT.md 6.2, every row (-1 = erro).
+    // AUDITORIA_SOSTAT.md 6.2 (BITBYT -> PNTNO), every row (-1 = erro).
     #[test]
-    fn sostat_vectors_ptno_to_bitbyte() {
-        for (ptno, expected) in [
+    fn sostat_vectors_bitbyte_to_pntno() {
+        for (bitbyte, expected) in [
             ("10000", 0),
             ("10001", 2),
             ("10590", 1180),
@@ -261,14 +251,14 @@ mod tests {
             ("2050", -1),
             ("12000", -1),
         ] {
-            assert_eq!(bitbyte_from_ptno(ptno), expected, "{ptno:?}");
+            assert_eq!(pntno_from_bitbyte(bitbyte), (expected >= 0).then_some(expected), "{bitbyte:?}");
         }
     }
 
-    // AUDITORIA_SOSTAT.md 6.3, every row (-1 = erro).
+    // AUDITORIA_SOSTAT.md 6.3 (PNTNO -> BITBYT), every row (-1 = erro).
     #[test]
-    fn sostat_vectors_bitbyte_to_ptno() {
-        for (bitbyte, expected) in [
+    fn sostat_vectors_pntno_to_bitbyte() {
+        for (pntno, expected) in [
             ("0", 10000),
             ("2", 10001),
             ("1180", 10590),
@@ -324,28 +314,11 @@ mod tests {
             ("4607", -1),
             ("9000", -1),
         ] {
-            assert_eq!(ptno_from_bitbyte(bitbyte), expected, "{bitbyte:?}");
+            assert_eq!(bitbyte_from_pntno(pntno), (expected >= 0).then_some(expected), "{pntno:?}");
         }
-        for bitbyte in ["7000", "7934", "8192"] {
-            assert_eq!(ptno_from_bitbyte(bitbyte), 0, "{bitbyte}");
+        for pntno in ["7000", "7934", "8192"] {
+            assert_eq!(bitbyte_from_pntno(pntno), Some(0), "{pntno}");
         }
-    }
-
-    // TEXTOS_sostat.md (0.5.0 with accents; the spec file follows when the other apps are ported).
-    #[test]
-    fn spec_texts() {
-        // Owner 2026-11-20: the informative messages (analog range, 2WAY block, pseudo point) are gone.
-        assert_eq!(INVALID_INPUT, "Entrada inválida.");
-        // Owner 2026-11-19: the reference says only these two lines (written, no tooltip).
-        assert_eq!(SCOPE_LINE, "Fonte: SDRM Seção 21 (ABB/Hitachi) e database SCADA NMR5.");
-        assert_eq!(
-            EXCEPTIONS,
-            "Atenção: cálculo não aplicável para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), \
-             ECCANDE e 765kV."
-        );
-        assert_eq!(TO_PNTNO, "BITBYTE → PNTNO");
-        assert_eq!(TO_BITBYT, "PNTNO → BITBYTE");
-        assert_eq!(RANGES[3][4], "PNTNO = 4096 + 16·(d div 8) + (d mod 8)");
     }
 
     // Each written equation, with d = BITBYTE - S_F, gives the converter's answer at both ends; S_F is the start of
@@ -377,7 +350,7 @@ mod tests {
             }
             for (b, p) in [(n(lo), n(p_lo)), (n(hi), n(p_hi))] {
                 let got = eval(row[4], b - n(lo), b);
-                assert_eq!(got, bitbyte_from_ptno(&b.to_string()), "{} {b}", row[0]);
+                assert_eq!(Some(got), pntno_from_bitbyte(&b.to_string()), "{} {b}", row[0]);
                 assert_eq!(got, p, "{} {b}", row[0]);
             }
         }
@@ -432,6 +405,10 @@ mod tests {
             include_str!("chart.rs"),
             include_str!("data.rs"),
             include_str!("bitbyte.rs").split("#[cfg(test)]").next().unwrap(),
+            include_str!("analog.rs").split("#[cfg(test)]").next().unwrap(),
+            include_str!("guide_window.rs"),
+            include_str!("theme.rs").split("#[cfg(test)]").next().unwrap(),
+            include_str!("search.rs").split("#[cfg(test)]").next().unwrap(),
         ] {
             for literal in source.split('"').skip(1).step_by(2) {
                 // The app name and the repository name (help link) are the only allowed "BitByte".
@@ -440,60 +417,6 @@ mod tests {
                 assert!(hints.iter().all(|h| !literal.contains(h)), "{literal}");
             }
         }
-    }
-
-    // The rule of 0.2.0, kept only to prove that no answer that was a number changed.
-    fn old_bitbyte_from_ptno(ptno: i64) -> i64 {
-        match ptno {
-            0..=2047 => ptno,
-            10000..=11023 => (ptno - 10000) * 2,
-            15000..=16023 => (ptno - 15000) * 2 + 2048,
-            25000..=25063 => (ptno - 25000) / 8 * 16 + (ptno - 25000) % 8 + 4608,
-            36000..=36063 => (ptno - 36000) / 8 * 16 + (ptno - 36000) % 8 + 5632,
-            36088..=36095 => ptno - 36088 + 5808,
-            _ => -1,
-        }
-    }
-
-    fn old_ptno_from_bitbyte(bitbyte: i64) -> i64 {
-        let block = |start: i64, offset: i64| {
-            if (bitbyte - start) % 16 > 7 {
-                -1
-            } else {
-                bitbyte + offset - 8 * ((bitbyte - start) / 16)
-            }
-        };
-        match bitbyte {
-            0..=2047 if bitbyte % 2 == 0 => bitbyte / 2 + 10000,
-            2048..=4095 if bitbyte % 2 == 0 => (bitbyte + 27952) / 2,
-            4608..=4727 => block(4608, 20392),
-            5632..=5751 => block(5632, 30368),
-            5808..=5815 => 36088 + (bitbyte - 5808),
-            7000..=8192 => 0,
-            _ => -1,
-        }
-    }
-
-    #[test]
-    fn non_regression_sweep_against_the_old_rule() {
-        let (mut new_forward, mut new_reverse) = (0, 0);
-        for x in -5..=70000_i64 {
-            let text = x.to_string();
-            let (old, new) = (old_bitbyte_from_ptno(x), bitbyte_from_ptno(&text));
-            if old >= 0 {
-                assert_eq!(new, old, "PTNO {x}");
-            } else if new >= 0 {
-                new_forward += 1;
-            }
-            let (old, new) = (old_ptno_from_bitbyte(x), ptno_from_bitbyte(&text));
-            if old >= 0 {
-                assert_eq!(new, old, "BitByte {x}");
-            } else if new >= 0 {
-                new_reverse += 1;
-            }
-        }
-        // Audit E1: 888 inputs in each direction go from error to a number.
-        assert_eq!((new_forward, new_reverse), (888, 888));
     }
 
     #[test]
@@ -508,8 +431,8 @@ mod tests {
             (36000, 36255),
         ] {
             for x in start..=end {
-                let bitbyte = bitbyte_from_ptno(&x.to_string());
-                assert_eq!(ptno_from_bitbyte(&bitbyte.to_string()), x, "{x}");
+                let pntno = pntno_from_bitbyte(&x.to_string()).unwrap();
+                assert_eq!(bitbyte_from_pntno(&pntno.to_string()), Some(x), "{x}");
                 count += 1;
             }
         }

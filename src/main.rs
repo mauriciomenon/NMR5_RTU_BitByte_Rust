@@ -208,7 +208,7 @@ struct MainView {
     tab: Tab,
     calc: Calc,
     fields: Vec<(Field, Entity<TextInput>)>,
-    /// [BITBYTE → PNTNO, PNTNO → BITBYTE].
+    /// One per direction of bitbyte::DIRECTIONS.
     converters: [Converter; 2],
     rtu: data::Rows,
     channels: data::Rows,
@@ -233,12 +233,10 @@ struct MainView {
 
 impl MainView {
     fn new(cx: &mut Context<Self>) -> Self {
-        let converters = [true, false].map(|to_pntno| {
+        let converters = [0, 1].map(|i| {
             let input = cx.new(|cx| TextInput::new("", cx));
-            cx.subscribe(&input, move |this: &mut MainView, _, _: &input::Submitted, cx| {
-                this.convert(to_pntno, cx)
-            })
-            .detach();
+            cx.subscribe(&input, move |this: &mut MainView, _, _: &input::Submitted, cx| this.convert(i, cx))
+                .detach();
             Converter {
                 input,
                 output: cx.new(|cx| TextInput::read_only("", cx)),
@@ -586,19 +584,12 @@ impl MainView {
         self.open_context(at, items, cx);
     }
 
-    /// Typed BITBYTE gives its PNTNO (to_pntno), or the inverse; Enter in the field does the same.
-    fn convert(&mut self, to_pntno: bool, cx: &mut Context<Self>) {
-        let c = &mut self.converters[usize::from(!to_pntno)];
-        let text = c.input.read(cx).content.to_string();
-        let value = if to_pntno {
-            bitbyte::bitbyte_from_ptno(&text)
-        } else {
-            bitbyte::ptno_from_bitbyte(&text)
-        };
-        let (number, message) = if value < 0 {
-            (bitbyte::NO_VALUE.to_string(), bitbyte::INVALID_INPUT)
-        } else {
-            (value.to_string(), "")
+    /// Converter button of direction `i` (bitbyte::DIRECTIONS); Enter in its field does the same.
+    fn convert(&mut self, i: usize, cx: &mut Context<Self>) {
+        let c = &mut self.converters[i];
+        let (number, message) = match bitbyte::DIRECTIONS[i].1(&c.input.read(cx).content) {
+            Some(value) => (value.to_string(), ""),
+            None => (bitbyte::NO_VALUE.to_string(), bitbyte::INVALID_INPUT),
         };
         c.output.update(cx, |o, cx| o.set_text(&number, cx));
         c.message = message;
@@ -617,29 +608,24 @@ impl MainView {
         )
     }
 
-    fn render_converter_line(&self, to_pntno: bool, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
-        let c = &self.converters[usize::from(!to_pntno)];
-        let (label, id) = if to_pntno {
-            (bitbyte::TO_PNTNO, "convert-to-pntno")
-        } else {
-            (bitbyte::TO_BITBYT, "convert-to-bitbyte")
-        };
+    fn render_converter_line(&self, i: usize, width: f32, cx: &mut Context<Self>) -> impl IntoElement {
+        let c = &self.converters[i];
         let message = c.message;
-        // Label 150, two fields 170, Converter about 100, four 12 px gaps and the 12 px margin of the message.
-        let message_w = (width - 150. - 2. * 170. - 100. - 5. * 12.).max(120.);
+        // Label, two fields, Converter (under 100 px), four 12 px gaps and the 12 px margin of the message.
+        let message_w = (width - LABEL_W - 2. * RESULT_W - 100. - 5. * 12.).max(120.);
         // Owner 20/11: the message sits right of the result, after a comfortable gap, in a box of fixed height (two
         // lines of note text), so a message coming or going never moves the rest of the tab.
         div()
             .flex()
             .gap_3()
             .items_center()
-            .child(div().w(px(150.)).font_weight(FontWeight::SEMIBOLD).child(label))
-            .child(self.copyable(&c.input, cx).w(px(170.)))
+            .child(div().w(px(LABEL_W)).font_weight(FontWeight::SEMIBOLD).child(bitbyte::DIRECTIONS[i].0))
+            .child(self.copyable(&c.input, cx).w(px(RESULT_W)))
             .child(
-                segment(id.into(), bitbyte::CONVERT, true)
-                    .on_click(cx.listener(move |this, _, _, cx| this.convert(to_pntno, cx))),
+                segment(("convert", i).into(), bitbyte::CONVERT, true)
+                    .on_click(cx.listener(move |this, _, _, cx| this.convert(i, cx))),
             )
-            .child(self.copyable(&c.output, cx).w(px(170.)).font_weight(FontWeight::BOLD))
+            .child(self.copyable(&c.output, cx).w(px(RESULT_W)).font_weight(FontWeight::BOLD))
             .child(
                 div()
                     .ml_3()
@@ -1090,6 +1076,9 @@ impl MainView {
 
 /// Width of a calculator field; height of the small chart beside the Escala and Valor fields (about their height).
 const FIELD_W: f32 = 140.;
+/// Converter line: width of its label and of each of its two fields.
+const LABEL_W: f32 = 150.;
+const RESULT_W: f32 = 170.;
 const SMALL_CHART_H: f32 = 210.;
 
 /// Hover text of a button, row or label (GPUI shows it after a short delay).
@@ -1725,11 +1714,10 @@ fn main() {
         // Ajuda > Sobre; "--menu N" opens menu N (0-4) of the bar.
         main.update(cx, |view, _, cx| {
             // "--bitbyt N" / "--pntno N" fill the BITBYTE → PNTNO / PNTNO → BITBYTE field and convert (no typing).
-            for (name, to_pntno) in [("--bitbyt", true), ("--pntno", false)] {
+            for (i, name) in ["--bitbyt", "--pntno"].into_iter().enumerate() {
                 if let Some(text) = arg(name) {
-                    let c = &view.converters[usize::from(!to_pntno)];
-                    c.input.update(cx, |input, cx| input.set_text(&text, cx));
-                    view.convert(to_pntno, cx);
+                    view.converters[i].input.update(cx, |input, cx| input.set_text(&text, cx));
+                    view.convert(i, cx);
                 }
             }
             // "--eng X" types X in Valor de engenharia (the current value off the 5 points, for captures).
