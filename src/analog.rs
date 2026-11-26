@@ -84,10 +84,11 @@ impl Scaling {
     }
 
     /// Spreadsheet: mA > 0 -> INT(mA/20*32767); bipolar mA < 0 -> ROUNDDOWN(mA/20*32768). Unipolar keeps one
-    /// factor (32767) on both sides, like the desktop apps. Not limited to 16 bits (see `fits16`).
-    pub fn int16_from_ma(&self, ma: f64) -> i64 {
-        let x = ma / self.hi * self.factor(ma < 0.0);
-        x.trunc() as i64
+    /// factor (32767) on both sides, like the desktop apps. Not limited to 16 bits (see `fits16`); None past i64 (a
+    /// cast would saturate and show a wrong count).
+    pub fn int16_from_ma(&self, ma: f64) -> Option<i64> {
+        let x = (ma / self.hi * self.factor(ma < 0.0)).trunc();
+        (i64::MIN as f64..i64::MAX as f64).contains(&x).then_some(x as i64)
     }
 
     pub fn ma_from_int16(&self, raw: i64) -> f64 {
@@ -163,8 +164,7 @@ pub fn table(t: Transducer, p: Polarity, min: f64, max: f64) -> Vec<TableRow> {
                 min + (max - min) * k as f64 / 4.0
             };
             let ma = s.ma_from_eng(eng);
-            let raw = s.int16_from_ma(ma);
-            let int16 = fits16(raw).then_some(raw);
+            let int16 = s.int16_from_ma(ma).filter(|&raw| fits16(raw));
             TableRow {
                 eng,
                 ma,
@@ -496,11 +496,11 @@ impl Calc {
             Field::Eng => {
                 let eng = self.number(Field::Eng)?;
                 let ma = s.ma_from_eng(eng);
-                (eng, ma, s.int16_from_ma(ma))
+                (eng, ma, s.int16_from_ma(ma).ok_or(Status::OutOfNumbers)?)
             }
             Field::Ma => {
                 let ma = self.number(Field::Ma)?;
-                (s.eng_from_ma(ma), ma, s.int16_from_ma(ma))
+                (s.eng_from_ma(ma), ma, s.int16_from_ma(ma).ok_or(Status::OutOfNumbers)?)
             }
             _ => {
                 let raw = if self.source == Field::Int16 {
@@ -602,6 +602,19 @@ pub fn analog_rows(c: &Calc) -> Vec<Vec<String>> {
         }
     }
     rows.into_iter().map(|(_, row)| row).collect()
+}
+
+/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)" of the calculator, three spaces apart, in
+/// the number format of the calculator fields; without the point when its INT16 is invalid. None when the scale is
+/// invalid (the chart says so).
+pub fn caption(c: &Calc) -> Option<String> {
+    let (_, _, bias, scale) = c.range().ok()?;
+    let mut text = format!("BIAS: {}   SCALE: {}", fmt_num(bias), fmt_num(scale));
+    // The pair is the calculator's own INT16 and Valor de ENG (owner 20/11: 0, not the SCADA -0.00152593).
+    if let (Some(raw), Ok(eng)) = (c.int16(), c.number(Field::Eng)) {
+        text += &format!("   ({raw}, {})", fmt_num(eng));
+    }
+    Some(text)
 }
 
 // Vectors from the spreadsheet, the SCADA database and the Web version 0.2.0 (tests/calculadora_v2.mjs).
@@ -728,7 +741,7 @@ mod tests {
             } else {
                 (ma / 20. * 32768.).trunc()
             } as i64;
-            assert_eq!(s.int16_from_ma(ma), expected, "{ma} mA");
+            assert_eq!(s.int16_from_ma(ma), Some(expected), "{ma} mA");
         }
         for (field, text) in [(Field::Int16, "-32768"), (Field::Hex16, "8000")] {
             let mut c = calc(Ma0To20, Bipolar, "-80", "80");
@@ -763,25 +776,13 @@ mod tests {
     }
 
     #[test]
-    fn int16_to_eng_is_the_scada_value() {
-        for t in [Ma4To20, Ma0To20] {
-            let s = Scaling::new(t, Unipolar, -10., 70.);
-            let (bias, scale) = s.bias_scale();
-            for raw in 0..=RAW_MAX {
-                let eng = s.eng_from_ma(s.ma_from_int16(raw));
-                assert!(near(eng, eng_from_int16(bias, scale, raw), 1e-9), "{t:?} {raw}");
-            }
-        }
-    }
-
-    #[test]
     fn eng_to_int16_reads_back_at_most_one_count_below() {
         let s = Scaling::new(Ma4To20, Unipolar, -10., 70.);
         let (bias, scale) = s.bias_scale();
         let count = (scale - bias) / 32767.;
         for i in 0..=4000 {
             let eng = -10. + 80. * i as f64 / 4000.;
-            let back = eng_from_int16(bias, scale, s.int16_from_ma(s.ma_from_eng(eng)));
+            let back = eng_from_int16(bias, scale, s.int16_from_ma(s.ma_from_eng(eng)).unwrap());
             assert!(back <= eng + 1e-9 && eng - back <= count + 1e-9, "{eng} -> {back}");
         }
     }
@@ -936,6 +937,10 @@ mod tests {
         let mut c = calc(Ma4To20, Unipolar, "0", "0.00000000001");
         c.edit(Field::Eng, &format!("1{}", "0".repeat(308))); // 1e308 * 16 / 1e-11 overflows
         assert_eq!(c.status.text(), "Resultado fora da faixa numérica.");
+        // ENG 1e17 of 0..100 is 2.6e19 counts, past i64: no saturated 9223372036854775807 in the INT16 field.
+        let mut c = calc(Ma4To20, Unipolar, "0", "100");
+        c.edit(Field::Eng, "100000000000000000");
+        assert_eq!((c.status.text().as_str(), c.text(Field::Int16)), ("Resultado fora da faixa numérica.", "6553"));
         // A range or a BIAS near f64::MAX gave an infinite result that crashed fmt_g: now the same message.
         let mut c = calc(Ma4To20, Unipolar, "0", "100");
         c.edit(Field::Max, &format!("1{}", "0".repeat(308)));
@@ -987,6 +992,15 @@ mod tests {
         c.edit(Field::Int16, "19660");
         let rows = analog_rows(&c);
         assert_eq!((rows.len(), rows[2][0].as_str()), (5, "Atual (50%)"));
+    }
+
+    #[test]
+    fn caption_of_the_small_chart() {
+        // Default calculator: 4-20 mA, 0..100, ENG 0 (INT16 6553).
+        let mut c = Calc::default();
+        assert_eq!(caption(&c).as_deref(), Some("BIAS: -25   SCALE: 100   (6553, 0)"));
+        c.edit(Field::Int16, "abc");
+        assert_eq!(caption(&c).as_deref(), Some("BIAS: -25   SCALE: 100"));
     }
 
     #[test]

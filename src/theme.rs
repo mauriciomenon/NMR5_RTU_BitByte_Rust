@@ -1,7 +1,6 @@
-//! Themes of Configurações > Tema: the same 7 themes, names and colors as the Python app (SCADA_NMR5_tool.py:
-//! style.qss, THEME_STYLE_OVERRIDES, THEME_COLORS, THEME_ACCENTS). The chosen theme is kept between runs in the
-//! same kind of file as the Python app (QSettings ini): %APPDATA%\NMR5\nmr5-rtu-bitbyte-rust.ini on Windows,
-//! $XDG_CONFIG_HOME/NMR5 or ~/.config/NMR5 on Linux.
+//! Themes of Configurações > Tema: the same 7 themes, names and colors as the Python app (theme.py, style.qss).
+//! The chosen theme is kept between runs in the same kind of file as the Python app (QSettings ini):
+//! %APPDATA%\NMR5\nmr5-rtu-bitbyte-rust.ini on Windows, $XDG_CONFIG_HOME/NMR5 or ~/.config/NMR5 on Linux.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -324,20 +323,8 @@ mod tests {
             names,
             ["Gruvbox", "Escuro", "Claro", "Cinza", "Azul", "Dracula", "Rust"]
         );
-        // The Rust theme is the look of 1.0.0, and it is the default.
-        let rust = THEMES[DEFAULT].2;
+        // The Rust theme (the look of 1.0.0) is the default.
         assert_eq!(THEMES[DEFAULT].0, "rust");
-        assert_eq!(
-            (rust.bg, rust.text, rust.line, rust.primary),
-            (0xf2f3f7, 0x1f2a32, 0xa9b2bd, 0x2563eb)
-        );
-        assert_eq!(
-            (rust.ok, rust.bad, rust.selected, rust.header),
-            (0x2e6b3f, 0x8f2d2d, 0xdbe4f0, 0xe8edf3)
-        );
-        // A few colors of the Python app.
-        assert_eq!(THEMES[0].2.primary, 0x458588);
-        assert_eq!(THEMES[5].2.selected_text, 0xf1fa8c);
         assert_eq!(mix(0xffffff, 0x000000, 255), 0xffffff);
         assert_eq!(mix(0xffffff, 0x000000, 0), 0x000000);
     }

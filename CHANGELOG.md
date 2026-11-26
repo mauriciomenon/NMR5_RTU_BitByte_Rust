@@ -1,7 +1,27 @@
 # Changelog
 
-## 1.1.0 - nao publicada
+## 2.0.0 - nao publicada
 
+- Teclado: Alt (apertado e solto sozinho) ou F10 destaca o menu Arquivo; setas, Enter ou Espaco e Esc andam, abrem e
+  fecham, e um menu aberto pelo mouse tambem pega essas teclas; Tab e Shift+Tab entre os campos; Enter ou
+  Espaco abre e fecha o grupo Laranja/Violeta da linha clicada; Sobre e o aviso do Linux fecham com Enter e Esc.
+- Corrigido: Valor de ENG enorme (1e17 em 0..100) mostrava INT16 9223372036854775807; agora "Resultado fora da faixa
+  numérica.".
+- Corrigido: janela do grafico maximizada deixava o grafico encostado a esquerda; agora fica no centro, sob o titulo.
+- Corrigido: colar uma celula do Excel deixava o fim de linha no campo (a busca nao achava).
+- Corrigido: escrita por IME (chines, japones) podia fechar o app ao copiar.
+- Corrigido: Editar > Copiar pelo mouse nao copiava o campo de texto com o foco (o clique na barra tirava o foco).
+- Menu do clique direito sempre inteiro dentro da janela, tambem perto da borda de baixo.
+- Sobre com 600 px de largura: a linha "Versão ... - commit ... - data" cabe numa linha (sobram uns 40 px); o OK
+  ganhou a borda dos outros botoes (2 px maior, como o Converter).
+- Aviso do Linux: o campo do comando de instalacao e so leitura.
+- Guia no navegador grava a copia web na pasta do app do usuario (`%LOCALAPPDATA%\NMR5\guia`,
+  `~/.local/state/nmr5/guia`), nao mais num nome fixo da pasta temporaria.
+- Larguras medidas pela fonte, sem estimativa por caractere: bloco de cor dos cabos, coluna das equacoes (os "="
+  ficam logo depois de "PNTNO") e rotulos "INT16"/"mA" do grafico.
+- Menu do Linux e pacote .deb com o texto do Sobre: "Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do
+  SCADA NMR5.".
+- O build oficial roda todos os testes.
 - Temas como nos apps Python, Java e C++: Configuracoes > Tema com Gruvbox, Escuro, Claro, Cinza, Azul, Dracula e
   Rust (o visual da 1.0.0, tema de uma primeira execucao); quadradinho a direita das abas troca o tema. A escolha
   volta na proxima execucao.

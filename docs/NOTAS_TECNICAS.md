@@ -37,26 +37,26 @@ Caminhos inversos so onde a resposta e unica e exata:
   max = SCALE; 0-20: min = BIAS, max = SCALE; Bipolar: min = 2*BIAS - SCALE, max = SCALE).
 - INT16/HEX16 -> eng (via mA; no unipolar e exatamente a formula do SCADA). eng -> INT16 trunca, entao a volta
   pode diferir em 1 contagem.
-- PNTNO -> BITBYT: pseudo ponto 7000-8192 da BITBYT 0 com aviso; PNTNO impar em 0-4095 e a metade vazia de cada
+- PNTNO -> BITBYT: pseudo ponto 7000-8192 da BITBYT 0; PNTNO impar em 0-4095 e a metade vazia de cada
   grupo de 16 dos blocos de 2 bits dao erro; nada e inventado.
 
 ## Conversor BITBYT/PNTNO (SOSTAT, desde a 0.3.0)
 
 Regra da Secao 21 do SDRM (IEC-870-5 nao balanceado), igual nas 5 versoes (canonica: Web 0.4.0, textos de
 TEXTOS_sostat.md e da rodada 3). x = BITBYT (endereco IEC), n = PNTNO (ponto NM); ate a 0.2.0 a tela os chamava de "PTNO" e
-"BitByte" (no codigo as funcoes guardam os nomes antigos: bitbyte_from_ptno = BITBYT -> PNTNO).
+"BitByte". No codigo (2.0.0): pntno_from_bitbyte e bitbyte_from_pntno, com os blocos em ONE_BIT_BLOCKS e
+TWO_BIT_BLOCKS (os mesmos nomes do Python).
 
     1 bit:  10000-11023 -> (x - 10000) * 2          15000-16023 -> (x - 15000) * 2 + 2048
     2 bits: d = x - inicio -> int(d / 8) * 16 + d mod 8 + base
             20000-20255 base 4096, 25000-25255 base 4608, 33000-33255 base 5120, 36000-36255 base 5632
     volta:  0-4095 impar -> erro; blocos de 2 bits: d = n - base, d mod 16 > 7 -> erro,
-            senao inicio + int(d / 16) * 8 + d mod 16; 6144-6999 erro; 7000-8192 -> 0 com aviso; > 8192 erro
+            senao inicio + int(d / 16) * 8 + d mod 16; 6144-6999 erro; 7000-8192 -> 0; > 8192 erro
 
 Ate a 0.2.0 os blocos de 2 bits estavam incompletos (so 25000-25063, 36000-36063 e 36088-36095). Testes em
-`src/bitbyte.rs`: todos os vetores da auditoria (ida e volta), ida e volta dos 3072 enderecos e a varredura de -5
-a 70000 contra a regra antiga (888 entradas por sentido passam de erro para numero; nenhum numero muda).
+`src/bitbyte.rs`: todos os vetores da auditoria (ida e volta), e ida e volta dos 3072 enderecos.
 
-Vetores conferidos nos testes (`cargo test --release --lib`):
+Vetores conferidos nos testes (`cargo test --release`):
 - 4-20 mA 0..80: BIAS -20, SCALE 80; eng 0/20/40/60/80 -> 4/8/12/16/20 mA -> 6553/13106/19660/26213/32767.
 - Banco do SCADA: 4-20 0..100 -> -25/100; 4-20 -10..10 -> -15/10; 0-20 -36..36 -> -36/36.
 - Inverso: BIAS -25, SCALE 100, 4-20 -> 0..100.
