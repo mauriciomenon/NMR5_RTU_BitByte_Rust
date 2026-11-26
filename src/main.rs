@@ -1396,11 +1396,17 @@ impl Render for MainView {
                     .when(self.menu.is_some_and(|m| m.index == i), |d| d.bg(rgb(selected)))
                     .hover(move |s| s.bg(rgb(hover)))
                     .child(*title)
-                    .on_click(cx.listener(move |this, _, _, cx| {
+                    .on_click(cx.listener(move |this, _, window, cx| {
                         let open = !this.menu.is_some_and(|m| m.index == i && m.popup);
+                        let back = this.menu_focus.take().or_else(|| window.focused(cx));
                         this.close_menus(cx);
                         if open {
-                            this.menu = Some(Menu::new(i));
+                            // The open menu takes the keys (arrows, Enter, Space), as a Qt menu; the field gets the
+                            // focus back when it closes.
+                            (this.menu, this.menu_focus) = (Some(Menu::new(i)), back);
+                            window.focus(&this.focus);
+                        } else if let Some(focus) = back {
+                            window.focus(&focus);
                         }
                     }))
             }));
