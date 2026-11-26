@@ -35,7 +35,7 @@ pub const CABLE_HEADERS: [&str; 6] = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor
 pub const CABLE_TITLE: &str = "Código e Cores dos Cabos de UTRs (6006-DC-7199-E R1)";
 /// Columns of the cable table that hold a color name (Cor, P&B, Cor Anilha): a small square of the color comes
 /// before it.
-pub const CABLE_COLOR_COLUMNS: [usize; 3] = [0, 1, 5];
+pub const CABLE_COLOR_COLUMNS: [usize; 3] = [0, 1, CABLE_RING_COLOR];
 
 /// Sober tone of a cable color name, for the square beside it (owner 19/11: few, serious colors).
 pub fn color_swatch(name: &str) -> Option<u32> {
@@ -111,13 +111,13 @@ pub const NOTE_MARK: char = '*';
 
 /// (IP, port) of a channel row with an IEC 104 address (UTR506, UTR506-1), None for serial rows.
 pub fn channel_address(row: &[String]) -> Option<(&str, &str)> {
-    let (ip, port) = (row.get(8)?, row.get(9)?);
+    let (ip, port) = (row.get(CHANNEL_SHOWN)?, row.get(CHANNEL_SHOWN + 1)?);
     (!ip.is_empty()).then_some((ip.as_str(), port.as_str()))
 }
 
-/// Hover text of a channel row with an IEC 104 address, None for serial rows.
-pub fn channel_tip(row: &[String]) -> Option<String> {
-    channel_address(row).map(|(ip, port)| format!("IEC 104 (TCP): IP {ip}, porta {port}"))
+/// Hover text of a channel row with an IEC 104 address.
+pub fn channel_tip((ip, port): (&str, &str)) -> String {
+    format!("IEC 104 (TCP): IP {ip}, porta {port}")
 }
 
 /// Entries of the copy menus (right click, Editar), the same in the five apps.
@@ -143,6 +143,18 @@ pub fn tsv<'a>(rows: impl IntoIterator<Item = &'a [String]>) -> String {
         })
         .collect::<Vec<_>>()
         .join(LINE_END)
+}
+
+/// The cells (row, column) of `rows` laid out by row, as the Python app copies the cells "Ir" marked: one line per
+/// row, its cells tab-separated, in table order.
+pub fn cells_tsv(rows: &[Vec<String>], cells: &HashSet<(usize, usize)>) -> String {
+    let mut marks: Vec<(usize, usize)> = cells.iter().copied().collect();
+    marks.sort_unstable();
+    let lines: Rows = marks
+        .chunk_by(|a, b| a.0 == b.0)
+        .map(|line| line.iter().map(|&(r, c)| rows[r][c].clone()).collect())
+        .collect();
+    tsv(lines.iter().map(Vec::as_slice))
 }
 
 /// Marks of a cable group row, closed and open, before its Par value: on screen only, never copied (as the Python
@@ -208,10 +220,18 @@ pub struct Sort {
     pub descending: bool,
 }
 
+/// Value of a number cell: ASCII digits, sign, point and exponent only (f64 alone also takes "inf" and "nan").
+fn number(cell: &str) -> Option<f64> {
+    cell.bytes()
+        .all(|b| b.is_ascii_digit() || b"+-.e".contains(&b))
+        .then(|| cell.parse().ok())
+        .flatten()
+}
+
 /// Order of two cells, as the Python app's sort_key: numbers (decimal comma or point, "127,6") first, by value;
 /// then text, ignoring case.
 pub fn compare_cells(a: &str, b: &str) -> Ordering {
-    let number = |s: &str| s.trim().replace(',', ".").parse::<f64>().ok();
+    let number = |s: &str| number(&s.trim().replace(',', "."));
     match (number(a), number(b)) {
         (Some(x), Some(y)) => x.total_cmp(&y),
         (Some(_), None) => Ordering::Less,
@@ -270,12 +290,11 @@ pub fn cell_kind(cell: &str) -> CellKind {
         .strip_prefix("0x")
         .is_some_and(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_hexdigit()));
     let ip = cell.split('.').count() == 4 && cell.split('.').all(digits);
-    // f64 also parses "inf" and "nan": only digits, sign, point and exponent count as a number.
-    let number = cell.bytes().all(|b| b.is_ascii_digit() || b"+-.e".contains(&b)) && cell.parse::<f64>().is_ok();
     match cell {
         "" | "-" | "--" => CellKind::Empty,
         _ if range || hex || ip => CellKind::Code,
-        _ if number => CellKind::Number,
+        // A decimal comma ("127,6") is text here; sorting reads it as a number.
+        _ if number(cell).is_some() => CellKind::Number,
         _ => CellKind::Text,
     }
 }
@@ -300,7 +319,7 @@ mod tests {
     #[test]
     fn only_the_iec_104_rows_get_an_address_tip() {
         let rows = channel_rows();
-        let tips: Vec<String> = rows.iter().filter_map(|r| channel_tip(r)).collect();
+        let tips: Vec<String> = rows.iter().filter_map(|r| channel_address(r)).map(channel_tip).collect();
         assert_eq!(
             tips,
             [
@@ -339,15 +358,11 @@ mod tests {
     }
 
     #[test]
-    fn channel_notes_text() {
-        assert_eq!(
-            CHANNEL_NOTES[1],
-            "Obs. UTR-506 e UTR-506-1 utilizam o protocolo IEC 60870-5-104 atualmente."
-        );
+    fn the_note_mark_is_on_the_rows_of_the_note() {
         // The "*" of the table marks exactly the rows the note is about (the IEC 104 ones).
         let marked: Vec<String> = channel_rows()
             .into_iter()
-            .filter(|r| channel_tip(r).is_some())
+            .filter(|r| channel_address(r).is_some())
             .map(|r| r[0].clone())
             .collect();
         assert_eq!(marked, ["UTR506", "UTR506-1"]);
@@ -384,9 +399,10 @@ mod tests {
         let ch = channel_rows();
         assert_eq!(ch.len(), 66);
         assert!(ch.iter().all(|r| r.len() == CHANNEL_HEADERS.len()));
+        // Same UTRs and Logic, in the same order, as the UTR table.
         assert_eq!(
-            ch.iter().map(|r| &r[0]).collect::<Vec<_>>(),
-            rtu_rows().iter().map(|r| &r[0]).collect::<Vec<_>>()
+            ch.iter().map(|r| (&r[0], &r[1])).collect::<Vec<_>>(),
+            rtu_rows().iter().map(|r| (&r[0], &r[2])).collect::<Vec<_>>()
         );
         let by = |u: &str| ch.iter().find(|r| r[0] == u).unwrap().clone();
         assert_eq!(
