@@ -15,7 +15,9 @@ pub struct AboutView {
 /// Opens Sobre, or brings the open one to the front.
 pub fn open(existing: Option<WindowHandle<AboutView>>, cx: &mut App) -> Option<WindowHandle<AboutView>> {
     crate::reuse(existing, cx).or_else(|| {
-        let options = crate::window_options(NAME, 560., 412., true, false, cx);
+        // 600 px: "Versão 2.0.0 - commit <40 hex digits> - <date>" fits in one line whatever the hash (at 560 px
+        // the wider digits of some hashes wrapped the date).
+        let options = crate::window_options(NAME, 600., 412., true, false, cx);
         let opened = cx.open_window(options, |window, cx| {
             let view = cx.new(|cx| AboutView {
                 focus: cx.focus_handle(),
