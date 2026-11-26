@@ -107,6 +107,11 @@ mod tests {
         assert_eq!(super::sub_window_title("Sobre"), "Sobre - NMR5 RTU BitByte");
         let label = super::build_label();
         assert!(label == "dev" || label.split(" - ").count() == 2, "{label}");
+        // The Linux menu entry and the .deb describe the app with the text of Sobre.
+        let desktop = include_str!("../assets/linux/nmr5-rtu-bitbyte-rust.desktop");
+        assert!(desktop.contains(&format!("Comment={}", super::APP_FUNCTION)), "{desktop}");
+        let control = format!("Description: {}", super::APP_FUNCTION);
+        assert!(include_str!("../scripts/build_unix.sh").contains(&control));
     }
 
     #[test]

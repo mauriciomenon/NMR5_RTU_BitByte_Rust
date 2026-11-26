@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Self-extracting launcher header. make_run.sh fills @ID@ and @EXE_REL@ and appends a tar.gz payload whose
+# Self-extracting launcher header. scripts/build_unix.sh fills @ID@ and @EXE_REL@ and appends a tar.gz payload whose
 # root holds .nmr5-manifest: one "<size> <relative path>" line per file, sorted with LC_ALL=C.
 set -Eeuo pipefail
 id='@ID@'

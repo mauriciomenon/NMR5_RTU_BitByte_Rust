@@ -90,7 +90,7 @@ $env:CARGO_ENCODED_RUSTFLAGS = $flags -join [char]0x1f
 $env:CARGO_TARGET_DIR = Join-Path $PSScriptRoot "target\w11-amd64"
 
 # 4. Tests and build
-cargo test --release --lib
+cargo test --release --locked
 if ($LASTEXITCODE -ne 0) { Fail 1 "testes falharam" }
 cargo build --release --locked
 if ($LASTEXITCODE -ne 0) { Fail 1 "cargo build falhou" }
