@@ -3,14 +3,22 @@
 use std::sync::Arc;
 
 use gpui::{
-    AnyElement, App, Bounds, Context, FontWeight, HighlightStyle, Image, ImageFormat, StyledText, Window, WindowBounds,
-    WindowHandle, WindowOptions, div, img, prelude::*, px, rgb, size,
+    AnyElement, App, Context, FontWeight, HighlightStyle, Image, ImageFormat, StyledText, Window, WindowHandle, div,
+    img, prelude::*, px, rgb,
 };
 use nmr5_rtu_bitbyte_rust::guide::{self, hex_color};
+use nmr5_rtu_bitbyte_rust::layout;
 use serde_json::Value;
 
+/// Name of the window and of its Ajuda entry.
+pub const NAME: &str = "Guia NMR5";
 /// Widest text column (maximized window); narrower windows use their whole width.
 const MAX_COLUMN: f32 = 1100.;
+
+/// The palette of the guide: the default (light) theme in every theme, as the Python app; the guide is a light page.
+fn light() -> &'static nmr5_rtu_bitbyte_rust::theme::Palette {
+    &nmr5_rtu_bitbyte_rust::theme::THEMES[nmr5_rtu_bitbyte_rust::theme::DEFAULT].2
+}
 
 pub struct GuideView {
     doc: Value,
@@ -19,48 +27,35 @@ pub struct GuideView {
     column: f32,
 }
 
-/// Ajuda > Guia no navegador: the web copy of the guide (selectable text), written to the temp folder.
+/// Ajuda > Guia no navegador: the web copy of the guide (selectable text), written to the user's own app folder (a
+/// fixed name in a shared /tmp could be a link planted by another user), the temp folder only without one.
 pub fn open_in_browser(cx: &mut App) {
-    let dir = std::env::temp_dir().join("nmr5-rtu-bitbyte-guia");
+    let dir = nmr5_rtu_bitbyte_rust::log_dir()
+        .map(|d| d.join("guia"))
+        .unwrap_or_else(|| std::env::temp_dir().join("nmr5-rtu-bitbyte-guia"));
     match guide::write_web(&dir) {
         Ok(page) => cx.open_url(&guide::file_url(&page)),
-        // Rare (temp folder not writable): the native guide still works, so only the log records it.
-        Err(e) => {
-            if let Some(log) = nmr5_rtu_bitbyte_rust::log_dir() {
-                nmr5_rtu_bitbyte_rust::append_log(&log, &format!("---- guia no navegador: {}: {e}", dir.display()));
-            }
-        }
+        // Rare (folder not writable): the native guide still works, so only the log records it.
+        Err(e) => nmr5_rtu_bitbyte_rust::log(&format!("---- guia no navegador: {}: {e}", dir.display())),
     }
 }
 
 /// Opens the guide, or brings the open one to the front.
-pub fn open(existing: Option<WindowHandle<GuideView>>, cx: &mut App) -> WindowHandle<GuideView> {
-    if let Some(handle) = existing
-        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
-    {
-        return handle;
-    }
-    let bounds = Bounds::centered(None, size(px(840.), px(760.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions {
-            title: Some("Guia NMR5 - NMR5 RTU BitByte".into()),
-            ..Default::default()
-        }),
-        app_id: Some("nmr5-rtu-bitbyte-rust".into()),
-        ..Default::default()
-    };
-    cx.open_window(options, |_, cx| {
-        cx.new(|_| GuideView {
-            doc: guide::guide(),
-            figures: guide::FIGURES
-                .iter()
-                .map(|(path, bytes)| (*path, Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))))
-                .collect(),
-            column: MAX_COLUMN,
-        })
+pub fn open(existing: Option<WindowHandle<GuideView>>, cx: &mut App) -> Option<WindowHandle<GuideView>> {
+    crate::reuse(existing, cx).or_else(|| {
+        let options = crate::window_options(NAME, 840., 760., false, true, cx);
+        let opened = cx.open_window(options, |_, cx| {
+            cx.new(|_| GuideView {
+                doc: guide::guide(),
+                figures: guide::FIGURES
+                    .iter()
+                    .map(|(path, bytes)| (*path, Arc::new(Image::from_bytes(ImageFormat::Png, bytes.to_vec()))))
+                    .collect(),
+                column: MAX_COLUMN,
+            })
+        });
+        crate::opened(NAME, opened)
     })
-    .expect("open the guide window")
 }
 
 impl GuideView {
@@ -247,9 +242,11 @@ impl GuideView {
         let longest: Vec<(usize, usize)> = (0..header.len())
             .map(|c| {
                 let head = header.get(c).map(cell_text).unwrap_or_default();
-                let bold = |n: usize| n * 11 / 10 + 1;
                 rows.iter().filter_map(|r| r.get(c)).map(cell_text).fold(
-                    (bold(head.chars().count()), bold(longest_word(&head))),
+                    (
+                        layout::bold_chars(head.chars().count()),
+                        layout::bold_chars(longest_word(&head)),
+                    ),
                     |(text, word), s| (text.max(s.chars().count()), word.max(longest_word(&s))),
                 )
             })
@@ -257,8 +254,9 @@ impl GuideView {
         // Fitting tables share the extra width; the others get fixed widths (2 px of border), because GPUI does
         // not wrap the text of a shrunk flex cell and it ran past the right edge.
         let (widths, grow) = guide::table_widths(&longest, self.column - 2.);
-        // Owner 19/11: the app's (stronger) line color, also inside the guide's tables.
-        let line = crate::BORDER;
+        // Owner 19/11: the app's (stronger) line color, also inside the guide's tables; the light one, as the guide is
+        // a light page in every theme.
+        let line = light().line;
         let row = |cells: &[Value], head: bool| {
             div()
                 .flex()
@@ -342,7 +340,8 @@ impl Render for GuideView {
                     )
                     // GPUI text cannot be selected: the browser copy can (and prints).
                     .child(
-                        crate::segment("guide-browser".into(), "Abrir no navegador", false)
+                        // The guide is a light page in every theme (as the Python app): its button too.
+                        crate::button(light(), "guide-browser".into(), "Abrir no navegador", false)
                             .on_click(cx.listener(|_, _, _, cx| open_in_browser(cx))),
                     ),
             )
@@ -373,8 +372,8 @@ impl Render for GuideView {
             .size_full()
             .bg(rgb(self.color("page")))
             .text_color(rgb(self.color("text")))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
+            .font_family(crate::FONT)
+            .text_size(px(crate::FONT_PX))
             .child(
                 div()
                     .id("guide-scroll")

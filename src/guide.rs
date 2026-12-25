@@ -5,14 +5,18 @@ use serde_json::Value;
 
 pub const GUIDE_JSON: &str = include_str!("../assets/guia/guia.json");
 
+/// The figures of the guide, named once: the @2x PNG of the app window and the SVG of the web copy of each.
 macro_rules! figures {
     ($($name:literal),* $(,)?) => {
-        [$((concat!("img/", $name, "@2x.png"), include_bytes!(concat!("../assets/guia/img/", $name, "@2x.png")) as &[u8])),*]
+        /// (png2x path as written in guia.json, PNG bytes).
+        pub const FIGURES: [(&str, &[u8]); 11] =
+            [$((concat!("img/", $name, "@2x.png"), include_bytes!(concat!("../assets/guia/img/", $name, "@2x.png")) as &[u8])),*];
+        const WEB_FIGURES: [(&str, &str); 11] =
+            [$((concat!($name, ".svg"), include_str!(concat!("../assets/guia/web/img/", $name, ".svg")))),*];
     };
 }
 
-/// (png2x path as written in guia.json, PNG bytes).
-pub const FIGURES: [(&str, &[u8]); 11] = figures!(
+figures!(
     "fig01_fluxo",
     "fig02_reta_4a20",
     "fig03_reta_bipolar",
@@ -28,26 +32,6 @@ pub const FIGURES: [(&str, &[u8]); 11] = figures!(
 
 /// The same guide as a web page (copied from NMR5_RTU_BitByte_Web tools/guia): selectable text, SVG figures.
 const WEB_HTML: &str = include_str!("../assets/guia/web/guia_web.html");
-
-macro_rules! svgs {
-    ($($name:literal),* $(,)?) => {
-        [$((concat!($name, ".svg"), include_str!(concat!("../assets/guia/web/img/", $name, ".svg")))),*]
-    };
-}
-
-const WEB_FIGURES: [(&str, &str); 11] = svgs!(
-    "fig01_fluxo",
-    "fig02_reta_4a20",
-    "fig03_reta_bipolar",
-    "fig04_erro_scale",
-    "fig05_bias_scale",
-    "fig06_grupo16",
-    "fig07_mapa_blocos",
-    "fig08_ex1",
-    "fig09_ex2",
-    "fig10_ex3",
-    "fig11_ex4",
-);
 
 /// Writes guia_web.html and img/*.svg into `dir` (rewritten every time, so a newer app version replaces them) and
 /// returns the page path, for Ajuda > Guia no navegador.
@@ -73,10 +57,6 @@ pub fn file_url(path: &std::path::Path) -> String {
 
 pub fn guide() -> Value {
     serde_json::from_str(GUIDE_JSON).expect("guia.json is valid JSON (tested)")
-}
-
-pub fn figure(png2x: &str) -> Option<&'static [u8]> {
-    FIGURES.iter().find(|(path, _)| *path == png2x).map(|(_, bytes)| *bytes)
 }
 
 /// Column widths (px) of a guide table `width` px wide, from each column's (longest text, longest word) in chars,
@@ -193,7 +173,8 @@ mod tests {
             assert!(known.contains(&kind), "unknown block {kind}");
             if kind == "image" {
                 let png2x = block["png2x"].as_str().unwrap();
-                let bytes = figure(png2x).unwrap_or_else(|| panic!("{png2x} not embedded"));
+                let bytes = FIGURES.iter().find(|(path, _)| *path == png2x).map(|(_, b)| *b);
+                let bytes = bytes.unwrap_or_else(|| panic!("{png2x} not embedded"));
                 assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "{png2x}");
                 assert!(block["width"].as_f64().unwrap() > 0. && block["height"].as_f64().unwrap() > 0.);
                 let png = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -7,7 +7,7 @@ use gpui::{
     App, Bounds, ClipboardItem, Context, CursorStyle, ElementId, ElementInputHandler, Entity, EntityInputHandler,
     EventEmitter, FocusHandle, Focusable, GlobalElementId, KeyBinding, LayoutId, MouseButton, MouseDownEvent,
     MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Point, ShapedLine, SharedString, Style, TextRun, UTF16Selection,
-    UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative, rgb, rgba, size,
+    UnderlineStyle, Window, actions, div, fill, point, prelude::*, px, relative, rgb, size,
 };
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -49,6 +49,33 @@ pub fn bind_keys(cx: &mut App) {
     ]);
 }
 
+/// Clipboard text as one line: without the final line break of a copied cell ("123\r\n" from Excel) and with
+/// the other breaks as spaces.
+fn paste_text(text: &str) -> String {
+    text.trim_end_matches(['\r', '\n']).replace(['\r', '\n'], " ")
+}
+
+/// Byte offset in `text` of the UTF-16 offset `utf16` (the platform IME counts in UTF-16), at most its length.
+fn utf8_offset(text: &str, utf16: usize) -> usize {
+    let mut units = 0;
+    text.char_indices()
+        .find_map(|(i, c)| {
+            let at = (units >= utf16).then_some(i);
+            units += c.len_utf16();
+            at
+        })
+        .unwrap_or(text.len())
+}
+
+/// Selection after an IME composition put `new_text` at byte `start`: `selected` (UTF-16, inside `new_text`) from
+/// its start, never past its end; without one, the caret after it. GPUI's example added the end of the replaced
+/// range and could select past the text, so a copy sliced out of bounds and closed the app.
+fn composed_selection(start: usize, new_text: &str, selected: Option<Range<usize>>) -> Range<usize> {
+    selected.map_or(start + new_text.len()..start + new_text.len(), |r| {
+        start + utf8_offset(new_text, r.start)..start + utf8_offset(new_text, r.end)
+    })
+}
+
 /// Emitted when the user changes the text (not by set_text).
 pub struct Changed;
 
@@ -68,6 +95,10 @@ pub struct TextInput {
     read_only: bool,
     /// Result box: border twice as thick (owner 19/11), same height as the other fields.
     pub strong: bool,
+    /// Gray hint shown while the field is empty ("Buscar na tabela").
+    pub placeholder: SharedString,
+    /// A "×" at the right while there is text: a click empties the field (the search field, as the Python app).
+    pub clearable: bool,
 }
 
 impl EventEmitter<Changed> for TextInput {}
@@ -86,7 +117,15 @@ impl TextInput {
             is_selecting: false,
             read_only: false,
             strong: false,
+            placeholder: SharedString::default(),
+            clearable: false,
         }
+    }
+
+    /// The "×" of a clearable field: empty it as if the user deleted the text.
+    fn clear(&mut self, cx: &mut Context<Self>) {
+        self.set_text("", cx);
+        cx.emit(Changed);
     }
 
     /// A result field: selectable and copyable (Ctrl+A, Ctrl+C), never edited.
@@ -98,13 +137,14 @@ impl TextInput {
         }
     }
 
+    /// The selected text, None when nothing is selected.
+    fn selected(&self) -> Option<&str> {
+        (!self.selected_range.is_empty()).then(|| &self.content[self.selected_range.clone()])
+    }
+
     /// The selected text, or all of it when nothing is selected.
     pub fn copy_text(&self) -> String {
-        if self.selected_range.is_empty() {
-            self.content.to_string()
-        } else {
-            self.content[self.selected_range.clone()].to_string()
-        }
+        self.selected().unwrap_or(&self.content).to_string()
     }
 
     pub fn is_focused(&self, window: &Window) -> bool {
@@ -150,8 +190,7 @@ impl TextInput {
     }
 
     fn select_all(&mut self, _: &SelectAll, _: &mut Window, cx: &mut Context<Self>) {
-        self.move_to(0, cx);
-        self.select_to(self.content.len(), cx)
+        self.select_all_text(cx)
     }
 
     fn home(&mut self, _: &Home, _: &mut Window, cx: &mut Context<Self>) {
@@ -201,27 +240,28 @@ impl TextInput {
 
     fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-            self.replace_text_in_range(None, &text.replace('\n', " "), window, cx);
+            self.replace_text_in_range(None, &paste_text(&text), window, cx);
         }
     }
 
+    /// Enter: Submitted; a read-only field passes it on (the OK of the display warning, as a Qt dialog).
     fn enter(&mut self, _: &Enter, _: &mut Window, cx: &mut Context<Self>) {
-        cx.emit(Submitted);
+        if self.read_only {
+            cx.propagate();
+        } else {
+            cx.emit(Submitted);
+        }
     }
 
     fn copy(&mut self, _: &Copy, _: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
-            cx.write_to_clipboard(ClipboardItem::new_string(
-                self.content[self.selected_range.clone()].to_string(),
-            ));
+        if let Some(text) = self.selected() {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
         }
     }
 
     fn cut(&mut self, _: &Cut, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.selected_range.is_empty() {
-            cx.write_to_clipboard(ClipboardItem::new_string(
-                self.content[self.selected_range.clone()].to_string(),
-            ));
+        if let Some(text) = self.selected() {
+            cx.write_to_clipboard(ClipboardItem::new_string(text.to_string()));
             self.replace_text_in_range(None, "", window, cx)
         }
     }
@@ -269,16 +309,15 @@ impl TextInput {
     }
 
     fn offset_from_utf16(&self, offset: usize) -> usize {
-        let mut utf8_offset = 0;
-        let mut utf16_count = 0;
-        for ch in self.content.chars() {
-            if utf16_count >= offset {
-                break;
-            }
-            utf16_count += ch.len_utf16();
-            utf8_offset += ch.len_utf8();
-        }
-        utf8_offset
+        utf8_offset(&self.content, offset)
+    }
+
+    /// The text range that typing or an IME composition replaces: the given one, else the marked, else the selection.
+    fn edit_range(&self, range_utf16: Option<Range<usize>>) -> Range<usize> {
+        range_utf16
+            .map(|r| self.range_from_utf16(&r))
+            .or(self.marked_range.clone())
+            .unwrap_or(self.selected_range.clone())
     }
 
     fn offset_to_utf16(&self, offset: usize) -> usize {
@@ -362,11 +401,7 @@ impl EntityInputHandler for TextInput {
         if self.read_only {
             return;
         }
-        let range = range_utf16
-            .as_ref()
-            .map(|range_utf16| self.range_from_utf16(range_utf16))
-            .or(self.marked_range.clone())
-            .unwrap_or(self.selected_range.clone());
+        let range = self.edit_range(range_utf16);
         self.content = (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..]).into();
         self.selected_range = range.start + new_text.len()..range.start + new_text.len();
         self.marked_range.take();
@@ -385,18 +420,10 @@ impl EntityInputHandler for TextInput {
         if self.read_only {
             return;
         }
-        let range = range_utf16
-            .as_ref()
-            .map(|range_utf16| self.range_from_utf16(range_utf16))
-            .or(self.marked_range.clone())
-            .unwrap_or(self.selected_range.clone());
+        let range = self.edit_range(range_utf16);
         self.content = (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..]).into();
         self.marked_range = (!new_text.is_empty()).then(|| range.start..range.start + new_text.len());
-        self.selected_range = new_selected_range_utf16
-            .as_ref()
-            .map(|range_utf16| self.range_from_utf16(range_utf16))
-            .map(|new_range| new_range.start + range.start..new_range.end + range.end)
-            .unwrap_or_else(|| range.start + new_text.len()..range.start + new_text.len());
+        self.selected_range = composed_selection(range.start, new_text, new_selected_range_utf16);
         cx.emit(Changed);
         cx.notify();
     }
@@ -435,6 +462,8 @@ struct TextElement {
 
 struct PrepaintState {
     line: Option<ShapedLine>,
+    /// The placeholder, painted while the field is empty (never used for the caret or the mouse).
+    hint: Option<ShapedLine>,
     cursor: Option<PaintQuad>,
     selection: Option<PaintQuad>,
 }
@@ -521,8 +550,24 @@ impl Element for TextElement {
             vec![run]
         };
         let font_size = style.font_size.to_pixels(window.rem_size());
+        let hint = (content.is_empty() && !input.placeholder.is_empty()).then(|| {
+            let placeholder = input.placeholder.clone();
+            let run = TextRun {
+                len: placeholder.len(),
+                font: style.font(),
+                color: rgb(nmr5_rtu_bitbyte_rust::theme::palette().muted).into(),
+                background_color: None,
+                underline: None,
+                strikethrough: None,
+            };
+            window.text_system().shape_line(placeholder, font_size, &[run], None)
+        });
         let line = window.text_system().shape_line(content, font_size, &runs, None);
         let cursor_pos = line.x_for_index(cursor);
+        // Cursor in the field's text color and selection in the theme's selection color (a fixed blue was about 2:1
+        // on the dark themes), as Qt does.
+        let caret = style.color;
+        let selected = rgb(nmr5_rtu_bitbyte_rust::theme::palette().selected);
         let (selection, cursor) = if selected_range.is_empty() {
             (
                 None,
@@ -531,7 +576,7 @@ impl Element for TextElement {
                         point(bounds.left() + cursor_pos, bounds.top()),
                         size(px(2.), bounds.bottom() - bounds.top()),
                     ),
-                    gpui::blue(),
+                    caret,
                 )),
             )
         } else {
@@ -541,13 +586,14 @@ impl Element for TextElement {
                         point(bounds.left() + line.x_for_index(selected_range.start), bounds.top()),
                         point(bounds.left() + line.x_for_index(selected_range.end), bounds.bottom()),
                     ),
-                    rgba(0x3311ff30),
+                    selected,
                 )),
                 None,
             )
         };
         PrepaintState {
             line: Some(line),
+            hint,
             cursor,
             selection,
         }
@@ -570,6 +616,9 @@ impl Element for TextElement {
         }
         let Some(line) = prepaint.line.take() else { return };
         // A failed paint only loses this frame's text; the next frame repaints it.
+        if let Some(hint) = prepaint.hint.take() {
+            hint.paint(bounds.origin, window.line_height(), window, cx).ok();
+        }
         line.paint(bounds.origin, window.line_height(), window, cx).ok();
         if focus_handle.is_focused(window)
             && !self.input.read(cx).read_only
@@ -587,6 +636,7 @@ impl Element for TextElement {
 impl Render for TextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let focused = self.focus_handle.is_focused(window);
+        let colors = nmr5_rtu_bitbyte_rust::theme::palette();
         div()
             .flex()
             .key_context("TextInput")
@@ -613,16 +663,67 @@ impl Render for TextInput {
             .px_2()
             // The thicker border takes 1 px of the padding on each side, so the box keeps its height.
             .py(px(if self.strong { 3. } else { 4. }))
-            .bg(rgb(if self.read_only { 0xf6f7f9 } else { 0xffffff }))
+            .bg(rgb(if self.read_only { colors.field_ro } else { colors.field }))
             .map(|d| if self.strong { d.border_2() } else { d.border_1() })
-            .border_color(if focused { rgb(0x2563eb) } else { rgb(0xb8c0cc) })
+            .border_color(rgb(if focused { colors.focus } else { colors.field_border }))
             .rounded_sm()
-            .child(TextElement { input: cx.entity() })
+            .child(div().flex_1().min_w_0().child(TextElement { input: cx.entity() }))
+            .when(self.clearable && !self.content.is_empty(), |d| {
+                d.child(
+                    div()
+                        .id("clear")
+                        .pl_2()
+                        .text_color(rgb(colors.muted))
+                        .cursor_pointer()
+                        .child("\u{d7}")
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(|this, _, _, cx| {
+                                // Not a click in the text (that would move the caret).
+                                cx.stop_propagation();
+                                this.clear(cx);
+                            }),
+                        ),
+                )
+            })
     }
 }
 
 impl Focusable for TextInput {
     fn focus_handle(&self, _: &App) -> FocusHandle {
         self.focus_handle.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{composed_selection, paste_text, utf8_offset};
+
+    #[test]
+    fn pasted_text_is_one_line_without_carriage_returns() {
+        assert_eq!(paste_text("123\r\n"), "123");
+        assert_eq!(paste_text("1\r\n2"), "1  2");
+        assert_eq!(paste_text("UTR501\tCasa\n"), "UTR501\tCasa");
+    }
+
+    // The case that closed the app: "ab" with "b" marked (1..2), the IME sends "bc" selecting 2..2 of it. The text is
+    // now "abc" (3 bytes); GPUI's example gave 3..4 and the next copy sliced past the end.
+    #[test]
+    fn ime_selection_stays_inside_the_composed_text() {
+        assert_eq!(composed_selection(1, "bc", Some(2..2)), 3..3);
+        assert_eq!(composed_selection(1, "bc", Some(0..1)), 1..2);
+        assert_eq!(composed_selection(1, "bc", None), 3..3);
+        // "ç" is 2 bytes and 1 UTF-16 unit: the selection after it lands on a char boundary.
+        assert_eq!(composed_selection(0, "çc", Some(1..2)), 2..3);
+    }
+
+    #[test]
+    fn ime_offsets_stay_inside_the_text() {
+        // "ç" is 2 bytes and 1 UTF-16 unit; "𝄞" 4 bytes and 2 units.
+        assert_eq!(utf8_offset("aç𝄞b", 0), 0);
+        assert_eq!(utf8_offset("aç𝄞b", 2), 3);
+        assert_eq!(utf8_offset("aç𝄞b", 4), 7);
+        assert_eq!(utf8_offset("bc", 2), 2);
+        assert_eq!(utf8_offset("bc", 9), 2);
     }
 }

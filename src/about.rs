@@ -1,77 +1,63 @@
-//! Ajuda > Sobre: own window, so the GitHub and GitLab links can be clicked.
+//! Ajuda > Sobre: own window, so the GitHub and GitLab links can be clicked; OK, Enter or Esc closes it.
 
-use gpui::{
-    App, Bounds, Context, FontWeight, SharedString, Window, WindowBounds, WindowHandle, WindowOptions, div, prelude::*,
-    px, rgb, size,
-};
+use gpui::{App, Context, FocusHandle, FontWeight, Window, WindowHandle, div, prelude::*, px, rgb};
 use nmr5_rtu_bitbyte_rust as app;
 
-use crate::{ACCENT, BORDER, MUTED, TEXT};
+use crate::p;
 
-pub struct AboutView;
+/// Name of the window and of its Ajuda entry.
+pub const NAME: &str = "Sobre";
 
-/// Opens Sobre, or brings the open one to the front.
-pub fn open(existing: Option<WindowHandle<AboutView>>, cx: &mut App) -> WindowHandle<AboutView> {
-    if let Some(handle) = existing
-        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
-    {
-        return handle;
-    }
-    let bounds = Bounds::centered(None, size(px(560.), px(412.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions {
-            title: Some("Sobre - NMR5 RTU BitByte".into()),
-            ..Default::default()
-        }),
-        is_resizable: false,
-        is_minimizable: false,
-        ..Default::default()
-    };
-    cx.open_window(options, |_, cx| cx.new(|_| AboutView))
-        .expect("open the About window")
+pub struct AboutView {
+    focus: FocusHandle,
 }
 
-fn link(name: &'static str, url: &'static str) -> impl IntoElement {
+/// Opens Sobre, or brings the open one to the front.
+pub fn open(existing: Option<WindowHandle<AboutView>>, cx: &mut App) -> Option<WindowHandle<AboutView>> {
+    crate::reuse(existing, cx).or_else(|| {
+        // 600 px: "Versão 2.0.0 - commit <40 hex digits> - <date>" takes about 520 of the 560 px inside (at 560 px
+        // the wider digits of some hashes wrapped the date; only a hash of the widest digit alone would still wrap).
+        let options = crate::window_options(NAME, 600., 412., true, false, cx);
+        let opened = cx.open_window(options, |window, cx| {
+            let view = cx.new(|cx| AboutView {
+                focus: cx.focus_handle(),
+            });
+            // Enter and Esc work at once, as in a dialog.
+            window.focus(&view.read(cx).focus);
+            view
+        });
+        crate::opened(NAME, opened)
+    })
+}
+
+/// "GitHub  <url>": the name in the muted color, the address a link.
+fn repository(name: &'static str, url: &'static str) -> impl IntoElement {
     div()
         .flex()
         .gap_2()
-        .child(div().w(px(60.)).text_color(rgb(MUTED)).child(name))
-        .child(
-            div()
-                .id(SharedString::from(url))
-                .text_color(rgb(ACCENT))
-                .underline()
-                .cursor_pointer()
-                .child(url)
-                .on_click(move |_, _, cx| cx.open_url(url)),
-        )
+        .child(div().w(px(60.)).text_color(rgb(p().muted)).child(name))
+        .child(crate::link(url, url))
 }
 
 impl Render for AboutView {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
+        crate::dialog_root()
+            .key_context("Dialog")
+            .track_focus(&self.focus)
+            .on_action(|_: &crate::Dismiss, window, _| window.remove_window())
             .gap_2()
-            .p_5()
-            .bg(rgb(0xffffff))
-            .text_color(rgb(TEXT))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
             .child(
                 div()
                     .text_size(px(20.))
                     .font_weight(FontWeight::BOLD)
-                    .child(app::APP_TITLE),
+                    .child(app::app_title()),
             )
             .child(div().font_weight(FontWeight::SEMIBOLD).child(format!(
                 "Versão {} - {}",
                 app::APP_VERSION,
                 app::build_label()
             )))
-            .child(div().text_color(rgb(MUTED)).child(app::APP_FUNCTION))
+            .child(div().text_color(rgb(p().muted)).child(app::APP_FUNCTION))
             .child(
                 div()
                     .mt_2()
@@ -84,22 +70,15 @@ impl Render for AboutView {
                     .mt_2()
                     .pt_2()
                     .border_t_1()
-                    .border_color(rgb(BORDER))
+                    .border_color(rgb(p().line))
                     .child("Código"),
             )
-            .child(link("GitHub", app::GITHUB_URL))
-            .child(link("GitLab", app::GITLAB_URL))
+            .child(repository("GitHub", app::GITHUB_URL))
+            .child(repository("GitLab", app::GITLAB_URL))
             .child(
                 div().flex().justify_end().mt_3().child(
-                    div()
-                        .id("about-ok")
+                    crate::button(p(), "about-ok".into(), "OK", true)
                         .px_5()
-                        .py_1()
-                        .rounded_sm()
-                        .bg(rgb(ACCENT))
-                        .text_color(rgb(0xffffff))
-                        .cursor_pointer()
-                        .child("OK")
                         .on_click(|_, window, _| window.remove_window()),
                 ),
             )

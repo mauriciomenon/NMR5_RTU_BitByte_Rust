@@ -1,5 +1,8 @@
 //! UTR, channel/protocol and cable tables: the same data/*.csv files the Python app ships, built into the exe.
 
+use std::cmp::Ordering;
+use std::collections::HashSet;
+
 pub const RTU_HEADERS: [&str; 8] = [
     "UTR",
     "SOM",
@@ -32,7 +35,7 @@ pub const CABLE_HEADERS: [&str; 6] = ["Cor", "P&B", "Par", "Fio", "Anilha", "Cor
 pub const CABLE_TITLE: &str = "Código e Cores dos Cabos de UTRs (6006-DC-7199-E R1)";
 /// Columns of the cable table that hold a color name (Cor, P&B, Cor Anilha): a small square of the color comes
 /// before it.
-pub const CABLE_COLOR_COLUMNS: [usize; 3] = [0, 1, 5];
+pub const CABLE_COLOR_COLUMNS: [usize; 3] = [0, 1, CABLE_RING_COLOR];
 
 /// Sober tone of a cable color name, for the square beside it (owner 19/11: few, serious colors).
 pub fn color_swatch(name: &str) -> Option<u32> {
@@ -103,11 +106,31 @@ pub fn cable_rows() -> Rows {
 /// Channel columns on screen: IP and Porta leave the table and become the hover text of their rows.
 pub const CHANNEL_SHOWN: usize = 8;
 
-/// Hover text of a channel row with an IEC 104 address (UTR506, UTR506-1), None for serial rows.
-pub fn channel_tip(row: &[String]) -> Option<String> {
-    let (ip, port) = (row.get(8)?, row.get(9)?);
-    (!ip.is_empty()).then(|| format!("IEC 104 (TCP): IP {ip}, porta {port}"))
+/// After a value that a note under the table explains (the IEC 104 UTRs): on screen only, never copied.
+pub const NOTE_MARK: char = '*';
+
+/// (IP, port) of a channel row with an IEC 104 address (UTR506, UTR506-1), None for serial rows.
+pub fn channel_address(row: &[String]) -> Option<(&str, &str)> {
+    let (ip, port) = (row.get(CHANNEL_SHOWN)?, row.get(CHANNEL_SHOWN + 1)?);
+    (!ip.is_empty()).then_some((ip.as_str(), port.as_str()))
 }
+
+/// Hover text of a channel row with an IEC 104 address.
+pub fn channel_tip((ip, port): (&str, &str)) -> String {
+    format!("IEC 104 (TCP): IP {ip}, porta {port}")
+}
+
+/// Entries of the copy menus (right click, Editar), the same in the five apps.
+pub const COPY: &str = "Copiar";
+pub const COPY_VALUE: &str = "Copiar valor";
+pub const COPY_ROW: &str = "Copiar linha";
+pub const COPY_TABLE: &str = "Copiar tabela";
+pub const COPY_HEADER: &str = "Copiar cabeçalho";
+pub const COPY_ADDRESS: &str = "Copiar IP e porta";
+
+/// Line end of copied text: the system's, the one its spreadsheets and editors expect (as the Python os.linesep;
+/// GPUI and Qt put the text on the clipboard as is).
+pub const LINE_END: &str = if cfg!(windows) { "\r\n" } else { "\n" };
 
 /// Tab-separated lines (Excel pastes them as cells). Tabs and line breaks inside a cell become spaces.
 pub fn tsv<'a>(rows: impl IntoIterator<Item = &'a [String]>) -> String {
@@ -119,18 +142,42 @@ pub fn tsv<'a>(rows: impl IntoIterator<Item = &'a [String]>) -> String {
                 .join("\t")
         })
         .collect::<Vec<_>>()
-        .join("\r\n")
+        .join(LINE_END)
 }
 
+/// The cells (row, column) of `rows` laid out by row, as the Python app copies the cells "Ir" marked: one line per
+/// row, its cells tab-separated, in table order.
+pub fn cells_tsv(rows: &[Vec<String>], cells: &HashSet<(usize, usize)>) -> String {
+    let mut marks: Vec<(usize, usize)> = cells.iter().copied().collect();
+    marks.sort_unstable();
+    let lines: Rows = marks
+        .chunk_by(|a, b| a.0 == b.0)
+        .map(|line| line.iter().map(|&(r, c)| rows[r][c].clone()).collect())
+        .collect();
+    tsv(lines.iter().map(Vec::as_slice))
+}
+
+/// Marks of a cable group row, closed and open, before its Par value: on screen only, never copied (as the Python
+/// CABLE_GROUP_CLOSED/OPEN).
+pub const CABLE_GROUP_CLOSED: &str = "\u{25b8}";
+pub const CABLE_GROUP_OPEN: &str = "\u{25be}";
+/// Hover text of a group row, closed and open; a click, Enter or Espaço toggles it.
+pub const CABLE_GROUP_TIPS: [&str; 2] = ["Abrir os 9 condutores do grupo", "Fechar o grupo"];
+/// Columns of a cable row read by the group rules (Par, Fio, Anilha, Cor Anilha).
+pub const CABLE_PAIR: usize = 2;
+pub const CABLE_WIRE: usize = 3;
+pub const CABLE_RING: usize = 4;
+pub const CABLE_RING_COLOR: usize = 5;
+
 pub fn is_cable_group(row: &[String]) -> bool {
-    CABLE_GROUP_RINGS.contains(&row[5].as_str())
+    CABLE_GROUP_RINGS.contains(&row[CABLE_RING_COLOR].as_str())
 }
 
 /// The 9 conductor rows of a Laranja/Violeta group, as in document 6006-DC-7199-E: colors repeat the first
 /// 9 (Rosa) rows; pairs and wires count from the first of the group ranges ("17-20", "51-59").
 pub fn cable_group_rows(cables: &Rows, group: &[String]) -> Rows {
     let first = |s: &str| s.split('-').next().and_then(|p| p.parse::<u32>().ok()).unwrap_or(0);
-    let (first_pair, first_wire) = (first(&group[2]), first(&group[3]));
+    let (first_pair, first_wire) = (first(&group[CABLE_PAIR]), first(&group[CABLE_WIRE]));
     cables[..9]
         .iter()
         .enumerate()
@@ -140,16 +187,70 @@ pub fn cable_group_rows(cables: &Rows, group: &[String]) -> Rows {
             } else {
                 (first_pair + i as u32 / 2).to_string()
             };
-            vec![
+            let mut conductor = vec![
                 row[0].clone(),
                 row[1].clone(),
                 pair,
                 format!("{:02}", first_wire + i as u32),
-                group[4].clone(),
-                group[5].clone(),
-            ]
+            ];
+            conductor.extend_from_slice(&group[CABLE_RING..]);
+            conductor
         })
         .collect()
+}
+
+/// Cable rows as shown, in the order of `sort`: group rows (with their index in `cables`) and, under an open group,
+/// its 9 conductors in their own order. A group sorts by its own values and its conductors follow it both ways.
+pub fn cable_shown(cables: &Rows, sort: Option<Sort>, open: &HashSet<usize>) -> Vec<(Option<usize>, Vec<String>)> {
+    let mut shown = Vec::new();
+    for i in sorted(cables, sort) {
+        let row = &cables[i];
+        shown.push((is_cable_group(row).then_some(i), row.clone()));
+        if open.contains(&i) {
+            shown.extend(cable_group_rows(cables, row).into_iter().map(|r| (None, r)));
+        }
+    }
+    shown
+}
+
+/// A table sorted by a click on a header: the column and its direction.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Sort {
+    pub col: usize,
+    pub descending: bool,
+}
+
+/// Value of a number cell: ASCII digits, sign, point and exponent only (f64 alone also takes "inf" and "nan").
+fn number(cell: &str) -> Option<f64> {
+    cell.bytes()
+        .all(|b| b.is_ascii_digit() || b"+-.e".contains(&b))
+        .then(|| cell.parse().ok())
+        .flatten()
+}
+
+/// Order of two cells, as the Python app's sort_key: numbers (decimal comma or point, "127,6") first, by value;
+/// then text, ignoring case.
+pub fn compare_cells(a: &str, b: &str) -> Ordering {
+    let number = |s: &str| number(&s.trim().replace(',', "."));
+    match (number(a), number(b)) {
+        (Some(x), Some(y)) => x.total_cmp(&y),
+        (Some(_), None) => Ordering::Less,
+        (None, Some(_)) => Ordering::Greater,
+        (None, None) => a.trim().to_lowercase().cmp(&b.trim().to_lowercase()),
+    }
+}
+
+/// Indexes of `rows` in the order of `sort` (the data order without one). Stable both ways: equal cells keep the
+/// data order.
+pub fn sorted(rows: &[Vec<String>], sort: Option<Sort>) -> Vec<usize> {
+    let mut order: Vec<usize> = (0..rows.len()).collect();
+    if let Some(Sort { col, descending }) = sort {
+        order.sort_by(|&a, &b| {
+            let o = compare_cells(&rows[a][col], &rows[b][col]);
+            if descending { o.reverse() } else { o }
+        });
+    }
+    order
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -189,12 +290,11 @@ pub fn cell_kind(cell: &str) -> CellKind {
         .strip_prefix("0x")
         .is_some_and(|h| !h.is_empty() && h.bytes().all(|b| b.is_ascii_hexdigit()));
     let ip = cell.split('.').count() == 4 && cell.split('.').all(digits);
-    // f64 also parses "inf" and "nan": only digits, sign, point and exponent count as a number.
-    let number = cell.bytes().all(|b| b.is_ascii_digit() || b"+-.e".contains(&b)) && cell.parse::<f64>().is_ok();
     match cell {
         "" | "-" | "--" => CellKind::Empty,
         _ if range || hex || ip => CellKind::Code,
-        _ if number => CellKind::Number,
+        // A decimal comma ("127,6") is text here; sorting reads it as a number.
+        _ if number(cell).is_some() => CellKind::Number,
         _ => CellKind::Text,
     }
 }
@@ -210,13 +310,16 @@ mod tests {
     #[test]
     fn tsv_pastes_as_cells() {
         let rows = [row(&["UTR501", "1"]), row(&["a\tb", "c\nd"])];
-        assert_eq!(tsv(rows.iter().map(Vec::as_slice)), "UTR501\t1\r\na b\tc d");
+        assert_eq!(
+            tsv(rows.iter().map(Vec::as_slice)),
+            format!("UTR501\t1{LINE_END}a b\tc d")
+        );
     }
 
     #[test]
     fn only_the_iec_104_rows_get_an_address_tip() {
         let rows = channel_rows();
-        let tips: Vec<String> = rows.iter().filter_map(|r| channel_tip(r)).collect();
+        let tips: Vec<String> = rows.iter().filter_map(|r| channel_address(r)).map(channel_tip).collect();
         assert_eq!(
             tips,
             [
@@ -255,15 +358,11 @@ mod tests {
     }
 
     #[test]
-    fn channel_notes_text() {
-        assert_eq!(
-            CHANNEL_NOTES[1],
-            "Obs. UTR-506 e UTR-506-1 utilizam o protocolo IEC 60870-5-104 atualmente."
-        );
+    fn the_note_mark_is_on_the_rows_of_the_note() {
         // The "*" of the table marks exactly the rows the note is about (the IEC 104 ones).
         let marked: Vec<String> = channel_rows()
             .into_iter()
-            .filter(|r| channel_tip(r).is_some())
+            .filter(|r| channel_address(r).is_some())
             .map(|r| r[0].clone())
             .collect();
         assert_eq!(marked, ["UTR506", "UTR506-1"]);
@@ -300,9 +399,10 @@ mod tests {
         let ch = channel_rows();
         assert_eq!(ch.len(), 66);
         assert!(ch.iter().all(|r| r.len() == CHANNEL_HEADERS.len()));
+        // Same UTRs and Logic, in the same order, as the UTR table.
         assert_eq!(
-            ch.iter().map(|r| &r[0]).collect::<Vec<_>>(),
-            rtu_rows().iter().map(|r| &r[0]).collect::<Vec<_>>()
+            ch.iter().map(|r| (&r[0], &r[1])).collect::<Vec<_>>(),
+            rtu_rows().iter().map(|r| (&r[0], &r[2])).collect::<Vec<_>>()
         );
         let by = |u: &str| ch.iter().find(|r| r[0] == u).unwrap().clone();
         assert_eq!(
@@ -367,6 +467,70 @@ mod tests {
         // Same rule gives the Rosa rows the document prints one by one.
         let rosa_group = row(&["-", "-", "1-4", "11-19", "I", "Rosa"]);
         assert_eq!(cable_group_rows(&cables, &rosa_group), cables[..9].to_vec());
+    }
+
+    #[test]
+    fn sort_puts_numbers_first_by_value_then_text_ignoring_case() {
+        let by = |col, descending| Some(Sort { col, descending });
+        let rows: Rows = ["b", "127,6", "-", "A", "124", "10.5", "utr5", "132"]
+            .map(|c| row(&[c]))
+            .to_vec();
+        let texts = |order: Vec<usize>| -> Vec<String> { order.into_iter().map(|i| rows[i][0].clone()).collect() };
+        let ascending = ["10.5", "124", "127,6", "132", "-", "A", "b", "utr5"];
+        assert_eq!(texts(sorted(&rows, by(0, false))), ascending);
+        assert_eq!(
+            texts(sorted(&rows, by(0, true))),
+            ascending.into_iter().rev().collect::<Vec<_>>()
+        );
+        assert_eq!(sorted(&rows, None), (0..rows.len()).collect::<Vec<_>>());
+        // Stable both ways: "1,0" = "1" and "x" = "X" keep their data order.
+        let ties: Rows = ["x", "1,0", "X", "1"].map(|c| row(&[c])).to_vec();
+        assert_eq!(sorted(&ties, by(0, false)), [1, 3, 0, 2]);
+        assert_eq!(sorted(&ties, by(0, true)), [0, 2, 1, 3]);
+        // Cota [m] of the UTR table, as the Python test: by value (127,6 between 124 and 132), then "-".
+        let rtu = rtu_rows();
+        let cotas: Vec<&str> = sorted(&rtu, by(6, false))
+            .into_iter()
+            .map(|i| rtu[i][6].as_str())
+            .collect();
+        let values: Vec<f64> = cotas.iter().map_while(|c| c.replace(',', ".").parse().ok()).collect();
+        assert!(values.is_sorted() && values.contains(&127.6), "{cotas:?}");
+        assert!(cotas[values.len()..].iter().all(|c| *c == "-"), "{cotas:?}");
+    }
+
+    #[test]
+    fn open_cable_groups_stay_together_when_sorted() {
+        let cables = cable_rows();
+        let groups = [("51-59", 51), ("91-99", 91), ("01-09", 1)];
+        let open: HashSet<usize> = (0..cables.len())
+            .filter(|&i| groups.iter().any(|(wires, _)| cables[i][3] == *wires))
+            .collect();
+        for col in [0, 2, 3, 5] {
+            for descending in [false, true] {
+                let shown = cable_shown(&cables, Some(Sort { col, descending }), &open);
+                assert_eq!(shown.len(), 42 + 27);
+                let wires: Vec<&str> = shown.iter().map(|(_, r)| r[3].as_str()).collect();
+                for (group, first) in groups {
+                    let start = wires.iter().position(|w| *w == group).unwrap();
+                    let conductors: Vec<String> = (first..first + 9).map(|n| format!("{n:02}")).collect();
+                    assert_eq!(
+                        wires[start + 1..start + 10],
+                        conductors,
+                        "col {col}, descending {descending}"
+                    );
+                }
+                // Group rows sort by their own values among the other rows (conductors aside).
+                let tops: Vec<&str> = shown
+                    .iter()
+                    .filter(|(group, r)| group.is_some() || !is_cable_group(r))
+                    .map(|(_, r)| r[col].as_str())
+                    .collect();
+                assert!(tops.is_sorted_by(|a, b| {
+                    let o = compare_cells(a, b);
+                    if descending { o.is_ge() } else { o.is_le() }
+                }));
+            }
+        }
     }
 
     #[test]

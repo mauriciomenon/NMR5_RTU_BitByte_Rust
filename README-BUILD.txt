@@ -12,8 +12,8 @@ Nomes: todo produto comeca com nmr5-rtu-bitbyte-rust; a janela se chama "NMR5 RT
   anteriores ficam intactos em dist\.
 - Commite antes. Com alteracao nao commitada o comando para (codigo 2) e mostra os arquivos. Ele imprime
   "Source: <tag>-<n>-g<commit>" (ou o commit); o commit completo e a data UTC vao para o exe e Ajuda > Sobre
-  mostra "Versão 1.0.0 - commit <hash completo> - AAAA-MM-DD". Fora do comando oficial (cargo run) o Sobre diz
-  "Versão 1.0.0 - dev".
+  mostra "Versão 2.0.0 - commit <hash completo> - AAAA-MM-DD". Fora do comando oficial (cargo run) o Sobre diz
+  "Versão 2.0.0 - dev".
 - Caminhos neutros: o comando passa --remap-path-prefix (pasta do usuario, ~/.cargo, ~/.rustup e a pasta do
   repo) e, no Windows, /PDBALTPATH:%_PDB% ao linker; o binario nao guarda C:\Users\<usuario> nem
   /home/<usuario>, e o comando falha (codigo 1) se achar um desses caminhos nele.
@@ -116,7 +116,7 @@ Intermediarios: target\<os>-<arch>\ (cargo) e dist\.stage\ (montagem, apagada no
 
 5. DESENVOLVIMENTO
 ------------------
-  cargo test --release --lib     testes da logica (sem GPUI na logica; nao abre janela)
+  cargo test --release           todos os testes (logica da lib e funcoes puras do binario; nao abre janela)
   cargo run --release            abre o app ("build dev" no Sobre)
   cargo run --release -- --tab 3 abre na aba 3 (0 calculadora, 1 conversor, 2 UTRs, 3 canais, 4 cabos)
   cargo run --release -- --tab 1 --bitbyt 36086   conversor ja com BITBYT 36086 -> PNTNO (--pntno N: o inverso)

@@ -1,76 +1,54 @@
 //! Warning at start (Linux, Wayland used as fallback): 3 short lines, the install command in a selectable field with
-//! "Copiar", a clickable "Ajuda" (opens the browser) and OK.
+//! "Copiar", a clickable "Ajuda" (opens the browser) and OK; Enter or Esc closes it.
 
-use gpui::{
-    App, Bounds, ClipboardItem, Context, Entity, FontWeight, Window, WindowBounds, WindowOptions, div, prelude::*, px,
-    rgb, size,
-};
+use gpui::{App, ClipboardItem, Context, Entity, FocusHandle, FontWeight, Window, div, prelude::*, rgb};
 use nmr5_rtu_bitbyte_rust::display::{HELP_URL, WARNING_FIRST, WARNING_TITLE, Warning};
 
 use crate::input::TextInput;
-use crate::{ACCENT, BORDER, MUTED, TEXT, WARN};
+use crate::p;
 
 pub struct NoticeView {
     warning: Warning,
     command: Option<Entity<TextInput>>,
+    focus: FocusHandle,
 }
 
 pub fn open(warning: Warning, cx: &mut App) {
-    let bounds = Bounds::centered(None, size(px(620.), px(200.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions {
-            title: Some(format!("{WARNING_TITLE} - NMR5 RTU BitByte").into()),
-            ..Default::default()
-        }),
-        is_resizable: false,
-        is_minimizable: false,
-        app_id: Some("nmr5-rtu-bitbyte-rust".into()),
-        ..Default::default()
-    };
-    cx.open_window(options, |_, cx| {
-        cx.new(|cx| NoticeView {
-            command: warning
-                .install
-                .as_ref()
-                .map(|(_, command)| cx.new(|cx| TextInput::new(command, cx))),
+    let options = crate::window_options(WARNING_TITLE, 620., 200., true, true, cx);
+    let opened = cx.open_window(options, |window, cx| {
+        let view = cx.new(|cx| NoticeView {
+            // Selectable and copyable, not editable (Copiar copies what the field shows); a plain border, as the
+            // read-only field of the Python app, not the thicker one of a result.
+            command: warning.install.as_ref().map(|(_, command)| {
+                cx.new(|cx| {
+                    let mut input = TextInput::read_only(command, cx);
+                    input.strong = false;
+                    input
+                })
+            }),
             warning,
-        })
-    })
-    .expect("open the display warning window");
-}
-
-fn button(id: &'static str, label: &'static str, primary: bool) -> gpui::Stateful<gpui::Div> {
-    div()
-        .id(id)
-        .px_5()
-        .py_1()
-        .rounded_sm()
-        .border_1()
-        .border_color(rgb(if primary { ACCENT } else { BORDER }))
-        .bg(rgb(if primary { ACCENT } else { 0xffffff }))
-        .text_color(rgb(if primary { 0xffffff } else { TEXT }))
-        .cursor_pointer()
-        .child(label)
+            focus: cx.focus_handle(),
+        });
+        window.focus(&view.read(cx).focus);
+        view
+    });
+    // The warning is already on stderr and in the log: a window that does not open loses nothing.
+    crate::opened(WARNING_TITLE, opened);
 }
 
 impl Render for NoticeView {
     fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
         let install = self.warning.install.as_ref().zip(self.command.clone());
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
+        crate::dialog_root()
+            .key_context("Dialog")
+            .track_focus(&self.focus)
+            .on_action(|_: &crate::Dismiss, window, _| window.remove_window())
             .gap_2()
-            .p_5()
-            .bg(rgb(0xffffff))
-            .text_color(rgb(TEXT))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
             .child(
+                // The theme's "outside the scale" color, as the Python app.
                 div()
                     .font_weight(FontWeight::BOLD)
-                    .text_color(rgb(WARN))
+                    .text_color(rgb(p().bad))
                     .child(WARNING_FIRST),
             )
             .child(self.warning.cause.clone())
@@ -80,12 +58,14 @@ impl Render for NoticeView {
                     .flex()
                     .gap_2()
                     .items_center()
-                    .child(div().text_color(rgb(MUTED)).child(format!("{name}:")))
+                    .child(div().text_color(rgb(p().muted)).child(format!("{name}:")))
                     .child(div().flex_1().child(input))
                     .child(
-                        button("notice-copy", "Copiar", false).on_click(move |_, _, cx| {
-                            cx.write_to_clipboard(ClipboardItem::new_string(command.clone()))
-                        }),
+                        crate::button(p(), "notice-copy".into(), "Copiar", false)
+                            .px_5()
+                            .on_click(move |_, _, cx| {
+                                cx.write_to_clipboard(ClipboardItem::new_string(command.clone()))
+                            }),
                     )
             }))
             .child(div().flex_1())
@@ -94,16 +74,12 @@ impl Render for NoticeView {
                     .flex()
                     .items_center()
                     .justify_between()
+                    .child(crate::link("Ajuda", HELP_URL))
                     .child(
-                        div()
-                            .id("notice-help")
-                            .text_color(rgb(ACCENT))
-                            .underline()
-                            .cursor_pointer()
-                            .child("Ajuda")
-                            .on_click(|_, _, cx| cx.open_url(HELP_URL)),
-                    )
-                    .child(button("notice-ok", "OK", true).on_click(|_, window, _| window.remove_window())),
+                        crate::button(p(), "notice-ok".into(), "OK", true)
+                            .px_5()
+                            .on_click(|_, window, _| window.remove_window()),
+                    ),
             )
     }
 }

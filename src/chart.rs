@@ -7,12 +7,15 @@ use std::rc::Rc;
 
 use gpui::{
     App, Bounds, ContentMask, Context, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, PathBuilder,
-    Pixels, Window, WindowBounds, WindowHandle, WindowOptions, canvas, div, fill, point, prelude::*, px, rgb, size,
+    Pixels, Window, WindowHandle, canvas, div, fill, point, prelude::*, px, rgb, size,
 };
-use nmr5_rtu_bitbyte_rust::analog::{self, Calc, Field, Polarity};
+use nmr5_rtu_bitbyte_rust::analog::{self, Calc, Field, Scaling, Status, TableRow};
+use nmr5_rtu_bitbyte_rust::layout;
 
-use crate::{ACCENT, BORDER, ERROR, MUTED, MainView, TEXT};
+use crate::{MainView, p};
 
+/// Name of the window and of its Exibir entry.
+pub const NAME: &str = "Gráfico da escala";
 /// Plot size in the chart window.
 pub const W: f32 = 760.;
 pub const H: f32 = 400.;
@@ -49,9 +52,14 @@ impl Plot {
     }
 }
 
-/// What a chart of the calculator draws; None when the scale is invalid.
+/// What a chart of the calculator draws, computed once per drawing; None when the scale is invalid.
 struct Geometry {
     plot: Plot,
+    scaling: Scaling,
+    bias: f64,
+    scale: f64,
+    /// The 5 table points.
+    rows: Vec<TableRow>,
     /// INT16 range of the transducer (0..32767 unipolar, -32768..32767 bipolar).
     range: (f64, f64),
     line: [(f64, f64); 2],
@@ -62,15 +70,12 @@ struct Geometry {
 }
 
 fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
-    let (Ok((_, _, bias, scale)), Some(rows)) = (calc.range(), calc.table()) else {
-        return None;
-    };
-    let range = match calc.polarity {
-        Polarity::Unipolar => (0.0, analog::RAW_MAX as f64),
-        Polarity::Bipolar => (analog::RAW_MIN as f64, analog::RAW_MAX as f64),
-    };
-    let current = analog::parse_int16(calc.text(Field::Int16))
-        .ok()
+    let scaling = calc.scaling().ok()?;
+    let (bias, scale) = scaling.bias_scale();
+    let rows = analog::table(calc.transducer, calc.polarity, scaling.min, scaling.max);
+    let range = (scaling.raw_low() as f64, analog::RAW_MAX as f64);
+    let current = calc
+        .int16()
         .map(|raw| (raw as f64, analog::eng_from_int16(bias, scale, raw)));
     // A negative INT16 while unipolar (out of scale) widens the axis, so the point stays inside the plot.
     let (xmin, xmax) = (current.map_or(range.0, |c| c.0.min(range.0)), range.1);
@@ -85,6 +90,10 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
         .chain(points.iter().map(|p| p.1))
         .chain(current.map(|c| c.1));
     let (lo, hi) = ys.fold((f64::MAX, f64::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
+    // A value past the f64 range (a range field of 300 digits) has no place on the axis.
+    if !(hi - lo).is_finite() {
+        return None;
+    }
     let pad = (hi - lo).abs().max(1e-9) * 0.06;
     let plot = Plot {
         w,
@@ -96,6 +105,10 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
     };
     Some(Geometry {
         plot,
+        scaling,
+        bias,
+        scale,
+        rows,
         range,
         line,
         points,
@@ -103,23 +116,9 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
     })
 }
 
-/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)" of the calculator, three spaces apart, in
-/// the number format of the calculator fields; without the point when its INT16 is invalid. None when the scale is
-/// invalid (the chart says so).
-pub fn caption(calc: &Calc) -> Option<String> {
-    let (_, _, bias, scale) = calc.range().ok()?;
-    let mut text = format!("BIAS: {}   SCALE: {}", analog::fmt_num(bias), analog::fmt_num(scale));
-    // The pair is the calculator's own INT16 and Valor de ENG (owner 20/11: 0, not the SCADA -0.00152593).
-    let eng = analog::parse_finite_float(calc.text(Field::Eng), "");
-    if let (Ok(raw), Ok(eng)) = (analog::parse_int16(calc.text(Field::Int16)), eng) {
-        text += &format!("   ({raw}, {})", analog::fmt_num(eng));
-    }
-    Some(text)
-}
-
 /// The caption right under a chart `w` px wide, bold, centered on the plot (not on the axis labels).
 pub fn caption_line(calc: &Calc, w: f32) -> Option<gpui::Div> {
-    caption(calc).map(|text| {
+    analog::caption(calc).map(|text| {
         div()
             .w(px(w))
             // Owner 20/11: close to the mA row; the 11 px axis rows leave about 25 px of BOTTOM empty.
@@ -133,30 +132,9 @@ pub fn caption_line(calc: &Calc, w: f32) -> Option<gpui::Div> {
     })
 }
 
-/// Which labels at positions `pos` (pixels along one axis) stay: none closer than `gap` to another. The last one
-/// always stays, the first too unless it is the only one near the last; intermediate ones go first.
-fn spaced(pos: &[f32], gap: f32) -> Vec<bool> {
-    let mut order: Vec<usize> = (0..pos.len()).collect();
-    order.sort_by(|&a, &b| pos[a].total_cmp(&pos[b]));
-    let mut keep = vec![false; pos.len()];
-    let Some(&last) = order.last() else {
-        return keep;
-    };
-    let mut prev: Option<f32> = None;
-    for &i in &order {
-        let clear = prev.is_none_or(|p| pos[i] - p >= gap) && (i == last || pos[last] - pos[i] >= gap);
-        if clear || i == last {
-            keep[i] = true;
-            prev = Some(pos[i]);
-        }
-    }
-    keep
-}
-
+/// The chart window: it draws the calculator of the main window, read when it paints.
 pub struct ChartView {
     main: Entity<MainView>,
-    /// What the window draws: the calculator of the main window, copied on each change.
-    calc: Calc,
     /// Window bounds of the plot area, written when it paints (the drag needs them).
     area: Rc<Cell<Option<Bounds<Pixels>>>>,
     dragging: bool,
@@ -171,44 +149,32 @@ pub fn open(
     main: Entity<MainView>,
     existing: Option<WindowHandle<ChartView>>,
     cx: &mut App,
-) -> WindowHandle<ChartView> {
-    if let Some(handle) = existing
-        && handle.update(cx, |_, window, _| window.activate_window()).is_ok()
-    {
-        return handle;
+) -> Option<WindowHandle<ChartView>> {
+    if let Some(handle) = crate::reuse(existing, cx) {
+        return Some(handle);
     }
-    let bounds = Bounds::centered(None, size(px(W + 40.), px(H + 190.)), cx);
-    let options = WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(bounds)),
-        titlebar: Some(gpui::TitlebarOptions {
-            title: Some("Gráfico da escala - NMR5 RTU BitByte".into()),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    cx.open_window(options, |_, cx| {
+    let options = crate::window_options(NAME, W + 40., H + 190., false, false, cx);
+    let opened = cx.open_window(options, |_, cx| {
         cx.new(|cx| {
-            cx.observe(&main, |this: &mut ChartView, main, cx| {
-                this.calc = main.read(cx).calc.clone();
-                cx.notify();
-            })
-            .detach();
-            let calc = main.read(cx).calc.clone();
+            cx.observe(&main, |_: &mut ChartView, _, cx| cx.notify()).detach();
             ChartView {
                 main,
-                calc,
                 area: Rc::default(),
                 dragging: false,
             }
         })
-    })
-    .expect("open the chart window")
+    });
+    crate::opened(NAME, opened)
 }
 
 impl ChartView {
+    fn geometry(&self, cx: &App) -> Option<Geometry> {
+        geometry(&self.main.read(cx).calc, W, H)
+    }
+
     /// A press near the red point starts a drag.
-    fn press(&mut self, e: &MouseDownEvent) {
-        let (Some(area), Some(g)) = (self.area.get(), geometry(&self.calc, W, H)) else {
+    fn press(&mut self, e: &MouseDownEvent, cx: &App) {
+        let (Some(area), Some(g)) = (self.area.get(), self.geometry(cx)) else {
             return;
         };
         if let Some((x, y)) = g.current {
@@ -219,7 +185,7 @@ impl ChartView {
     }
 
     /// While dragging, the INT16 under the mouse (count by count, inside the transducer range) goes to the
-    /// calculator, as if typed: text fields, table and both charts follow.
+    /// calculator, as if typed: text fields, table and both charts follow (the main window notifies this one).
     fn drag(&mut self, e: &MouseMoveEvent, cx: &mut Context<Self>) {
         if !self.dragging {
             return;
@@ -228,7 +194,7 @@ impl ChartView {
             self.dragging = false;
             return;
         }
-        let (Some(area), Some(g)) = (self.area.get(), geometry(&self.calc, W, H)) else {
+        let (Some(area), Some(g)) = (self.area.get(), self.geometry(cx)) else {
             return;
         };
         let raw = g
@@ -243,11 +209,8 @@ impl ChartView {
             main.calc.edit(Field::Int16, &raw.to_string());
             main.sync_fields(cx);
         });
-        self.calc = self.main.read(cx).calc.clone();
-        cx.notify();
     }
 }
-
 fn label(x: f32, y: f32, w: f32, text: String) -> gpui::Div {
     div()
         .absolute()
@@ -258,16 +221,17 @@ fn label(x: f32, y: f32, w: f32, text: String) -> gpui::Div {
         .child(text)
 }
 
-/// "label value": label in bold; the calculated values in red and bold.
-fn pair(label: &str, value: String, color: u32) -> gpui::Div {
+/// "label value": label in bold; a calculated value (`calculated`) in the error color of the theme and bold.
+fn pair(label: &str, value: String, calculated: bool) -> gpui::Div {
     div()
         .flex()
         .gap_1()
         .child(div().font_weight(FontWeight::BOLD).child(label.to_string()))
         .child(
             div()
-                .text_color(rgb(color))
-                .when(color == ERROR, |d| d.font_weight(FontWeight::BOLD))
+                .when(calculated, |d| {
+                    d.text_color(rgb(p().error)).font_weight(FontWeight::BOLD)
+                })
                 .child(value),
         )
 }
@@ -283,20 +247,12 @@ fn groups(list: Vec<Vec<gpui::Div>>) -> gpui::Div {
 }
 
 impl Render for ChartView {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .size_full()
-            .p_5()
-            .flex()
-            .flex_col()
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        crate::dialog_root()
             .gap_4()
-            .bg(rgb(0xffffff))
-            .text_color(rgb(TEXT))
-            .font_family("Segoe UI")
-            .text_size(px(14.))
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(|this, e: &MouseDownEvent, _, _| this.press(e)),
+                cx.listener(|this, e: &MouseDownEvent, _, cx| this.press(e, cx)),
             )
             .on_mouse_move(cx.listener(|this, e: &MouseMoveEvent, _, cx| this.drag(e, cx)))
             .on_mouse_up(MouseButton::Left, cx.listener(|this, _, _, _| this.dragging = false))
@@ -307,19 +263,23 @@ impl Render for ChartView {
                     .font_weight(FontWeight::BOLD)
                     .child(TITLE),
             )
-            .child(body(&self.calc, W, H, Some(self.area.clone())))
+            .child(body(&self.main.read(cx).calc, W, H, Some(self.area.clone()), window))
     }
 }
 
 /// Plot of w x h pixels. With `area` (the chart window), also the range and calculated value lines below the plot,
 /// and the plot bounds written to `area` for the drag; without it (beside the calculator fields), the plot only.
-pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixels>>>>>) -> gpui::Div {
+pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixels>>>>>, window: &Window) -> gpui::Div {
     let root = div().flex().flex_col().gap_2();
-    let (Ok((min, max, bias, scale)), Some(rows), Some(g)) = (calc.range(), calc.table(), geometry(calc, w, h)) else {
-        return root.child("Escala inválida.");
+    let Some(g) = geometry(calc, w, h) else {
+        return root.child(Status::InvalidScale.text());
     };
     let Geometry {
         plot,
+        scaling,
+        bias,
+        scale,
+        rows,
         line,
         points,
         current,
@@ -328,6 +288,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
     let full = area.is_some();
 
     let painted_points = points.clone();
+    let c = *p();
     let chart = canvas(
         |_, _, _| {},
         move |bounds: Bounds<Pixels>, _, window, _| {
@@ -354,31 +315,45 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
                 const SOLID: &[f32] = &[];
                 let (x0, x1, y0, y1) = (LEFT, plot.w - RIGHT, TOP, plot.h - BOTTOM);
                 for &(x, y, _) in &painted_points {
-                    stroke(1., SOLID, (plot.x(x), y0), (plot.x(x), y1), 0xe3e8ef, window);
-                    stroke(1., SOLID, (x0, plot.y(y)), (x1, plot.y(y)), 0xe3e8ef, window);
+                    stroke(1., SOLID, (plot.x(x), y0), (plot.x(x), y1), c.grid, window);
+                    stroke(1., SOLID, (x0, plot.y(y)), (x1, plot.y(y)), c.grid, window);
                 }
-                stroke(1., SOLID, (x0, y0), (x1, y0), BORDER, window);
-                stroke(1., SOLID, (x1, y0), (x1, y1), BORDER, window);
+                stroke(1., SOLID, (x0, y0), (x1, y0), c.line, window);
+                stroke(1., SOLID, (x1, y0), (x1, y1), c.line, window);
                 if plot.ymin < 0.0 && plot.ymax > 0.0 {
-                    stroke(1., &[4., 3.], (x0, plot.y(0.0)), (x1, plot.y(0.0)), MUTED, window);
+                    stroke(1., &[4., 3.], (x0, plot.y(0.0)), (x1, plot.y(0.0)), c.muted, window);
                 }
                 if plot.xmin < 0.0 {
-                    stroke(1., &[4., 3.], (plot.x(0.0), y0), (plot.x(0.0), y1), MUTED, window);
+                    stroke(1., &[4., 3.], (plot.x(0.0), y0), (plot.x(0.0), y1), c.muted, window);
                 }
                 // From each axis to the current value, so both readings show.
                 if let Some((x, y)) = current {
-                    stroke(1., &[1.5, 2.5], (plot.x(x), y1), (plot.x(x), plot.y(y)), ERROR, window);
-                    stroke(1., &[1.5, 2.5], (x0, plot.y(y)), (plot.x(x), plot.y(y)), ERROR, window);
+                    stroke(
+                        1.,
+                        &[1.5, 2.5],
+                        (plot.x(x), y1),
+                        (plot.x(x), plot.y(y)),
+                        c.error,
+                        window,
+                    );
+                    stroke(
+                        1.,
+                        &[1.5, 2.5],
+                        (x0, plot.y(y)),
+                        (plot.x(x), plot.y(y)),
+                        c.error,
+                        window,
+                    );
                 }
-                stroke(1.5, SOLID, (x0, y1), (x1, y1), TEXT, window);
-                stroke(1.5, SOLID, (x0, y0), (x0, y1), TEXT, window);
+                stroke(1.5, SOLID, (x0, y1), (x1, y1), c.text, window);
+                stroke(1.5, SOLID, (x0, y0), (x0, y1), c.text, window);
                 let [(ax, ay), (bx, by)] = line;
                 stroke(
                     2.5,
                     SOLID,
                     (plot.x(ax), plot.y(ay)),
                     (plot.x(bx), plot.y(by)),
-                    ACCENT,
+                    c.primary,
                     window,
                 );
                 let square = |x: f32, y: f32, half: f32, color: u32, w: &mut Window| {
@@ -388,11 +363,11 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
                     ));
                 };
                 for &(x, y, _) in &painted_points {
-                    square(plot.x(x), plot.y(y), 4.5, 0x1e3a8a, window);
+                    square(plot.x(x), plot.y(y), 4.5, c.point, window);
                 }
                 // Last, so on a table point the current value covers it (larger, in front).
                 if let Some((x, y)) = current {
-                    square(plot.x(x), plot.y(y), 6., ERROR, window);
+                    square(plot.x(x), plot.y(y), 6., c.error, window);
                 }
             });
         },
@@ -402,7 +377,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
     // Labels: start of the line (INT16 0 = BIAS when unipolar) and the 5 points with their table eng values; labels
     // too close to another are left out (owner 20/11: no overlapping numbers on the axes).
     let xmin = plot.xmin;
-    let start_ma = calc.scaling().map_or(0.0, |s| s.ma_from_int16(xmin as i64));
+    let start_ma = scaling.ma_from_int16(xmin as i64);
     let start = (xmin, line[0].1, start_ma, line[0].1);
     // Bipolar: the first table point is already at -32768, so no extra start label over it.
     let start = (rows.iter().all(|r| r.int16 != Some(xmin as i64))).then_some(start);
@@ -415,22 +390,21 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
         .collect();
     // Owner 20/11: smaller axis numbers in the small chart.
     let axis_px: f32 = if full { 14. } else { 11. };
-    let char_w = axis_px * 0.6;
     let row_gap = axis_px + 4.;
-    let keep_x = spaced(
+    let keep_x = layout::spaced(
         &labeled.iter().map(|l| plot.x(l.0)).collect::<Vec<_>>(),
         X_LABEL_GAP * axis_px / 14.,
     );
-    let keep_y = spaced(
+    let keep_y = layout::spaced(
         &labeled.iter().map(|l| plot.y(l.1)).collect::<Vec<_>>(),
         Y_LABEL_GAP * axis_px / 14.,
     );
-    // "INT16" and "mA" end just left of the first tick label (half its estimated width and a 12 px gap), so they
-    // never reach far into the fields beside the small chart nor overlap a long first number (-32768).
-    let first_w = labeled
-        .first()
-        .map_or(0, |l| (format!("{}", l.0 as i64).len()).max(analog::fmt4(l.2).len())) as f32
-        * char_w;
+    // "INT16" and "mA" end just left of the first tick label (half its width and a 12 px gap), so they never reach
+    // far into the fields beside the small chart nor overlap a long first number (-32768).
+    let first_w = labeled.first().map_or(0., |l| {
+        crate::text_width(window, &(l.0 as i64).to_string(), axis_px)
+            .max(crate::text_width(window, &analog::fmt4(l.2), axis_px))
+    });
     let names_right = (LEFT - first_w / 2. - 12.).max(0.);
     // Vertical axis title (owner 20/11: "Valor no SCADA"); INT16 and mA rows left of the first tick label.
     let mut plot_area = div()
@@ -456,7 +430,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
             label(0., h - BOTTOM + 6. + row_gap, names_right, "mA".into())
                 .text_right()
                 .text_size(px(axis_px))
-                .text_color(rgb(MUTED)),
+                .text_color(rgb(c.muted)),
         );
     for (i, &(x, y, ma, eng)) in labeled.iter().enumerate() {
         if keep_x[i] {
@@ -464,12 +438,12 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
                 .child(
                     label(plot.x(x) - 50., h - BOTTOM + 6., 100., format!("{}", x as i64))
                         .text_size(px(axis_px))
-                        .text_color(rgb(TEXT)),
+                        .text_color(rgb(c.text)),
                 )
                 .child(
                     label(plot.x(x) - 50., h - BOTTOM + 6. + row_gap, 100., analog::fmt4(ma))
                         .text_size(px(axis_px))
-                        .text_color(rgb(MUTED)),
+                        .text_color(rgb(c.muted)),
                 );
         }
         if keep_y[i] {
@@ -486,64 +460,37 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
     // Owner 20/11: three groups (range, min/máx, BIAS/SCALE), one tab apart, first line under the plot; the same
     // layout for the calculated value.
     let summary = groups(vec![
-        vec![pair(
-            "Faixa:",
-            format!("{} {}", calc.transducer.label(), calc.polarity.label()),
-            TEXT,
-        )],
+        vec![pair("Faixa:", calc.faixa(), false)],
         vec![
-            pair("mín:", analog::fmt4(min), TEXT),
-            pair("máx:", analog::fmt4(max), TEXT),
+            pair("mín:", analog::fmt4(scaling.min), false),
+            pair("máx:", analog::fmt4(scaling.max), false),
         ],
         vec![
-            pair("BIAS:", analog::fmt4(bias), TEXT),
-            pair("SCALE:", analog::fmt4(scale), TEXT),
+            pair("BIAS:", analog::fmt4(bias), false),
+            pair("SCALE:", analog::fmt4(scale), false),
         ],
     ]);
     let now = match current {
         Some((x, y)) => groups(vec![
             vec![
                 div().font_weight(FontWeight::BOLD).child("Valor Calculado:"),
-                pair("INT16:", (x as i64).to_string(), ERROR),
+                pair("INT16:", (x as i64).to_string(), true),
             ],
-            vec![pair("HEX16:", analog::hex16(x as i64), ERROR)],
-            vec![pair("SCADA:", analog::fmt4(y), ERROR)],
+            vec![pair("HEX16:", analog::hex16(x as i64), true)],
+            vec![pair("SCADA:", analog::fmt4(y), true)],
         ]),
-        None => div().text_center().child("INT16 inválido."),
+        None => div().text_center().child(Status::Invalid(Field::Int16).text()),
     };
-    root.child(plot_area).child(
+    // A maximized window keeps the plot in the middle, under the centered title, as the Python app.
+    root.child(div().flex().justify_center().child(plot_area)).child(
         div()
             .flex()
             .flex_col()
             .gap_2()
             .border_t_1()
-            .border_color(rgb(BORDER))
+            .border_color(rgb(c.line))
             .pt_2()
             .child(summary)
             .child(now),
     )
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{caption, spaced};
-    use nmr5_rtu_bitbyte_rust::analog::{Calc, Field};
-
-    #[test]
-    fn caption_of_the_small_chart() {
-        // Default calculator: 4-20 mA, 0..100, ENG 0 (INT16 6553).
-        let mut calc = Calc::default();
-        assert_eq!(caption(&calc).as_deref(), Some("BIAS: -25   SCALE: 100   (6553, 0)"));
-        calc.edit(Field::Int16, "abc");
-        assert_eq!(caption(&calc).as_deref(), Some("BIAS: -25   SCALE: 100"));
-    }
-
-    #[test]
-    fn axis_labels_never_overlap_and_keep_the_ends() {
-        assert_eq!(spaced(&[0., 10., 30., 100.], 16.), [true, false, true, true]);
-        // Unsorted input, last two too close: the intermediate one goes, the end stays.
-        assert_eq!(spaced(&[100., 0., 90., 50.], 16.), [true, true, false, true]);
-        assert_eq!(spaced(&[5.], 16.), [true]);
-        assert!(spaced(&[], 16.).is_empty());
-    }
 }

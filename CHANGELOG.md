@@ -1,5 +1,61 @@
 # Changelog
 
+## 2.0.0 - nao publicada
+
+- Teclado: Alt (apertado e solto sozinho) ou F10 destaca o menu Arquivo; setas, Enter ou Espaco e Esc andam, abrem e
+  fecham, e um menu aberto pelo mouse tambem pega essas teclas; Tab e Shift+Tab entre os campos; Enter ou
+  Espaco abre e fecha o grupo Laranja/Violeta da linha clicada; Sobre e o aviso do Linux fecham com Enter e Esc.
+- Corrigido: Valor de ENG enorme (1e17 em 0..100) mostrava INT16 9223372036854775807; agora "Resultado fora da faixa
+  numérica.".
+- Corrigido: Valor de ENG maximo com mais de 300 algarismos fechava o app; agora a celula sem numero mostra "--".
+- Linha separadora antes de "Gráfico da escala" (menu Exibir) e de "Copiar IP e porta" (clique direito), como nos apps
+  Python, C++ e Java.
+- Corrigido: janela do grafico maximizada deixava o grafico encostado a esquerda; agora fica no centro, sob o titulo.
+- Corrigido: colar uma celula do Excel deixava o fim de linha no campo (a busca nao achava).
+- Corrigido: escrita por IME (chines, japones) podia fechar o app ao copiar.
+- Corrigido: Editar > Copiar pelo mouse nao copiava o campo de texto com o foco (o clique na barra tirava o foco).
+- Menu do clique direito sempre inteiro dentro da janela, tambem perto da borda de baixo.
+- Sobre com 600 px de largura: a linha "Versão ... - commit ... - data" cabe numa linha (sobram uns 40 px); o OK
+  ganhou a borda dos outros botoes (2 px maior, como o Converter).
+- Aviso do Linux: o campo do comando de instalacao e so leitura.
+- Guia no navegador grava a copia web na pasta do app do usuario (`%LOCALAPPDATA%\NMR5\guia`,
+  `~/.local/state/nmr5/guia`), nao mais num nome fixo da pasta temporaria.
+- Larguras medidas pela fonte, sem estimativa por caractere: bloco de cor dos cabos, coluna das equacoes (os "="
+  ficam logo depois de "PNTNO") e rotulos "INT16"/"mA" do grafico.
+- Menu do Linux e pacote .deb com o texto do Sobre: "Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do
+  SCADA NMR5.".
+- O build oficial roda todos os testes.
+- Temas como nos apps Python, Java e C++: Configuracoes > Tema com Gruvbox, Escuro, Claro, Cinza, Azul, Dracula e
+  Rust (o visual da 1.0.0, tema de uma primeira execucao); quadradinho a direita das abas troca o tema. A escolha
+  volta na proxima execucao.
+- Busca na aba Localizacao das UTRs, no mesmo lugar e formato do app Python: "Buscar na tabela" (com "×" para
+  limpar), "Filtro ativo" e "Ir". Filtra por qualquer coluna sem diferenciar maiusculas nem acentos; "Ir" (ou
+  Enter) marca as celulas encontradas so pela cor do texto, sem fundo.
+- Clique direito no campo de busca: `Copiar valor`, como nos outros campos.
+- Corrigido: Ctrl+C copiava a celula selecionada de outra aba; agora so a da aba na tela.
+- Corrigido: a linha "Atual" mostra INT16 e HEX16 do valor calculado (`0x1999`), nao o texto digitado.
+- Corrigido: duplo clique num grupo de cabos (Laranja/Violeta) abria e fechava de novo.
+- O app so fecha em evento critico (falha da janela principal, invariante quebrada): uma janela Sobre, Grafico,
+  Guia ou aviso que nao abre vai para o log e o app segue.
+- Copiar linhas e tabelas usa o fim de linha do sistema (Windows CRLF; Linux e macOS LF, antes CRLF), como o app
+  Python.
+- Corrigido: uma faixa perto do limite numerico ainda desenhava tabela e grafico com BIAS infinito; agora so a
+  mensagem "Resultado fora da faixa numerica.".
+- Cursor e selecao de texto dos campos nas cores do tema (o azul fixo quase sumia nos temas escuros).
+- Cinza: texto escuro na celula selecionada (branco nao se lia). Selecionar tudo tira as marcas do `Ir`.
+- Links legiveis (Sobre, aviso do Linux): Azul #5fa8ff e Cinza #2d4a63 (tambem o quadradinho do tema).
+- Gruvbox: celula selecionada com fundo #504945 (amarelo legivel, 5,2:1; era 3,8:1).
+- Corrigido: valor enorme (perto de 1e308) em Valor de ENG maximo ou em BIAS fechava o app; agora mostra "Resultado
+  fora da faixa numerica.".
+- Icone novo ("SCADA" sobre "NMR5"; em 16-24 px so "NMR5") no exe, no instalador e no menu do Linux.
+- Duplo clique numa celula copia o valor, como no app Python.
+- Clique no cabecalho ordena as tabelas de UTRs, canais e cabos, como no app Python: numeros pelo valor (`127,6`),
+  depois texto sem diferenciar maiusculas; novo clique no mesmo cabecalho inverte, com a seta do sentido ao lado do
+  titulo. Um grupo de cabos aberto fica com seus 9 condutores logo abaixo.
+- Arquivo > Limpar filtros/calculos.
+- Legenda da tabela de Pontos Analogicos: "Legenda: Valor de ENG → Valor de Engenharia".
+- Guia NMR5, README e notas sem o nome nem a data da copia do banco.
+
 ## 1.0.0 - 2026-11-20
 
 - Copiar em tudo: menu Editar (Copiar Ctrl+C, Copiar tabela Ctrl+Shift+C em TSV que cola no Excel, Selecionar tudo

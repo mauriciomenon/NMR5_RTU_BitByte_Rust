@@ -61,7 +61,7 @@ echo "Source: $source_id  versao $version - $NMR5_BUILD_COMMIT - $NMR5_BUILD_DAT
 # Neutral paths in the binary (the last matching prefix wins, so the most specific ones come last).
 export RUSTFLAGS="--remap-path-prefix=$HOME=~ --remap-path-prefix=$cargo_home=cargo --remap-path-prefix=$rustup_home=rustup --remap-path-prefix=$root=$slug"
 export CARGO_TARGET_DIR="$root/target/$os-$arch"
-cargo test --release --lib || fail 1 "testes falharam"
+cargo test --release --locked || fail 1 "testes falharam"
 cargo build --release --locked || fail 1 "cargo build falhou"
 built="$CARGO_TARGET_DIR/release/$slug"
 # Personal data gate: no home folder and no "/<user>/" path in the binary.
@@ -114,7 +114,7 @@ if [ "$os" = debian ]; then
         echo "Installed-Size: $(du -sk --exclude=DEBIAN "$pkg" | cut -f1)"
         echo "Depends: $depends, libvulkan1"
         echo "Homepage: https://github.com/mauriciomenon/NMR5_RTU_BitByte_Rust"
-        echo "Description: NMR5 RTU BitByte (Rust): BITBYT/PNTNO conversion, analog calculator and RTU/cable tables of the NMR5 SCADA"
+        echo "Description: Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5."
     } >"$pkg/DEBIAN/control"
     dpkg-deb --root-owner-group --build "$pkg" "$stage/$name.deb" >/dev/null
     rm -rf "${stage:?}/deb" "${stage:?}/shlibs"

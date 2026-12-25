@@ -4,10 +4,26 @@ Ferramenta do SCADA NMR5 em Rust com GPUI (a biblioteca de interface do editor Z
 Web, Java, C++ e Python: calculadora analogica, conversor BITBYT/PNTNO e as tabelas de UTRs, canais/protocolos e
 cabos.
 
-Versao 1.0.0. Titulo da janela: "NMR5 RTU BitByte 1.0.0 - Rust". Ajuda > Sobre mostra versao, numero e
+Versao 2.0.0. Titulo da janela: "NMR5 RTU BitByte 2.0.0 - Rust". Ajuda > Sobre mostra versao, numero e
 data do build, versoes de Rust e GPUI, a licenca e os links (clicaveis) dos repositorios GitHub e GitLab
 (github.com/mauriciomenon/NMR5_RTU_BitByte_Rust e gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust).
 Historico de versoes: CHANGELOG.md.
+
+## Build rapido
+
+Na raiz do repo, com tudo commitado (com alteracao nao commitada o comando para e lista os arquivos). Um comando
+por sistema: confere as ferramentas, roda os testes, compila em release, confere que o binario nao tem dado
+pessoal e so no fim troca a pasta de produtos.
+
+| Sistema | Comando | Produtos | Ultima conferencia |
+|---|---|---|---|
+| Windows 11 amd64 | `pwsh -NoProfile -File .\build_w11_amd64.ps1` | `dist\w11\amd64\`: `.exe`, `.zip`, instalador | 2026-11-26 (2.0.0): 55 s com `target\` pronto; do zero, 50 min com a maquina ocupada (2026-11-24) |
+| Debian 13 amd64 (do Windows, via WSL) | `pwsh -NoProfile -File .\build_debian_amd64_wsl.ps1` | `dist\debian\amd64\`: `.deb`, `.run`, `.zip` | 2026-11-17 |
+| Debian 13 amd64 | `./build_debian_amd64.sh` | `dist/debian/amd64/` | 2026-11-17 |
+| macOS arm64 | `./build_macos_arm64.sh` | `dist/macos/arm64/` | nao testado (sem Mac) |
+
+O primeiro build compila o GPUI (4 a 9 minutos); os seguintes reaproveitam `target\` e levam segundos. Limpar:
+`pwsh -NoProfile -File .\clean.ps1`. Ferramentas, codigos de saida e o que cada pacote leva: `README-BUILD.txt`.
 
 ## Download e uso (Windows 11 amd64)
 
@@ -15,9 +31,9 @@ Em `dist\w11\amd64\` (gerado por `.\build_w11_amd64.ps1`):
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-1.0.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
-| `nmr5-rtu-bitbyte-rust-1.0.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
-| `nmr5-rtu-bitbyte-rust-1.0.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
+| `nmr5-rtu-bitbyte-rust-2.0.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
+| `nmr5-rtu-bitbyte-rust-2.0.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-2.0.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 Nao precisa de runtime: o exe e estatico em relacao ao Rust e usa so DLLs do proprio Windows (DirectX 11,
@@ -30,9 +46,9 @@ Em `dist/debian/amd64/` (gerado por `./build_debian_amd64.sh`; do Windows, pelo 
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-1.0.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-1.0.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
-| `nmr5-rtu-bitbyte-rust-1.0.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
-| `nmr5-rtu-bitbyte-rust-1.0.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-2.0.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-2.0.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
+| `nmr5-rtu-bitbyte-rust-2.0.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
+| `nmr5-rtu-bitbyte-rust-2.0.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 O GPUI desenha com Vulkan: precisa de `libvulkan1` e de um driver Vulkan (o da placa de video, ou
@@ -75,7 +91,7 @@ Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banc
 - SCALE e o maximo da faixa (Range sup) direto, nos dois tipos e no Bipolar, como no Java. Ate a 0.3.0 era
   recomposto como BIAS + inclinacao e perdia precisao em faixas extremas (4-20 mA, -10000000000000000..0.1 dava
   SCALE 0; agora 0.1).
-- Exemplo do banco DB4: 4-20 mA, 0..100 -> BIAS -25, SCALE 100 (abre assim). 4-20 mA -10..10 -> BIAS -15,
+- Exemplo do banco do SCADA: 4-20 mA, 0..100 -> BIAS -25, SCALE 100 (abre assim). 4-20 mA -10..10 -> BIAS -15,
   SCALE 10. 0-20 mA -36..36 -> BIAS -36, SCALE 36.
 - Caminho inverso: digitar BIAS e SCALE (do banco) da minimo e maximo para o transdutor escolhido.
 - Qualquer campo de valor (engenharia, mA, INT16, HEX16) recalcula os outros. Mudar um valor nunca apaga os
@@ -109,7 +125,7 @@ omitidos.
 A "Tabela" abaixo tem a coluna Ponto (0%, 25%, 50%, 75%, 100% da faixa) e a linha "Atual", com o valor da
 calculadora na ordem do INT16 (sobre um dos pontos, a linha do ponto vira "Atual (0%)", por exemplo). Colunas
 "Valor de ENG" e "SCADA", valores centralizados com no maximo 4 casas decimais; legenda embaixo (12 px):
-"Legenda: valor de ENG: Valor de Engenharia" e, dois tabs depois, "SCADA: SCADA (INT16 → ENG)".
+"Legenda: Valor de ENG → Valor de Engenharia" e, dois tabs depois, "SCADA: SCADA (INT16 → ENG)".
 
 ## Pontos Digitais (conversor BITBYTE/PNTNO)
 
@@ -135,8 +151,8 @@ especifico, o banco e a referencia. Na tela, no bloco Referência, em fonte de 1
 para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV." e, embaixo, "SDRM Seção 21
 (ABB/Hitachi) e database SCADA NMR5."
 
-PNTNO 0-2047 (PNTNO → BITBYT) da o BITBYT do bloco 2WAY sem timestamp, com a mensagem "Bloco 2WAY sem timestamp
-(Secao 21). Se for analogico (SOANLG): BITBYT = PNTNO."
+PNTNO 0-2047 (PNTNO → BITBYTE) da o BITBYTE do bloco 2WAY sem timestamp. A unica mensagem do conversor e "Entrada
+inválida.".
 
 | Tipo | S_F | BITBYTE | PNTNO | Equação (d = BITBYTE - S_F) |
 |---|---|---|---|---|
@@ -154,15 +170,40 @@ PNTNO 0-2047 (PNTNO → BITBYT) da o BITBYT do bloco 2WAY sem timestamp, com a m
 - Com/sem timestamp e o nome do bloco no SDRM; o SOETYP do ponto esta no banco.
 - Mesma regra, textos e vetores de teste nas 5 versoes (Web, Python, Java, C++ e Rust).
 
+## Temas
+
+Configuracoes > Tema: Gruvbox, Escuro, Claro, Cinza, Azul, Dracula (os mesmos nomes e cores dos apps Python, Java
+e C++) e Rust (o visual deste app, o tema de uma primeira execucao). O quadradinho a direita das abas passa para o
+proximo tema. A escolha fica em `%APPDATA%\NMR5\nmr5-rtu-bitbyte-rust.ini` (Windows) ou
+`~/.config/NMR5/nmr5-rtu-bitbyte-rust.ini` (Linux) e volta na proxima vez. O Guia NMR5 continua uma pagina clara
+em todos os temas.
+
 ## Guia NMR5
 
 Ajuda > Guia NMR5 abre o guia comum aos 5 apps (SDRM, conta do SCADA, blocos SOSTAT, exemplos resolvidos e
 fontes) numa janela propria, com rolagem; a janela principal continua usavel e abrir de novo traz a mesma janela.
-O conteudo (`assets/guia/guia.json`, formato `guia-nmr5/1`) e as figuras (`@2x`) vao embutidos no exe.
+O conteudo (`assets/guia/guia.json`, formato `guia-nmr5/1`) e as figuras (`@2x`) vao embutidos no exe. Ajuda > Guia
+no navegador grava a copia web (texto selecionavel) em `%LOCALAPPDATA%\NMR5\guia` (Linux: `~/.local/state/nmr5/guia`)
+e abre no navegador.
 
 ## Tabelas
 
-Localizacao das UTRs (66 linhas), Canais e protocolos (base de 2026-07-14) e Cabos (documento 6006-DC-7199-E R1;
+Busca (como no app Python): so a aba Localizacao das UTRs tem o campo "Buscar na tabela", acima da tabela. Digitar
+filtra as linhas por qualquer coluna, sem diferenciar maiusculas nem acentos ("forca" acha "Casa de Força");
+aparece "Filtro ativo" e o "×" do campo limpa. "Ir" (ou Enter) marca as celulas encontradas; Editar > Copiar
+copia as celulas marcadas.
+
+Copia: clique numa celula seleciona; duplo clique copia a celula. Clique direito na celula: Copiar valor, Copiar
+linha, Copiar tabela (e Copiar IP e porta nos canais IEC 104); no cabecalho: Copiar cabecalho, Copiar tabela.
+Editar: Copiar (Ctrl+C), Copiar tabela (Ctrl+Shift+C), Selecionar tudo (Ctrl+A). Arquivo > Limpar
+filtros/cálculos volta o conversor, a calculadora e a busca ao inicio.
+
+Teclado: Alt (apertado e solto sozinho; Alt+Shift e Alt+Tab nao contam) ou F10 destaca o menu Arquivo; setas andam
+pelos menus e itens (seta para a direita abre Tema), Enter ou Espaco executa, Esc fecha um nivel; um menu aberto pelo
+mouse tambem pega essas teclas. Tab e Shift+Tab passam de um campo para o outro e selecionam o texto. Enter ou Espaco na linha
+Laranja/Violeta clicada abre ou fecha o grupo. Sobre e o aviso do Linux fecham com OK, Enter ou Esc.
+
+Localizacao das UTRs (66 linhas), Canais e protocolos (banco do SCADA) e Cabos (documento 6006-DC-7199-E R1;
 clique numa linha Laranja/Violeta abre os 9 condutores). Canais: tipo como na base (PCI = canal serial, TCP = canal
 de rede); Baud so em canal serial, IP e porta so em canal TCP. Os dados sao os mesmos arquivos `data/*.csv` da versao
 Python, embutidos no exe; desde a 1.0.0 o SOM tem 3 digitos em cada numero, como no SSA (A01R01 virou A001R001,
@@ -187,11 +228,14 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release --lib`: 50 testes (alinhamento das colunas; registro de erro; escolha X11/Wayland em debian, fedora, arch, opensuse, outra distro e escolha do usuario; guia: JSON valido, toda figura citada embutida, versao web com as figuras e tabelas largas dentro da borda direita; vetores da planilha e do banco, SCALE = Range sup exato numa faixa extrema, bipolar, caminho inverso, campos que
-nao se apagam, gramatica de numeros, tabelas e cabos; no conversor: todos os vetores da auditoria do SOSTAT nos
-dois sentidos com titulo e mensagem, ida e volta dos 3072 enderecos, a varredura de -5 a 70000 contra a regra da
-0.2.0, que prova que nenhuma resposta que ja era numero mudou, so as 5 mensagens de -5 a 9000, nenhum texto da tela
-com os nomes antigos e a licenca).
+`cargo test --release` (o build oficial roda todos): 61 testes, 57 da logica (`src/lib.rs` e modulos) e 4 do campo
+de texto e dos menus. Referencias de fora: todos os vetores da auditoria do SOSTAT nos dois sentidos, ida e volta dos 3072
+enderecos, vetores da planilha e do banco do SCADA (BIAS/SCALE, tabela 4-20 mA, bipolar, caminho inverso), SCALE =
+Range sup exato numa faixa extrema, documento 6006-DC-7199-E nos cabos, CSV de UTRs e de canais com os mesmos nomes
+e Logic. Tambem: gramatica de numeros, campos que nao se apagam, INT16 alem do i64, larguras de coluna da regra dos
+5 apps, rotulos de eixo sem sobreposicao, busca e marcas do "Ir" na tabela real, copia das marcas por linha,
+colar sem quebra de linha, IME dentro do texto, escolha X11/Wayland por distro, guia (JSON, figuras, copia web),
+contraste dos 7 temas, registro de erro, licenca e nenhum texto da tela com os nomes antigos.
 
 ## Licenca
 

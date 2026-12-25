@@ -105,7 +105,7 @@
    "type": "paragraph",
    "spans": [
     {
-     "text": "Este guia resume as regras do SDRM NMR5 (ABB, atual Hitachi Energy) para pontos analógicos e digitais, a conversão executada pelo SCADA e a aplicação dessas regras ao banco de dados da Itaipu. Cada número citado provém do manual, do banco DB4 (cópia de 2026-07-14) ou da planilha original \"Escala de conversão entre a UTR e o SCADA\". As fontes estão listadas na seção 5."
+     "text": "Este guia resume as regras do SDRM NMR5 (ABB, atual Hitachi Energy) para pontos analógicos e digitais, a conversão executada pelo SCADA e a aplicação dessas regras ao banco de dados da Itaipu. Cada número citado provém do manual, do banco do SCADA ou da planilha original \"Escala de conversão entre a UTR e o SCADA\". As fontes estão listadas na seção 5."
     }
    ]
   }
@@ -398,7 +398,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "UTRs do DB4 por tipo e protocolo (tabela "
+       "text": "UTRs do banco por tipo e protocolo (tabela "
       },
       {
        "text": "SORTU",
@@ -1545,7 +1545,7 @@
        "code": true
       },
       {
-       "text": " só ocorre com INT16 negativo. No DB4, 238 pontos reais têm "
+       "text": " só ocorre com INT16 negativo. No banco, 238 pontos reais têm "
       },
       {
        "text": "BIAS",
@@ -2051,7 +2051,7 @@
        "code": true
       },
       {
-       "text": " 200 (46 pontos no DB4, entre eles \"TU ACEITE FASE R TEMPERATURA 1\"). Como 0-20 mA, a faixa é 100 a 200; como 4-20 mA, 120 a 200; como bipolar, 0 a 200. A escolha depende do projeto do transdutor."
+       "text": " 200 (46 pontos no banco, entre eles \"TU ACEITE FASE R TEMPERATURA 1\"). Como 0-20 mA, a faixa é 100 a 200; como 4-20 mA, 120 a 200; como bipolar, 0 a 200. A escolha depende do projeto do transdutor."
       }
      ]
     },
@@ -2104,7 +2104,7 @@
     {
      "type": "image",
      "name": "fig05_bias_scale",
-     "caption": "Pontos do DB4 por razão BIAS/SCALE.",
+     "caption": "Pontos do banco por razão BIAS/SCALE.",
      "png": "img/fig05_bias_scale.png",
      "png2x": "img/fig05_bias_scale@2x.png",
      "svg": "img/fig05_bias_scale.svg",
@@ -2115,7 +2115,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "RANGER_SOANLG por razão BIAS/SCALE (DB4)"
+       "text": "RANGER_SOANLG por razão BIAS/SCALE"
       }
      ],
      "header": [
@@ -2456,7 +2456,7 @@
        "code": true
       },
       {
-       "text": " como \"BitByte\". Os valores calculados são os mesmos. No DB4, 21295 pontos das UTRs padrão conferem com a leitura correta e nenhum com a leitura trocada."
+       "text": " como \"BitByte\". Os valores calculados são os mesmos. No banco, 21295 pontos das UTRs padrão conferem com a leitura correta e nenhum com a leitura trocada."
       }
      ]
     },
@@ -2693,7 +2693,7 @@
        "code": true
       },
       {
-       "text": ") e pontos no DB4"
+       "text": ") e pontos no banco"
       }
      ],
      "header": [
@@ -3332,7 +3332,7 @@
          "code": true
         },
         {
-         "text": ", gravado no banco. No DB4, 2170 dos 2299 pontos reais do bloco 10000 (sem timestamp) têm "
+         "text": ", gravado no banco. No banco, 2170 dos 2299 pontos reais do bloco 10000 (sem timestamp) têm "
         },
         {
          "text": "SOETYP",
@@ -3473,7 +3473,7 @@
     {
      "type": "heading",
      "level": 3,
-     "text": "Blocos definidos e blocos utilizados no DB4"
+     "text": "Blocos definidos e blocos utilizados no banco"
     },
     {
      "type": "paragraph",
@@ -3486,7 +3486,7 @@
     {
      "type": "image",
      "name": "fig07_mapa_blocos",
-     "caption": "Mapa de endereços IEC da Seção 21.10 e pontos reais do DB4. Hachurado: faixa definida no SDRM sem pontos no banco.",
+     "caption": "Mapa de endereços IEC da Seção 21.10 e pontos reais do banco. Hachurado: faixa definida no SDRM sem pontos no banco.",
      "png": "img/fig07_mapa_blocos.png",
      "png2x": "img/fig07_mapa_blocos@2x.png",
      "svg": "img/fig07_mapa_blocos.svg",
@@ -4176,7 +4176,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "UTRs fora da Seção 21 (DB4)"
+       "text": "UTRs fora da Seção 21"
       }
      ],
      "header": [
@@ -4522,7 +4522,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "Pontos de UTRs padrão fora da fórmula (DB4)"
+       "text": "Pontos de UTRs padrão fora da fórmula"
       }
      ],
      "header": [
@@ -4749,7 +4749,7 @@
      "type": "table",
      "caption": [
       {
-       "text": "Linhas de RANGER_SOSTAT e RANGER_SOANLG (DB4)"
+       "text": "Linhas de RANGER_SOSTAT e RANGER_SOANLG"
       }
      ],
      "header": [
@@ -5976,7 +5976,7 @@
           "code": true
          },
          {
-          "text": " REAL) que segue a Seção 21: todas exceto UTRCLP, SEMD1, SEMD3, SEMD4 e CAG60; 75 com pontos no DB4"
+          "text": " REAL) que segue a Seção 21: todas exceto UTRCLP, SEMD1, SEMD3, SEMD4 e CAG60; 75 com pontos no banco"
          }
         ],
         "mark": null
@@ -6054,7 +6054,7 @@
       ],
       [
        {
-        "text": "Banco: cópia do DB4 (2026-07-14), tabelas "
+        "text": "Banco do SCADA: tabelas "
        },
        {
         "text": "RANGER_SORTU",
@@ -6082,7 +6082,7 @@
         "code": true
        },
        {
-        "text": ". Conferido com as cópias DB3 e DB2 na auditoria do SOSTAT."
+        "text": ". Conferido com outras duas cópias do banco na auditoria do SOSTAT."
        }
       ],
       [
