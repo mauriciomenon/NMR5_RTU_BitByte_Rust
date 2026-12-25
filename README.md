@@ -228,8 +228,8 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release` (o build oficial roda todos): 59 testes, 57 da logica (`src/lib.rs` e modulos) e 2 do campo
-de texto. Referencias de fora: todos os vetores da auditoria do SOSTAT nos dois sentidos, ida e volta dos 3072
+`cargo test --release` (o build oficial roda todos): 61 testes, 57 da logica (`src/lib.rs` e modulos) e 4 do campo
+de texto e dos menus. Referencias de fora: todos os vetores da auditoria do SOSTAT nos dois sentidos, ida e volta dos 3072
 enderecos, vetores da planilha e do banco do SCADA (BIAS/SCALE, tabela 4-20 mA, bipolar, caminho inverso), SCALE =
 Range sup exato numa faixa extrema, documento 6006-DC-7199-E nos cabos, CSV de UTRs e de canais com os mesmos nomes
 e Logic. Tambem: gramatica de numeros, campos que nao se apagam, INT16 alem do i64, larguras de coluna da regra dos

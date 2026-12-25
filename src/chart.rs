@@ -90,6 +90,10 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
         .chain(points.iter().map(|p| p.1))
         .chain(current.map(|c| c.1));
     let (lo, hi) = ys.fold((f64::MAX, f64::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
+    // A value past the f64 range (a range field of 300 digits) has no place on the axis.
+    if !(hi - lo).is_finite() {
+        return None;
+    }
     let pad = (hi - lo).abs().max(1e-9) * 0.06;
     let plot = Plot {
         w,

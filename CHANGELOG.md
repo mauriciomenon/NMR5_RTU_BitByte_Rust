@@ -7,6 +7,9 @@
   Espaco abre e fecha o grupo Laranja/Violeta da linha clicada; Sobre e o aviso do Linux fecham com Enter e Esc.
 - Corrigido: Valor de ENG enorme (1e17 em 0..100) mostrava INT16 9223372036854775807; agora "Resultado fora da faixa
   numérica.".
+- Corrigido: Valor de ENG maximo com mais de 300 algarismos fechava o app; agora a celula sem numero mostra "--".
+- Linha separadora antes de "Gráfico da escala" (menu Exibir) e de "Copiar IP e porta" (clique direito), como nos apps
+  Python, C++ e Java.
 - Corrigido: janela do grafico maximizada deixava o grafico encostado a esquerda; agora fica no centro, sob o titulo.
 - Corrigido: colar uma celula do Excel deixava o fim de linha no campo (a busca nao achava).
 - Corrigido: escrita por IME (chines, japones) podia fechar o app ao copiar.

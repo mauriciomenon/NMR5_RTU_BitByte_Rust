@@ -180,6 +180,10 @@ pub fn fmt_g(x: f64, precision: usize) -> String {
     if x == 0.0 {
         return "0".into();
     }
+    // A result past the f64 range (a range field of 300 digits) has no number to show.
+    if !x.is_finite() {
+        return NO_VALUE.into();
+    }
     let sci = format!("{:.*e}", precision - 1, x);
     let (mantissa, exp) = sci.split_once('e').expect("{:e} has an exponent");
     let exp: i32 = exp.parse().expect("integer exponent");
@@ -955,6 +959,11 @@ mod tests {
         let mut c = calc(Ma4To20, Unipolar, "0", "100");
         c.edit(Field::Bias, &format!("-1{}", "0".repeat(308)));
         assert_eq!(c.status.text(), "Resultado fora da faixa numérica.");
+        // Finite BIAS and SCALE, but the SCADA value or the current of a row overflows: closed the app in fmt_g.
+        let rows = analog_rows(&calc(Ma4To20, Unipolar, "0", &"9".repeat(305)));
+        assert_eq!((rows[2][3].as_str(), rows[2][5].as_str()), ("19660", "--"));
+        let rows = analog_rows(&calc(Ma0To20, Bipolar, "0", &format!("8{}", "0".repeat(306))));
+        assert_eq!(rows[3][2..], ["--"; 4]);
         for max in ["0.000000000001", "-0.000000000001", "0.0000000000001", "0"] {
             let c = calc(Ma4To20, Unipolar, "0", max);
             assert_eq!(c.status.text(), "Mínimo igual ao máximo.", "{max}");

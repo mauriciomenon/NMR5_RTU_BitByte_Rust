@@ -1431,6 +1431,8 @@ impl Render for MainView {
                 .when(keyboard, |d| d.bg(rgb(hover)))
                 .hover(move |s| s.bg(rgb(hover)))
         };
+        // A line above the entry (owner 26/11): before "Gráfico da escala" and "Copiar IP e porta", as the Python app.
+        let separated = |row: Stateful<gpui::Div>| row.border_t_1().border_color(rgb(colors.line));
         let dropdown = self.menu.filter(|m| m.popup).map(|m| {
             panel()
                 .absolute()
@@ -1443,6 +1445,7 @@ impl Render for MainView {
                         _ => label,
                     };
                     menu_row(label.into(), !m.themes && m.cursor == Some(r))
+                        .when(action == MenuAction::Chart, separated)
                         .flex()
                         .when(action == MenuAction::Themes && m.themes, |d| d.bg(rgb(selected)))
                         .child(div().flex_1().child(label))
@@ -1487,6 +1490,7 @@ impl Render for MainView {
                         .children(items.iter().enumerate().map(|(n, (label, text))| {
                             let text = text.clone();
                             menu_row(("context", n).into(), false)
+                                .when(*label == data::COPY_ADDRESS, separated)
                                 .child(*label)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
