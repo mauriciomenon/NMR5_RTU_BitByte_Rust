@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.0.0 - nao publicada
+## 2.0.0 - 2026-12-25
 
 - Teclado: Alt (apertado e solto sozinho) ou F10 destaca o menu Arquivo; setas, Enter ou Espaco e Esc andam, abrem e
   fecham, e um menu aberto pelo mouse tambem pega essas teclas; Tab e Shift+Tab entre os campos; Enter ou
