@@ -67,9 +67,49 @@ pub fn spaced(pos: &[f32], gap: f32) -> Vec<bool> {
     keep
 }
 
+/// Bottom of the screen kept for the taskbar, and the title and borders a window adds around its content (half on each
+/// side, as GPUI places it), in logical px.
+const TASKBAR: f32 = 48.;
+const FRAME: f32 = 40.;
+
+/// [x, y, width, height] of the content of a new window asked with `w` x `h` on `screen` (same order): centered, and no
+/// larger than what the taskbar and the frame leave (1920x1080 at 150% is 1280x720).
+// shortcut: GPUI 0.2.2 gives the whole screen, not its work area; a taller panel or one on another side needs the system call.
+pub fn window_rect(screen: [f32; 4], w: f32, h: f32) -> [f32; 4] {
+    let [left, top, width, height] = screen;
+    let usable = height - TASKBAR;
+    let (w, h) = (w.min(width - FRAME), h.min(usable - FRAME));
+    let y = ((height - h) / 2.).min(usable - FRAME / 2. - h);
+    [left + (width - w) / 2., top + y, w, h]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_new_window_never_opens_larger_than_the_screen() {
+        // 1920x1080 at 100%: size asked for, in the middle.
+        assert_eq!(
+            window_rect([0., 0., 1920., 1080.], 1060., 760.),
+            [430., 160., 1060., 760.]
+        );
+        // At 150% the content, its 40 px frame and the 48 px taskbar fill the 720 px.
+        assert_eq!(
+            window_rect([0., 0., 1280., 720.], 1060., 760.),
+            [110., 20., 1060., 632.]
+        );
+        // At 125% it fits, a little above the middle to clear the taskbar.
+        assert_eq!(
+            window_rect([0., 0., 1536., 864.], 1060., 760.),
+            [238., 36., 1060., 760.]
+        );
+        // A narrow screen that does not start at 0.
+        assert_eq!(
+            window_rect([100., 50., 1024., 768.], 1060., 760.),
+            [120., 70., 984., 680.]
+        );
+    }
 
     // The rule the ports copy (PORTE_POC: "caracteres x 8 + 28, cabecalho x 1,1 + 1"), with the widths of the channel
     // table on screen: in the native capture of 2.0.0 (1060 px window) a selected cell of UTR is 100 px wide and one

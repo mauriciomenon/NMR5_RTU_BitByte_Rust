@@ -82,7 +82,10 @@ mod tests {
         let rtu = data::rtu_rows();
         let location = data::RTU_HEADERS.iter().position(|h| *h == "Localização").unwrap();
         let marks = matching_cells(&rtu, "forca");
-        assert!(!marks.is_empty() && marks.iter().all(|&(_, c)| c == location), "{marks:?}");
+        assert!(
+            !marks.is_empty() && marks.iter().all(|&(_, c)| c == location),
+            "{marks:?}"
+        );
         // Two marks in one row are one line, tab-separated.
         let rows = [row(&["UTR501", "a", "x", "b"]), row(&["UTR502", "a", "y", "z"])];
         let marks = matching_cells(&rows, "a");

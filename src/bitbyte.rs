@@ -85,12 +85,18 @@ pub const RANGE_NOTE: [&str; 2] = [
 pub const ONE_BIT_BLOCKS: [(i64, i64, i64); 2] = [(10000, 11023, 0), (15000, 16023, 2048)];
 /// The same for the 2-bit blocks, SDRM 21.4 b/c: 4WAY and LACH, without and with timestamp; 8 BITBYTE per group of
 /// 16 PNTNO.
-pub const TWO_BIT_BLOCKS: [(i64, i64, i64); 4] =
-    [(20000, 20255, 4096), (25000, 25255, 4608), (33000, 33255, 5120), (36000, 36255, 5632)];
+pub const TWO_BIT_BLOCKS: [(i64, i64, i64); 4] = [
+    (20000, 20255, 4096),
+    (25000, 25255, 4608),
+    (33000, 33255, 5120),
+    (36000, 36255, 5632),
+];
+
+/// A conversion of a typed number; None when it gives no number.
+pub type Conversion = fn(&str) -> Option<i64>;
 
 /// The two directions of the converter, in the order on screen: (label, conversion).
-pub const DIRECTIONS: [(&str, fn(&str) -> Option<i64>); 2] =
-    [(TO_PNTNO, pntno_from_bitbyte), (TO_BITBYT, bitbyte_from_pntno)];
+pub const DIRECTIONS: [(&str, Conversion); 2] = [(TO_PNTNO, pntno_from_bitbyte), (TO_BITBYT, bitbyte_from_pntno)];
 
 /// Optional sign and ASCII digits after trimming; None for anything else (and for a number past i64).
 pub fn parse_input(text: &str) -> Option<i64> {
@@ -106,9 +112,8 @@ pub fn parse_input(text: &str) -> Option<i64> {
 pub fn pntno_from_bitbyte(text: &str) -> Option<i64> {
     let bitbyte = parse_input(text)?;
     // (offset in the block, first PNTNO) of the block holding the address.
-    let inside = |&(first, last, pntno): &(i64, i64, i64)| {
-        (first..=last).contains(&bitbyte).then_some((bitbyte - first, pntno))
-    };
+    let inside =
+        |&(first, last, pntno): &(i64, i64, i64)| (first..=last).contains(&bitbyte).then_some((bitbyte - first, pntno));
     if (0..=2047).contains(&bitbyte) {
         return Some(bitbyte);
     }
@@ -116,7 +121,12 @@ pub fn pntno_from_bitbyte(text: &str) -> Option<i64> {
         .iter()
         .find_map(inside)
         .map(|(d, pntno)| pntno + 2 * d)
-        .or_else(|| TWO_BIT_BLOCKS.iter().find_map(inside).map(|(d, pntno)| pntno + 16 * (d / 8) + d % 8))
+        .or_else(|| {
+            TWO_BIT_BLOCKS
+                .iter()
+                .find_map(inside)
+                .map(|(d, pntno)| pntno + 16 * (d / 8) + d % 8)
+        })
 }
 
 /// BITBYTE of a typed PNTNO; 0 for a pseudo point (7000-8192); None for an invalid input or a PNTNO no address
@@ -125,7 +135,9 @@ pub fn bitbyte_from_pntno(text: &str) -> Option<i64> {
     let pntno = parse_input(text)?;
     // Every block spans two PNTNO per address: (offset in its PNTNO range, first BITBYTE).
     let inside = |&(first, last, base): &(i64, i64, i64)| {
-        (base..base + 2 * (last - first + 1)).contains(&pntno).then_some((pntno - base, first))
+        (base..base + 2 * (last - first + 1))
+            .contains(&pntno)
+            .then_some((pntno - base, first))
     };
     if let Some((d, first)) = ONE_BIT_BLOCKS.iter().find_map(inside) {
         return (d % 2 == 0).then_some(first + d / 2);
@@ -253,7 +265,11 @@ mod tests {
             ("2050", -1),
             ("12000", -1),
         ] {
-            assert_eq!(pntno_from_bitbyte(bitbyte), (expected >= 0).then_some(expected), "{bitbyte:?}");
+            assert_eq!(
+                pntno_from_bitbyte(bitbyte),
+                (expected >= 0).then_some(expected),
+                "{bitbyte:?}"
+            );
         }
     }
 
@@ -316,7 +332,11 @@ mod tests {
             ("4607", -1),
             ("9000", -1),
         ] {
-            assert_eq!(bitbyte_from_pntno(pntno), (expected >= 0).then_some(expected), "{pntno:?}");
+            assert_eq!(
+                bitbyte_from_pntno(pntno),
+                (expected >= 0).then_some(expected),
+                "{pntno:?}"
+            );
         }
         for pntno in ["7000", "7934", "8192"] {
             assert_eq!(bitbyte_from_pntno(pntno), Some(0), "{pntno}");
