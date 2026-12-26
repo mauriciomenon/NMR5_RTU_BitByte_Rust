@@ -4,7 +4,7 @@ Ferramenta do SCADA NMR5 em Rust com GPUI (a biblioteca de interface do editor Z
 Web, Java, C++ e Python: calculadora analogica, conversor BITBYT/PNTNO e as tabelas de UTRs, canais/protocolos e
 cabos.
 
-Versao 2.0.0. Titulo da janela: "NMR5 RTU BitByte 2.0.0 - Rust". Ajuda > Sobre mostra versao, numero e
+Versao 2.0.1. Titulo da janela: "NMR5 RTU BitByte 2.0.1 - Rust". Ajuda > Sobre mostra versao, numero e
 data do build, versoes de Rust e GPUI, a licenca e os links (clicaveis) dos repositorios GitHub e GitLab
 (github.com/mauriciomenon/NMR5_RTU_BitByte_Rust e gitlab.com/mauricio.menon/nmr5_rtu_bitbyte_rust).
 Historico de versoes: CHANGELOG.md.
@@ -31,9 +31,9 @@ Em `dist\w11\amd64\` (gerado por `.\build_w11_amd64.ps1`):
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-2.0.0-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
-| `nmr5-rtu-bitbyte-rust-2.0.0-w11-amd64.zip` | o mesmo exe com este README e a licenca |
-| `nmr5-rtu-bitbyte-rust-2.0.0-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
+| `nmr5-rtu-bitbyte-rust-2.0.1-w11-amd64.exe` | executavel unico: duplo clique, sem instalar, sem pasta extra |
+| `nmr5-rtu-bitbyte-rust-2.0.1-w11-amd64.zip` | o mesmo exe com este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-2.0.1-w11-amd64-installer.exe` | instalador (pede administrador): Arquivos de Programas, atalho "NMR5 RTU BitByte (Rust)" no menu Iniciar, desinstalar em Configuracoes > Apps |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 Nao precisa de runtime: o exe e estatico em relacao ao Rust e usa so DLLs do proprio Windows (DirectX 11,
@@ -46,9 +46,9 @@ Em `dist/debian/amd64/` (gerado por `./build_debian_amd64.sh`; do Windows, pelo 
 
 | Arquivo | O que e |
 |---|---|
-| `nmr5-rtu-bitbyte-rust-2.0.0-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-2.0.0-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
-| `nmr5-rtu-bitbyte-rust-2.0.0-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
-| `nmr5-rtu-bitbyte-rust-2.0.0-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
+| `nmr5-rtu-bitbyte-rust-2.0.1-debian-amd64.deb` | pacote: `sudo apt install ./nmr5-rtu-bitbyte-rust-2.0.1-debian-amd64.deb`; instala o comando `nmr5-rtu-bitbyte-rust`, o atalho "NMR5 RTU BitByte (Rust)" no menu e o icone; remover com `sudo apt remove nmr5-rtu-bitbyte-rust` |
+| `nmr5-rtu-bitbyte-rust-2.0.1-debian-amd64.run` | executavel unico: `chmod +x` e rodar, sem instalar (extrai para `~/.cache/nmr5_rtu/`) |
+| `nmr5-rtu-bitbyte-rust-2.0.1-debian-amd64.zip` | pasta com o binario `nmr5-rtu-bitbyte-rust`, este README e a licenca |
 | `SHA256SUMS.txt` | sha256 dos tres arquivos |
 
 O GPUI desenha com Vulkan: precisa de `libvulkan1` e de um driver Vulkan (o da placa de video, ou
@@ -81,7 +81,7 @@ oferece; la o programa usa o X11 do proprio WSLg.
 
 Aba "Pontos Analógicos" desde a 1.0.0 (antes "Calculadora analogica"). Rotulos "Valor de ENG minimo", "Valor de ENG
 maximo" e "Valor de ENG"; BIAS e SCALE com borda de resultado (duas vezes mais grossa). "Dentro da escala" em
-verde escuro e "Fora da escala (4-20 mA Unipolar)" em vermelho escuro. Erros curtos: "Valor de ENG inválido.", "INT16 fora de -32768 a 32767.", "HEX16 fora de 0x0000 a 0xffff.", "Mínimo igual ao máximo.", "BIAS igual a SCALE.".
+verde escuro e "Fora da escala (4-20 mA Unipolar)" em vermelho escuro. Erros curtos: "Valor de ENG inválido.", "INT16 fora de -32768 a 32767.", "HEX16 fora de 0x0000 a 0xffff.", "Mínimo igual ao máximo.", "BIAS igual a SCALE.", "Valor de ENG máximo fora de -1000000000 a 1000000000.". Com a escala invalida nao ha tabela nem grafico, e o erro fica ate ela valer.
 
 Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banco RANGER_SOANLG):
 
@@ -89,8 +89,7 @@ Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banc
     4-20 mA: BIAS = (5*min - max)/4, SCALE = max       0-20 mA: BIAS = min, SCALE = max
 
 - SCALE e o maximo da faixa (Range sup) direto, nos dois tipos e no Bipolar, como no Java. Ate a 0.3.0 era
-  recomposto como BIAS + inclinacao e perdia precisao em faixas extremas (4-20 mA, -10000000000000000..0.1 dava
-  SCALE 0; agora 0.1).
+  recomposto como BIAS + inclinacao e perdia precisao em faixas extremas.
 - Exemplo do banco do SCADA: 4-20 mA, 0..100 -> BIAS -25, SCALE 100 (abre assim). 4-20 mA -10..10 -> BIAS -15,
   SCALE 10. 0-20 mA -36..36 -> BIAS -36, SCALE 36.
 - Caminho inverso: digitar BIAS e SCALE (do banco) da minimo e maximo para o transdutor escolhido.
@@ -102,9 +101,11 @@ Regra do SCADA NMR5 (planilha "Escala de conversao entre a UTR e o SCADA" e banc
 - INT16 como a planilha: positivo INT(mA/20*32767); negativo no Bipolar ROUNDDOWN(mA/20*32768) (e volta *20/32768);
   no Unipolar um valor negativo usa 32767 e fica fora de escala. Por isso eng -> INT16 -> eng pode diferir em 1
   contagem.
-- Numeros como as outras versoes (Python "%.6g"); HEX16 em minusculas (0x4ccc). Aceita virgula ou ponto decimal;
-  HEX16 com ou sem 0x.
-- Mesmas regras e vetores de teste da versao Web 0.4.0 (paridade entre as 5 versoes).
+- Fora da escala: corrente fora da faixa do transdutor, ou INT16 digitado fora das contagens da faixa (6553 a 32767 em
+  4-20 mA, 0 a 32767 em 0-20 mA). Fora de 16 bits o HEX16 mostra `--`.
+- Campos com 10 algarismos, sem expoente; HEX16 em minusculas (0x4ccc). Aceita virgula ou ponto decimal; HEX16 com ou
+  sem 0x.
+- Mesma conta nas 5 versoes, valor por valor.
 
 ## Grafico da escala
 
@@ -151,7 +152,7 @@ especifico, o banco e a referencia. Na tela, no bloco Referência, em fonte de 1
 para SEMD1, SEMD3, SEMD4, CAG60, UTRCLP, pseudo (UTR), CD-01 (4WAY), ECCANDE e 765kV." e, embaixo, "SDRM Seção 21
 (ABB/Hitachi) e database SCADA NMR5."
 
-PNTNO 0-2047 (PNTNO → BITBYTE) da o BITBYTE do bloco 2WAY sem timestamp. A unica mensagem do conversor e "Entrada
+PNTNO par de 0 a 2046 (PNTNO → BITBYTE) da o BITBYTE do bloco 2WAY sem timestamp. A unica mensagem do conversor e "Entrada
 inválida.".
 
 | Tipo | S_F | BITBYTE | PNTNO | Equação (d = BITBYTE - S_F) |
@@ -228,7 +229,7 @@ NAO foi testado (sem Mac); detalhes no README-BUILD.txt. Notas sobre o GPUI e a 
 
 ## Testes
 
-`cargo test --release` (o build oficial roda todos): 61 testes, 57 da logica (`src/lib.rs` e modulos) e 4 do campo
+`cargo test --release` (o build oficial roda todos; o CI roda no Linux, com `cargo fmt` e `cargo clippy`): 65 testes, 61 da logica (`src/lib.rs` e modulos) e 4 do campo
 de texto e dos menus. Referencias de fora: todos os vetores da auditoria do SOSTAT nos dois sentidos, ida e volta dos 3072
 enderecos, vetores da planilha e do banco do SCADA (BIAS/SCALE, tabela 4-20 mA, bipolar, caminho inverso), SCALE =
 Range sup exato numa faixa extrema, documento 6006-DC-7199-E nos cabos, CSV de UTRs e de canais com os mesmos nomes

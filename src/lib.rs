@@ -9,7 +9,7 @@ pub mod layout;
 pub mod search;
 pub mod theme;
 
-/// The language of this version, in its names ("NMR5 RTU BitByte (Rust)", "NMR5 RTU BitByte 2.0.0 - Rust").
+/// The language of this version, in its names ("NMR5 RTU BitByte (Rust)", "NMR5 RTU BitByte 2.0.1 - Rust").
 pub const APP_LANGUAGE: &str = "Rust";
 pub const APP_VERSION: &str = env!("CARGO_PKG_VERSION");
 pub const APP_FUNCTION: &str = "Conversão BITBYTE/PNTNO, calculadora analógica, UTRs e cabos do SCADA NMR5.";
@@ -40,7 +40,7 @@ pub fn sub_window_title(name: &str) -> String {
 }
 
 /// "commit <full hash> - AAAA-MM-DD" from the official build (the build_* scripts set the variables), else "dev".
-/// The Sobre window shows "Versão 2.0.0 - commit <full hash> - <date>" (owner 20/11).
+/// The Sobre window shows "Versão 2.0.1 - commit <full hash> - <date>" (owner 20/11).
 pub fn build_label() -> String {
     match (option_env!("NMR5_BUILD_COMMIT"), option_env!("NMR5_BUILD_DATE")) {
         (Some(c), Some(d)) => format!("commit {c} - {d}"),
@@ -102,14 +102,17 @@ mod tests {
             include_str!("../Cargo.toml").contains(&pin),
             "Cargo.toml must pin {pin}"
         );
-        assert_eq!(super::window_title(), "NMR5 RTU BitByte 2.0.0 - Rust");
+        assert_eq!(super::window_title(), "NMR5 RTU BitByte 2.0.1 - Rust");
         assert_eq!(super::app_title(), "NMR5 RTU BitByte (Rust)");
         assert_eq!(super::sub_window_title("Sobre"), "Sobre - NMR5 RTU BitByte");
         let label = super::build_label();
         assert!(label == "dev" || label.split(" - ").count() == 2, "{label}");
         // The Linux menu entry and the .deb describe the app with the text of Sobre.
         let desktop = include_str!("../assets/linux/nmr5-rtu-bitbyte-rust.desktop");
-        assert!(desktop.contains(&format!("Comment={}", super::APP_FUNCTION)), "{desktop}");
+        assert!(
+            desktop.contains(&format!("Comment={}", super::APP_FUNCTION)),
+            "{desktop}"
+        );
         let control = format!("Description: {}", super::APP_FUNCTION);
         assert!(include_str!("../scripts/build_unix.sh").contains(&control));
     }

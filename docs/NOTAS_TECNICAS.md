@@ -23,14 +23,16 @@ Fonte: planilha "Escala de conversao entre a UTR e o SCADA - Alexandre.xls" (Pla
     4-20 mA: BIAS = (5*min - max)/4, SCALE = max
     0-20 mA: BIAS = min, SCALE = max
     Bipolar (sempre 0-20, -20..+20 mA): BIAS = valor em 0 mA (centro), SCALE = max, min = valor em -20 mA
-    mA = (eng - min) * (20 - lim_inf) / (max - min) + lim_inf     lim_inf = 4, 0 ou -20 (bipolar)
+    mA = (eng - min) / (max - min) * (20 - lim_inf) + lim_inf     lim_inf = 4, 0 ou -20 (bipolar)
     INT16: positivo INT(mA/20*32767); bipolar negativo ROUNDDOWN(mA/20*32768); unipolar negativo usa 32767
 
-Regra canonica das 5 versoes: a da versao Web 0.4.0 (logic.js, tests/calculadora_v2.mjs, tests/scale_scada.mjs); as
-formulas acima sao as mesmas termo a termo, e os vetores de la estao nos testes daqui. Desde a 0.4.0 o SCALE e o
-maximo (Range sup) direto, como no Java; ate a 0.3.0 era recomposto como BIAS + inclinacao e perdia precisao em
-faixas extremas (4-20 mA, -10000000000000000..0.1 dava SCALE 0; teste `extreme_range_scale_is_range_sup_exactly`). Escolher Bipolar seleciona 0-20 mA; escolher 4-20
-mA com Bipolar volta para Unipolar. Campos em "%.6g" (como Python) e HEX16 em minusculas.
+As formulas acima sao as mesmas nas 5 versoes, termo a termo (desde a 2.0.1 a referencia e o analog.py do Python). A
+fracao vem primeiro porque x * 20 / x nem sempre da 20 e o INT16 saia 1 a menos; uma contagem a menos de 1e-8 de um
+inteiro e esse inteiro, e a sobra de uma soma que devia dar 0 vira 0. Desde a 0.4.0 o SCALE e o maximo (Range sup)
+direto, como no Java; ate a 0.3.0 era recomposto como BIAS + inclinacao e perdia precisao em faixas extremas (teste
+`extreme_range_scale_is_range_sup_exactly`). Escolher Bipolar seleciona 0-20 mA; escolher 4-20 mA com Bipolar volta
+para Unipolar. Campos com 10 algarismos, sem expoente (o app guarda o numero exato do que escreveu); valores aceitos
+de -1000000000 a 1000000000. HEX16 em minusculas.
 
 Caminhos inversos so onde a resposta e unica e exata:
 - BIAS + SCALE -> minimo/maximo, sempre com o transdutor e a faixa escolhidos (4-20: min = (4*BIAS + SCALE)/5,
