@@ -4,12 +4,30 @@
 //!   eng = BIAS + (SCALE - BIAS) * INT16 / 32767, SCALE = engineering value at INT16 32767.
 //!   4-20 mA: BIAS = (5*min - max) / 4, SCALE = max.   0-20 mA: BIAS = min, SCALE = max.
 //!   Bipolar (always 0-20 type, -20..+20 mA): min = value at -20 mA, BIAS = value at 0 mA, SCALE = max.
-//! Same formulas, term by term, as the Web version 0.4.0 (logic.js), so the 5 apps give the same numbers.
+//! Same formulas, term by term, as the Python version (analog.py), so the 5 apps give the same numbers.
 
 use crate::bitbyte::NO_VALUE;
 
 pub const RAW_MIN: i64 = -32768;
 pub const RAW_MAX: i64 = 32767;
+const NEAR_ZERO: f64 = 1e-12;
+/// Largest range end, engineering value or current (either sign): far above any point of the database (100000), low
+/// enough for every result to be a finite number that the fields write in full.
+pub const MAX_VALUE: i64 = 1_000_000_000;
+/// A count this close to a whole one is that one: float noise, far below one digit of any field.
+const COUNT_NOISE: f64 = 1e-8;
+/// Significant digits of a field, and of a table value too small for 4 decimals (below SMALL).
+const FIELD_DIGITS: usize = 10;
+const SMALL_DIGITS: usize = 6;
+const SMALL: f64 = 0.0001;
+
+/// a + b, and 0 for the float residue of a sum that should cancel (-1.4e-17 for -0.2 + 0.2). Against `a`, never against
+/// the range: a small end of a large range (0.0001 to 1000000000) is a real value.
+fn add(a: f64, b: f64) -> f64 {
+    let total = a + b;
+    // "<", not "<=": an infinite sum (a BIAS of 309 digits) goes on to the limit message.
+    if total.abs() < NEAR_ZERO * a.abs() { 0.0 } else { total }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Transducer {
@@ -69,25 +87,38 @@ impl Scaling {
     }
 
     /// (BIAS, SCALE): BIAS is the value at INT16 0 (0 mA), SCALE the value at INT16 32767 (20 mA).
-    /// SCALE is Range sup itself (as the Java app): BIAS + slope lost it on extreme ranges (-1e16..0.1 gave 0).
+    /// Each form directly: max minus the slope left a residue where BIAS is min or 0. SCALE is max itself.
     pub fn bias_scale(&self) -> (f64, f64) {
-        let slope = self.hi * (self.max - self.min) / (self.hi - self.lo);
-        (self.max - slope, self.max)
+        let bias = if self.bipolar {
+            add(self.min, self.max) / 2.0
+        } else if self.lo > 0.0 {
+            add(5.0 * self.min, -self.max) / 4.0
+        } else {
+            self.min
+        };
+        (bias, self.max)
     }
 
+    /// The fraction of the range first: exactly 1 at max (x * 20 / x is not always 20, and lost one count).
     pub fn ma_from_eng(&self, eng: f64) -> f64 {
-        (eng - self.min) * (self.hi - self.lo) / (self.max - self.min) + self.lo
+        add((eng - self.min) / (self.max - self.min) * (self.hi - self.lo), self.lo)
     }
 
     pub fn eng_from_ma(&self, ma: f64) -> f64 {
-        (ma - self.lo) * (self.max - self.min) / (self.hi - self.lo) + self.min
+        add((ma - self.lo) / (self.hi - self.lo) * (self.max - self.min), self.min)
     }
 
     /// Spreadsheet: mA > 0 -> INT(mA/20*32767); bipolar mA < 0 -> ROUNDDOWN(mA/20*32768). Unipolar keeps one
     /// factor (32767) on both sides, like the desktop apps. Not limited to 16 bits (see `fits16`); None past i64 (a
     /// cast would saturate and show a wrong count).
     pub fn int16_from_ma(&self, ma: f64) -> Option<i64> {
-        let x = (ma / self.hi * self.factor(ma < 0.0)).trunc();
+        let count = ma / self.hi * self.factor(ma < 0.0);
+        let nearest = count.round();
+        let x = if (count - nearest).abs() <= COUNT_NOISE {
+            nearest
+        } else {
+            count.trunc()
+        };
         (i64::MIN as f64..i64::MAX as f64).contains(&x).then_some(x as i64)
     }
 
@@ -103,10 +134,17 @@ impl Scaling {
         }
     }
 
-    /// Outside the transducer current range or outside the INT16 the RTU sends.
-    pub fn out_of_scale(&self, ma: f64, raw: i64) -> bool {
-        let tol = (self.hi - self.lo).abs() * 1e-9;
-        ma < self.lo - tol || ma > self.hi + tol || raw < self.raw_low() || raw > RAW_MAX
+    /// Outside the transducer current range.
+    pub fn ma_out_of_scale(&self, ma: f64) -> bool {
+        // Float rounding can push an exact full-scale input just past the limit.
+        let tol = (self.hi - self.lo) * 1e-9;
+        !(self.lo - tol..=self.hi + tol).contains(&ma)
+    }
+
+    /// Outside the counts the RTU sends: from the count of the low current, cut to a whole one (6553 at 4 mA, which
+    /// goes back to 3.99976 mA), to RAW_MAX.
+    pub fn count_out_of_scale(&self, raw: i64) -> bool {
+        !(self.int16_from_ma(self.lo).unwrap_or(0)..=RAW_MAX).contains(&raw)
     }
 
     /// Lowest INT16 the RTU sends for this transducer: -32768 bipolar, 0 unipolar.
@@ -118,15 +156,15 @@ impl Scaling {
 /// (min, max) from BIAS and SCALE read from the database; unique only with the transducer chosen.
 pub fn range_from_bias_scale(t: Transducer, p: Polarity, bias: f64, scale: f64) -> (f64, f64) {
     match (p, t) {
-        (Polarity::Bipolar, _) => (2.0 * bias - scale, scale),
-        (_, Transducer::Ma4To20) => ((4.0 * bias + scale) / 5.0, scale),
+        (Polarity::Bipolar, _) => (add(2.0 * bias, -scale), scale),
+        (_, Transducer::Ma4To20) => (add(4.0 * bias, scale) / 5.0, scale),
         (_, Transducer::Ma0To20) => (bias, scale),
     }
 }
 
 /// What the SCADA shows for a raw count (spreadsheet column I).
 pub fn eng_from_int16(bias: f64, scale: f64, raw: i64) -> f64 {
-    bias + (scale - bias) * raw as f64 / RAW_MAX as f64
+    add((scale - bias) * raw as f64 / RAW_MAX as f64, bias)
 }
 
 pub fn fits16(raw: i64) -> bool {
@@ -161,7 +199,7 @@ pub fn table(t: Transducer, p: Polarity, min: f64, max: f64) -> Vec<TableRow> {
             let eng = if k == 4 {
                 max
             } else {
-                min + (max - min) * k as f64 / 4.0
+                add((max - min) * k as f64 / 4.0, min)
             };
             let ma = s.ma_from_eng(eng);
             let int16 = s.int16_from_ma(ma).filter(|&raw| fits16(raw));
@@ -175,23 +213,18 @@ pub fn table(t: Transducer, p: Polarity, min: f64, max: f64) -> Vec<TableRow> {
         .collect()
 }
 
-/// Python "%.{precision}g" (the other versions show numbers this way). Rust formatting is exact, ties to even.
-pub fn fmt_g(x: f64, precision: usize) -> String {
-    if x == 0.0 {
-        return "0".into();
-    }
-    // A result past the f64 range (a range field of 300 digits) has no number to show.
-    if !x.is_finite() {
-        return NO_VALUE.into();
-    }
-    let sci = format!("{:.*e}", precision - 1, x);
+/// `digits` significant digits, never with an exponent (a field does not read one back). Rust formatting is exact,
+/// ties to even, as Python "%g".
+pub fn fmt_digits(x: f64, digits: usize) -> String {
+    let sci = format!("{:.*e}", digits - 1, x);
     let (mantissa, exp) = sci.split_once('e').expect("{:e} has an exponent");
     let exp: i32 = exp.parse().expect("integer exponent");
-    if exp < -4 || exp >= precision as i32 {
-        let m = mantissa.trim_end_matches('0').trim_end_matches('.');
-        return format!("{m}e{}{:02}", if exp < 0 { '-' } else { '+' }, exp.abs());
+    let decimals = digits as i32 - 1 - exp;
+    if decimals < 0 {
+        // A number longer than `digits` ends in zeros.
+        return mantissa.replace('.', "") + &"0".repeat(-decimals as usize);
     }
-    trim_fixed(&format!("{:.*}", (precision as i32 - 1 - exp).max(0) as usize, x))
+    trim_fixed(&format!("{:.*}", decimals as usize, x))
 }
 
 /// A fixed-point text without its trailing zeros (nor the point they leave), "-0" written "0".
@@ -204,19 +237,31 @@ fn trim_fixed(fixed: &str) -> String {
     if t == "-0" { "0".into() } else { t.into() }
 }
 
-/// Field and table text: Python "%.6g", as the Python and Web versions.
+/// Field text: FIELD_DIGITS significant digits, as the other versions.
 pub fn fmt_num(x: f64) -> String {
-    fmt_g(x, 6)
+    fmt_digits(x, FIELD_DIGITS)
 }
 
-/// Table and chart text of the Pontos Analógicos tab (owner 20/11): fmt_num with at most 4 decimal places. Scientific
-/// notation (very large or very small values) stays as fmt_num writes it.
+/// Table and chart text of the Pontos Analógicos tab (owner 20/11): fmt_num with at most 4 decimal places; a value
+/// they would hide keeps SMALL_DIGITS.
 pub fn fmt4(x: f64) -> String {
+    if x.abs() < SMALL {
+        return fmt_digits(x, SMALL_DIGITS);
+    }
     let s = fmt_num(x);
     match s.split_once('.') {
-        Some((_, decimals)) if decimals.len() > 4 && !s.contains('e') => trim_fixed(&format!("{x:.4}")),
+        Some((_, decimals)) if decimals.len() > 4 => trim_fixed(&format!("{x:.4}")),
         _ => s,
     }
+}
+
+/// Chart axis text, short enough for the room left of the plot: a whole number from 100000 up, else at most
+/// SMALL_DIGITS digits and 4 decimal places.
+pub fn fmt_axis(x: f64) -> String {
+    if x.abs() >= 1e5 {
+        return format!("{x:.0}");
+    }
+    fmt4(fmt_digits(x, SMALL_DIGITS).parse().expect("fmt_digits writes a number"))
 }
 
 // ---- input grammar (same table as the Python, Java and C++ versions) ----
@@ -246,7 +291,7 @@ pub fn parse_finite_float(text: &str, field: Field) -> Result<f64, Status> {
     }
     let n: f64 = t.parse().map_err(|_| invalid)?;
     if !n.is_finite() {
-        return Err(invalid);
+        return Err(Status::PastLimit(field));
     }
     Ok(n)
 }
@@ -328,6 +373,8 @@ pub enum Status {
     InScale,
     OutOfScale(Transducer, Polarity),
     Invalid(Field),
+    /// A number past MAX_VALUE in the field, or a BIAS and SCALE that give it.
+    PastLimit(Field),
     Int16Range,
     Hex16Range,
     SameRange,
@@ -345,6 +392,7 @@ impl Status {
             // "Corrente (mA)" is feminine.
             Status::Invalid(Field::Ma) => format!("{} inválida.", Field::Ma.label()),
             Status::Invalid(f) => format!("{} inválido.", f.label()),
+            Status::PastLimit(f) => format!("{} fora de -{MAX_VALUE} a {MAX_VALUE}.", f.label()),
             Status::Int16Range => format!("INT16 fora de {RAW_MIN} a {RAW_MAX}."),
             Status::Hex16Range => "HEX16 fora de 0x0000 a 0xffff.".into(),
             Status::SameRange => "Mínimo igual ao máximo.".into(),
@@ -360,8 +408,15 @@ pub struct Calc {
     pub transducer: Transducer,
     pub polarity: Polarity,
     text: [String; 8],
+    /// The number behind a text the app wrote, so the app never reads its own rounded text.
+    exact: [Option<f64>; 8],
     /// The value field (eng, mA, INT16 or HEX16) the others are computed from.
     pub source: Field,
+    /// The range in use, or the error of the range fields, kept until they are valid again: no value is computed with
+    /// a range the screen does not show.
+    pub scaling: Result<Scaling, Status>,
+    /// (eng, mA, count) of the value; None while it or the range is invalid.
+    point: Option<(f64, f64, i64)>,
     pub status: Status,
 }
 
@@ -371,7 +426,10 @@ impl Default for Calc {
             transducer: Transducer::Ma4To20,
             polarity: Polarity::Unipolar,
             text: Default::default(),
+            exact: [None; 8],
             source: Field::Eng,
+            scaling: Err(Status::InvalidScale),
+            point: None,
             status: Status::InScale,
         };
         c.text[Field::Min as usize] = "0".into();
@@ -389,6 +447,12 @@ impl Calc {
 
     fn put(&mut self, f: Field, s: String) {
         self.text[f as usize] = s;
+    }
+
+    /// A number the app writes in a decimal field.
+    fn write(&mut self, f: Field, x: f64) {
+        self.put(f, fmt_num(x));
+        self.exact[f as usize] = Some(x);
     }
 
     /// 4-20 mA has no bipolar form: choosing it while Bipolar switches to Unipolar.
@@ -414,8 +478,7 @@ impl Calc {
     /// Transducer and range form, then everything recomputed from the range fields.
     fn choose(&mut self, t: Transducer, p: Polarity) {
         (self.transducer, self.polarity) = (t, p);
-        let min = self.text(Field::Min).to_owned(); // copy: edit() borrows self mutably
-        self.edit(Field::Min, &min);
+        self.range_changed(false);
     }
 
     /// "4-20 mA Unipolar": the range form on screen.
@@ -423,123 +486,137 @@ impl Calc {
         format!("{} {}", self.transducer.label(), self.polarity.label())
     }
 
-    /// INT16 of the calculator, or None while its field is invalid.
+    /// INT16 of the calculator value, or None without a value or past 16 bits.
     pub fn int16(&self) -> Option<i64> {
-        parse_int16(self.text(Field::Int16)).ok()
+        self.point.map(|(_, _, raw)| raw).filter(|&raw| fits16(raw))
     }
 
-    /// Value typed in a number field, or the status of its error.
-    pub fn number(&self, f: Field) -> Result<f64, Status> {
-        parse_finite_float(self.text(f), f)
+    /// Value of a decimal field, or the status of its error.
+    fn number(&self, f: Field) -> Result<f64, Status> {
+        if let Some(x) = self.exact[f as usize] {
+            return Ok(x);
+        }
+        let x = parse_finite_float(self.text(f), f)?;
+        // BIAS and SCALE are checked by the range they give: BIAS alone goes past the limit in 4-20 mA.
+        if matches!(f, Field::Bias | Field::Scale) {
+            Ok(x)
+        } else {
+            within_limit(x, f)
+        }
     }
 
     /// The user typed `text` in `field`: keep it and recompute what depends on it.
     pub fn edit(&mut self, field: Field, text: &str) {
         self.put(field, text.to_string());
-        let result = match field {
-            Field::Min | Field::Max => self.range_changed(),
-            Field::Bias | Field::Scale => self.bias_scale_changed(),
+        self.exact[field as usize] = None;
+        match field {
+            Field::Min | Field::Max => self.range_changed(false),
+            Field::Bias | Field::Scale => self.range_changed(true),
             _ => {
                 self.source = field;
-                Ok(())
+                self.value_changed();
             }
-        }
-        .and_then(|_| self.recompute_values());
-        if let Err(e) = result {
-            self.status = e;
         }
     }
 
-    pub fn scaling(&self) -> Result<Scaling, Status> {
-        let (min, max) = (self.number(Field::Min)?, self.number(Field::Max)?);
-        if (max - min).abs() <= 1e-12 {
+    /// The range from BIAS and SCALE (`from_bias`) or from its ends, the other two fields written from it, and the
+    /// value again.
+    fn range_changed(&mut self, from_bias: bool) {
+        self.scaling = self.read_range(from_bias);
+        if let Ok(s) = self.scaling {
+            let (bias, scale) = s.bias_scale();
+            let written = if from_bias {
+                [(Field::Min, s.min), (Field::Max, s.max)]
+            } else {
+                [(Field::Bias, bias), (Field::Scale, scale)]
+            };
+            for (f, x) in written {
+                // A field that already has this value keeps its text: editing BIAS does not rewrite the max typed.
+                if self.number(f) != Ok(x) {
+                    self.write(f, x);
+                }
+            }
+        }
+        self.value_changed();
+    }
+
+    fn read_range(&self, from_bias: bool) -> Result<Scaling, Status> {
+        let (min, max) = if from_bias {
+            let (bias, scale) = (self.number(Field::Bias)?, self.number(Field::Scale)?);
+            if (scale - bias).abs() <= NEAR_ZERO {
+                return Err(Status::SameBiasScale);
+            }
+            let (min, max) = range_from_bias_scale(self.transducer, self.polarity, bias, scale);
+            let max = within_limit(max, Field::Max)?;
+            (within_limit(min, Field::Min)?, max)
+        } else {
+            (self.number(Field::Min)?, self.number(Field::Max)?)
+        };
+        if (max - min).abs() <= NEAR_ZERO {
             return Err(Status::SameRange);
         }
-        let s = Scaling::new(self.transducer, self.polarity, min, max);
-        // A range near f64::MAX gives an infinite BIAS: the message of the value fields, no table nor chart (as the
-        // Python Calc.scaling), never a crash in fmt_g.
-        let (bias, scale) = s.bias_scale();
-        if !bias.is_finite() || !scale.is_finite() {
-            return Err(Status::OutOfNumbers);
-        }
-        Ok(s)
+        Ok(Scaling::new(self.transducer, self.polarity, min, max))
     }
 
-    /// (min, max, BIAS, SCALE) from the range fields.
-    pub fn range(&self) -> Result<(f64, f64, f64, f64), Status> {
-        let s = self.scaling()?;
-        let (bias, scale) = s.bias_scale();
-        Ok((s.min, s.max, bias, scale))
-    }
-
-    fn range_changed(&mut self) -> Result<(), Status> {
-        let (_, _, bias, scale) = self.range()?;
-        self.put(Field::Bias, fmt_num(bias));
-        self.put(Field::Scale, fmt_num(scale));
-        Ok(())
-    }
-
-    fn bias_scale_changed(&mut self) -> Result<(), Status> {
-        let (bias, scale) = (self.number(Field::Bias)?, self.number(Field::Scale)?);
-        if (scale - bias).abs() <= 1e-12 {
-            return Err(Status::SameBiasScale);
-        }
-        let (min, max) = range_from_bias_scale(self.transducer, self.polarity, bias, scale);
-        if !min.is_finite() || !max.is_finite() {
-            return Err(Status::OutOfNumbers);
-        }
-        self.put(Field::Min, fmt_g(min, 10));
-        self.put(Field::Max, fmt_g(max, 10));
-        Ok(())
-    }
-
-    fn recompute_values(&mut self) -> Result<(), Status> {
-        let s = self.scaling()?;
-        let src = self.text(self.source).to_string();
-        let (eng, ma, raw) = match self.source {
-            Field::Eng => {
-                let eng = self.number(Field::Eng)?;
-                let ma = s.ma_from_eng(eng);
-                (eng, ma, s.int16_from_ma(ma).ok_or(Status::OutOfNumbers)?)
-            }
-            Field::Ma => {
-                let ma = self.number(Field::Ma)?;
-                (s.eng_from_ma(ma), ma, s.int16_from_ma(ma).ok_or(Status::OutOfNumbers)?)
-            }
-            _ => {
-                let raw = if self.source == Field::Int16 {
-                    parse_int16(&src)?
-                } else {
-                    parse_hex16(&src)?
-                };
-                let ma = s.ma_from_int16(raw);
-                (s.eng_from_ma(ma), ma, raw)
-            }
+    /// The value fields again from the source field and the range in use.
+    fn value_changed(&mut self) {
+        let value = self.read_value();
+        self.point = value.ok().map(|(eng, ma, raw, _)| (eng, ma, raw));
+        self.status = match value {
+            Err(e) => e,
+            Ok((.., true)) => Status::OutOfScale(self.transducer, self.polarity),
+            Ok((.., false)) => Status::InScale,
         };
-        if !eng.is_finite() || !ma.is_finite() {
-            return Err(Status::OutOfNumbers);
+        let Some((eng, ma, raw)) = self.point else { return };
+        for (f, x) in [(Field::Eng, eng), (Field::Ma, ma)] {
+            if f != self.source {
+                self.write(f, x);
+            }
         }
-        for (f, text) in [
-            (Field::Eng, fmt_num(eng)),
-            (Field::Ma, fmt_num(ma)),
-            (Field::Int16, raw.to_string()),
-            (Field::Hex16, hex16(raw)),
-        ] {
+        for (f, text) in [(Field::Int16, raw.to_string()), (Field::Hex16, hex16(raw))] {
             if f != self.source {
                 self.put(f, text);
             }
         }
-        self.status = if s.out_of_scale(ma, raw) {
-            Status::OutOfScale(self.transducer, self.polarity)
-        } else {
-            Status::InScale
-        };
-        Ok(())
     }
 
+    /// (eng, mA, count, outside the scale) of the source field.
+    fn read_value(&self) -> Result<(f64, f64, i64, bool), Status> {
+        let s = self.scaling?;
+        if matches!(self.source, Field::Int16 | Field::Hex16) {
+            let text = self.text(self.source);
+            // The typed count is the result; the float round trip can truncate to raw-1.
+            let raw = if self.source == Field::Int16 {
+                parse_int16(text)?
+            } else {
+                parse_hex16(text)?
+            };
+            let ma = s.ma_from_int16(raw);
+            return Ok((s.eng_from_ma(ma), ma, raw, s.count_out_of_scale(raw)));
+        }
+        let x = self.number(self.source)?;
+        let (eng, ma) = if self.source == Field::Eng {
+            (x, s.ma_from_eng(x))
+        } else {
+            (s.eng_from_ma(x), x)
+        };
+        let raw = s.int16_from_ma(ma).ok_or(Status::OutOfNumbers)?;
+        Ok((eng, ma, raw, s.ma_out_of_scale(ma)))
+    }
+
+    /// The 5 table rows, or None while the range is invalid.
     pub fn table(&self) -> Option<Vec<TableRow>> {
-        let (min, max, _, _) = self.range().ok()?;
-        Some(table(self.transducer, self.polarity, min, max))
+        let s = self.scaling.ok()?;
+        Some(table(self.transducer, self.polarity, s.min, s.max))
+    }
+}
+
+/// `x` of `field`, or its message past MAX_VALUE.
+fn within_limit(x: f64, field: Field) -> Result<f64, Status> {
+    if x.abs() <= MAX_VALUE as f64 {
+        Ok(x)
+    } else {
+        Err(Status::PastLimit(field))
     }
 }
 
@@ -576,8 +653,9 @@ pub fn analog_rows(c: &Calc) -> Vec<Vec<String>> {
             )
         })
         .collect();
-    let current = c.int16().filter(|_| c.status == Status::InScale);
-    if let (Some(raw), Ok((_, _, bias, scale))) = (current, c.range()) {
+    let current = c.point.filter(|_| c.status == Status::InScale);
+    if let (Some((eng, ma, raw)), Ok(s)) = (current, c.scaling) {
+        let (bias, scale) = s.bias_scale();
         match rows.iter_mut().find(|(int16, _)| *int16 == Some(raw)) {
             Some((_, row)) => row[0] = format!("{CURRENT_ROW} ({})", row[0]),
             None => {
@@ -585,16 +663,14 @@ pub fn analog_rows(c: &Calc) -> Vec<Vec<String>> {
                     .iter()
                     .take_while(|(int16, _)| int16.is_some_and(|v| v < raw))
                     .count();
-                // The typed or computed value, cut to 4 decimals like the rest of the table.
-                let value = |f: Field| c.number(f).map_or(c.text(f).to_string(), fmt4);
                 rows.insert(
                     at,
                     (
                         Some(raw),
                         vec![
                             CURRENT_ROW.into(),
-                            value(Field::Eng),
-                            value(Field::Ma),
+                            fmt4(eng),
+                            fmt4(ma),
                             // From the count, not the typed text ("1999", "0XFFFF", "+100").
                             raw.to_string(),
                             hex16(raw),
@@ -608,15 +684,15 @@ pub fn analog_rows(c: &Calc) -> Vec<Vec<String>> {
     rows.into_iter().map(|(_, row)| row).collect()
 }
 
-/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)" of the calculator, three spaces apart, in
-/// the number format of the calculator fields; without the point when its INT16 is invalid. None when the scale is
-/// invalid (the chart says so).
+/// Line under the small chart: "BIAS: b   SCALE: s   (INT16, Valor de ENG)" of the calculator, three spaces apart:
+/// BIAS and SCALE in the number format of the fields, the value in the one of the table; without the point while the
+/// value is invalid. None when the scale is invalid (the chart says so).
 pub fn caption(c: &Calc) -> Option<String> {
-    let (_, _, bias, scale) = c.range().ok()?;
+    let (bias, scale) = c.scaling.ok()?.bias_scale();
     let mut text = format!("BIAS: {}   SCALE: {}", fmt_num(bias), fmt_num(scale));
     // The pair is the calculator's own INT16 and Valor de ENG (owner 20/11: 0, not the SCADA -0.00152593).
-    if let (Some(raw), Ok(eng)) = (c.int16(), c.number(Field::Eng)) {
-        text += &format!("   ({raw}, {})", fmt_num(eng));
+    if let (Some(raw), Some((eng, ..))) = (c.int16(), c.point) {
+        text += &format!("   ({raw}, {})", fmt4(eng));
     }
     Some(text)
 }
@@ -631,14 +707,26 @@ mod tests {
         for (x, want) in [
             (-0.0015259255, "-0.0015"),
             (24.996948, "24.9969"),
-            (-2760.0842, "-2760.08"),
+            (-2760.0842, "-2760.0842"),
             (100.0, "100"),
-            (-0.00001, "-1e-05"),
-            (-0.00004, "-4e-05"),
+            (-0.00001, "-0.00001"),
+            (-0.00004, "-0.00004"),
             (0.123456, "0.1235"),
-            (-0.000049, "-4.9e-05"),
+            (-0.000049, "-0.000049"),
+            (1234567.0, "1234567"),
+            (0.000015259255, "0.0000152593"),
         ] {
             assert_eq!(fmt4(x), want, "{x}");
+        }
+        // The chart axis has room for about 10 characters.
+        for (x, want) in [
+            (-308641.9725, "-308642"),
+            (1e9, "1000000000"),
+            (12345.678, "12345.7"),
+            (24.996948, "24.9969"),
+            (-0.0000125, "-0.0000125"),
+        ] {
+            assert_eq!(fmt_axis(x), want, "{x}");
         }
     }
     use Polarity::*;
@@ -705,9 +793,9 @@ mod tests {
         // 0.3.0 rebuilt SCALE as BIAS + slope and showed 0 here.
         assert_eq!(bias_scale(Ma4To20, Unipolar, -1e16, 0.1).1, 0.1);
         assert_eq!(bias_scale(Ma0To20, Bipolar, -1e16, 0.1).1, 0.1);
-        let c = calc(Ma4To20, Unipolar, "-10000000000000000", "0.1");
+        let c = calc(Ma4To20, Unipolar, "-1000000000", "0.1");
         assert_eq!(c.text(Field::Scale), "0.1");
-        let c = calc(Ma0To20, Bipolar, "-10000000000000000", "0.1");
+        let c = calc(Ma0To20, Bipolar, "-1000000000", "0.1");
         assert_eq!(c.text(Field::Scale), "0.1");
     }
 
@@ -731,7 +819,7 @@ mod tests {
         assert!(
             table(Ma0To20, Bipolar, -80., 80.)
                 .iter()
-                .all(|r| !s.out_of_scale(r.ma, r.int16.unwrap()))
+                .all(|r| !s.ma_out_of_scale(r.ma) && !s.count_out_of_scale(r.int16.unwrap()))
         );
     }
 
@@ -804,7 +892,7 @@ mod tests {
         c.edit(Field::Int16, "6553");
         assert_eq!(
             [t(&c, Field::Ma), t(&c, Field::Hex16), t(&c, Field::Int16)],
-            ["3.99976", "0x1999", "6553"]
+            ["3.999755852", "0x1999", "6553"]
         );
         c.edit(Field::Max, "100");
         assert_eq!(
@@ -895,8 +983,21 @@ mod tests {
         c.edit(Field::Max, "100");
         c.edit(Field::Bias, "100");
         assert_eq!(c.status.text(), "BIAS igual a SCALE.");
-        // 50 of 0..100 is 12 mA: INT(12 / 20 * 32767) = INT(19660.2).
+        // No value is computed while the range on screen is invalid, whatever is typed below it.
         c.edit(Field::Eng, "50");
+        assert_eq!(
+            (c.status.text().as_str(), c.table(), c.int16()),
+            ("BIAS igual a SCALE.", None, None)
+        );
+        c.edit(Field::Bias, "-25");
+        c.edit(Field::Scale, "x");
+        c.edit(Field::Eng, "50");
+        assert_eq!(
+            (c.status.text().as_str(), analog_rows(&c).len()),
+            ("SCALE inválido.", 0)
+        );
+        // 50 of 0..100 is 12 mA: INT(12 / 20 * 32767) = INT(19660.2).
+        c.edit(Field::Scale, "100");
         assert_eq!((c.status, c.text(Field::Int16)), (Status::InScale, "19660"));
         c.set_polarity(Bipolar);
         c.edit(Field::Eng, "150");
@@ -935,35 +1036,68 @@ mod tests {
         assert_eq!((c.text(Field::Int16), c.text(Field::Hex16)), ("268689", "--"));
     }
 
-    // Python test_calculate_analog_rejects_non_finite_computed_current and the 1e-12 span limit.
+    // Numbers past MAX_VALUE (Python test_numbers_past_the_limit_are_refused_with_the_limit), counts past i64 and the
+    // 1e-12 span limit.
     #[test]
     fn numeric_overflow_and_zero_span() {
+        // ENG 1e9 of 0..1e-11 is 2.6e24 counts, past i64: no saturated 9223372036854775807 in the INT16 field.
         let mut c = calc(Ma4To20, Unipolar, "0", "0.00000000001");
-        c.edit(Field::Eng, &format!("1{}", "0".repeat(308))); // 1e308 * 16 / 1e-11 overflows
-        assert_eq!(c.status.text(), "Resultado fora da faixa numérica.");
-        // ENG 1e17 of 0..100 is 2.6e19 counts, past i64: no saturated 9223372036854775807 in the INT16 field.
+        c.edit(Field::Eng, "1000000000");
+        assert_eq!(
+            (c.status.text().as_str(), c.text(Field::Int16)),
+            ("Resultado fora da faixa numérica.", "6553")
+        );
+        let limit = |f: Field| format!("{} fora de -1000000000 a 1000000000.", f.label());
+        let huge = format!("1{}", "0".repeat(308));
+        for (field, text, named) in [
+            (Field::Min, "-1000000001", Field::Min),
+            (Field::Max, "1000000001", Field::Max),
+            (Field::Max, &huge, Field::Max),
+            (Field::Eng, "1000000000,1", Field::Eng),
+            (Field::Ma, &"9".repeat(400), Field::Ma),
+            // BIAS and SCALE by the range they give; no f64 at all by their own name.
+            (Field::Bias, "-2000000000", Field::Min),
+            (Field::Scale, "2000000000", Field::Max),
+            (Field::Bias, &huge, Field::Min),
+            (Field::Bias, &format!("-{huge}"), Field::Min),
+            (Field::Bias, &"9".repeat(400), Field::Bias),
+        ] {
+            let mut c = Calc::default();
+            c.edit(field, text);
+            assert_eq!(
+                (c.status.text(), c.text(field)),
+                (limit(named), text),
+                "{field:?}={text}"
+            );
+        }
+        // The BIAS field keeps its value; a value typed next draws no table nor chart with a refused range.
         let mut c = calc(Ma4To20, Unipolar, "0", "100");
-        c.edit(Field::Eng, "100000000000000000");
-        assert_eq!((c.status.text().as_str(), c.text(Field::Int16)), ("Resultado fora da faixa numérica.", "6553"));
-        // A range or a BIAS near f64::MAX gave an infinite result that crashed fmt_g: now the same message.
-        let mut c = calc(Ma4To20, Unipolar, "0", "100");
-        c.edit(Field::Max, &format!("1{}", "0".repeat(308)));
-        assert_eq!(c.status.text(), "Resultado fora da faixa numérica.");
-        // The BIAS field keeps its value; a value typed next draws no table nor chart with an infinite BIAS.
+        c.edit(Field::Max, &huge);
         assert_eq!(c.text(Field::Bias), "-25");
         c.edit(Field::Eng, "5");
+        assert_eq!((c.status.text(), c.table()), (limit(Field::Max), None));
+        // The limit itself is accepted; the BIAS it gives in 4-20 mA is past it and is still the app's own number.
+        let mut c = calc(Ma4To20, Unipolar, "-1000000000", "1000000000");
         assert_eq!(
-            (c.status.text().as_str(), c.table()),
-            ("Resultado fora da faixa numérica.", None)
+            (c.text(Field::Bias), c.text(Field::Scale), c.status),
+            ("-1500000000", "1000000000", Status::InScale)
         );
-        let mut c = calc(Ma4To20, Unipolar, "0", "100");
-        c.edit(Field::Bias, &format!("-1{}", "0".repeat(308)));
-        assert_eq!(c.status.text(), "Resultado fora da faixa numérica.");
-        // Finite BIAS and SCALE, but the SCADA value or the current of a row overflows: closed the app in fmt_g.
-        let rows = analog_rows(&calc(Ma4To20, Unipolar, "0", &"9".repeat(305)));
-        assert_eq!((rows[2][3].as_str(), rows[2][5].as_str()), ("19660", "--"));
-        let rows = analog_rows(&calc(Ma0To20, Bipolar, "0", &format!("8{}", "0".repeat(306))));
-        assert_eq!(rows[3][2..], ["--"; 4]);
+        c.edit(Field::Scale, "1000000000");
+        assert_eq!(
+            (c.text(Field::Min), c.text(Field::Max), c.status),
+            ("-1000000000", "1000000000", Status::InScale)
+        );
+        // Every cell of the largest range is a number written in full.
+        let rows = analog_rows(&c);
+        assert_eq!(
+            (rows[0][1].as_str(), rows[1][1].as_str()),
+            ("-1000000000", "-500000000")
+        );
+        assert!(
+            rows.iter()
+                .flatten()
+                .all(|cell| cell != NO_VALUE && !cell.contains("e+"))
+        );
         for max in ["0.000000000001", "-0.000000000001", "0.0000000000001", "0"] {
             let c = calc(Ma4To20, Unipolar, "0", max);
             assert_eq!(c.status.text(), "Mínimo igual ao máximo.", "{max}");
@@ -1008,8 +1142,83 @@ mod tests {
         // Default calculator: 4-20 mA, 0..100, ENG 0 (INT16 6553).
         let mut c = Calc::default();
         assert_eq!(caption(&c).as_deref(), Some("BIAS: -25   SCALE: 100   (6553, 0)"));
+        c.edit(Field::Int16, "16383");
+        assert_eq!(
+            caption(&c).as_deref(),
+            Some("BIAS: -25   SCALE: 100   (16383, 37.4981)")
+        );
         c.edit(Field::Int16, "abc");
         assert_eq!(caption(&c).as_deref(), Some("BIAS: -25   SCALE: 100"));
+        // An invalid value has no point (chart, caption, "Atual"): the one before went on showing.
+        c.edit(Field::Int16, "16383");
+        c.edit(Field::Eng, "abc");
+        assert_eq!(
+            (c.int16(), c.text(Field::Int16), analog_rows(&c).len()),
+            (None, "16383", 5)
+        );
+        assert_eq!(caption(&c).as_deref(), Some("BIAS: -25   SCALE: 100"));
+        c.edit(Field::Scale, "x");
+        assert_eq!(caption(&c), None);
+    }
+
+    // Float noise lost one count: x * 20 / x is not always 20, and 9083 came as 9082.999999999998.
+    #[test]
+    fn int16_is_the_exact_count_of_the_value() {
+        for (max, eng, p, raw) in [("0.94", "0.94", Unipolar, "32767"), ("42.28", "27.0", Bipolar, "9083")] {
+            let mut c = calc(Ma0To20, p, "0", max);
+            c.edit(Field::Eng, eng);
+            assert_eq!((c.text(Field::Int16), c.status), (raw, Status::InScale), "{max} {eng}");
+        }
+    }
+
+    // 4 mA is 6553.4 counts and the RTU sends 6553, the count ENG 0 gives; one less is below 4 mA.
+    #[test]
+    fn first_count_of_4_20_ma_is_inside_the_scale() {
+        for (field, text, out) in [
+            (Field::Int16, "6553", false),
+            (Field::Hex16, "0x1999", false),
+            (Field::Int16, "32767", false),
+            (Field::Int16, "6552", true),
+        ] {
+            let mut c = Calc::default();
+            c.edit(field, text);
+            assert_eq!(matches!(c.status, Status::OutOfScale(..)), out, "{text}");
+        }
+    }
+
+    #[test]
+    fn the_app_accepts_every_number_it_writes() {
+        let range = |c: &Calc| [Field::Min, Field::Max, Field::Bias, Field::Scale].map(|f| c.text(f).to_string());
+        // BIAS 0 came as -1.38778e-17 and 0.00008 as 8e-05, which the fields refuse.
+        let mut c = calc(Ma0To20, Unipolar, "0", "0.11");
+        c.edit(Field::Scale, "0.2");
+        assert_eq!(
+            (range(&c), c.status),
+            (["0", "0.2", "0", "0.2"].map(String::from), Status::InScale)
+        );
+        let mut c = Calc::default();
+        c.edit(Field::Bias, "-1,2499");
+        c.edit(Field::Scale, "5");
+        assert_eq!(range(&c), ["0.00008", "5", "-1,2499", "5"]);
+        assert!(c.scaling.is_ok());
+        let mut c = calc(Ma4To20, Unipolar, "0", "0.00005");
+        c.edit(Field::Bias, "0");
+        assert_eq!(range(&c), ["0.00001", "0.00005", "0", "0.00005"]);
+        assert!(c.scaling.is_ok());
+        // The residue is of the sum, not of the range: the small end of a large range stays.
+        let mut c = calc(Ma0To20, Unipolar, "0.0001", "1000000000");
+        c.edit(Field::Int16, "0");
+        assert_eq!((c.text(Field::Bias), c.text(Field::Eng)), ("0.0001", "0.0001"));
+        assert_eq!(analog_rows(&c)[0][1], "0.0001");
+        // Editing BIAS keeps the maximum typed, also with more digits than a field writes.
+        for max in ["123456.7", "1234567", "123456789.55"] {
+            let mut c = calc(Ma4To20, Unipolar, "0", max);
+            c.edit(Field::Bias, "-30000");
+            assert_eq!(
+                (c.text(Field::Max), c.scaling.unwrap().max),
+                (max, max.parse().unwrap())
+            );
+        }
     }
 
     #[test]
@@ -1060,18 +1269,21 @@ mod tests {
         }
     }
 
+    // Ten significant digits since 2.0.1 (six before), never with the exponent of "%g".
     #[test]
     fn number_text_is_python_g6() {
         assert_eq!(fmt_num(-25.0), "-25");
         assert_eq!(fmt_num(37.5), "37.5");
-        assert_eq!(fmt_num(3.999755851924192), "3.99976");
-        assert_eq!(fmt_num(11.99987792596851), "11.9999");
+        assert_eq!(fmt_num(3.999755851924192), "3.999755852");
+        assert_eq!(fmt_num(11.99987792596851), "11.99987793");
         assert_eq!(fmt_num(-0.0001526), "-0.0001526");
-        assert_eq!(fmt_num(1234567.0), "1.23457e+06");
-        assert_eq!(fmt_num(0.00001), "1e-05");
-        assert_eq!(fmt_num(9.9999995), "10");
+        assert_eq!(fmt_num(1234567.0), "1234567");
+        assert_eq!(fmt_num(0.00001), "0.00001");
+        assert_eq!(fmt_num(9.99999999995), "10");
         assert_eq!(fmt_num(-0.0), "0");
-        assert_eq!(fmt_g(-36.0, 10), "-36");
+        assert_eq!(fmt_digits(-36.0, 10), "-36");
+        // Past ten digits the rest are zeros.
+        assert_eq!(fmt_num(-124999999874.6), "-124999999900");
     }
 
     #[test]

@@ -319,7 +319,11 @@ mod tests {
     #[test]
     fn only_the_iec_104_rows_get_an_address_tip() {
         let rows = channel_rows();
-        let tips: Vec<String> = rows.iter().filter_map(|r| channel_address(r)).map(channel_tip).collect();
+        let tips: Vec<String> = rows
+            .iter()
+            .filter_map(|r| channel_address(r))
+            .map(channel_tip)
+            .collect();
         assert_eq!(
             tips,
             [

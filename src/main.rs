@@ -11,12 +11,13 @@ mod notice;
 use gpui::{
     App, Application, Bounds, ClickEvent, ClipboardItem, Context, ElementId, Entity, FocusHandle, FontStyle,
     FontWeight, HighlightStyle, KeyBinding, Modifiers, ModifiersChangedEvent, MouseButton, MouseDownEvent, Pixels,
-    Point, SharedString, Stateful,
-    StyledText, TextRun, TitlebarOptions, Window, WindowBounds, WindowHandle, WindowOptions, actions, anchored,
-    deferred, div, prelude::*, px, rgb, size,
+    Point, SharedString, Stateful, StyledText, TextRun, TitlebarOptions, Window, WindowBounds, WindowHandle,
+    WindowOptions, actions, anchored, deferred, div, prelude::*, px, rgb, size,
 };
 use input::TextInput;
-use nmr5_rtu_bitbyte_rust::analog::{self, ANALOG_HEADERS, CURRENT_ROW, Calc, FIELDS, Field, Polarity, Status, Transducer};
+use nmr5_rtu_bitbyte_rust::analog::{
+    self, ANALOG_HEADERS, CURRENT_ROW, Calc, FIELDS, Field, Polarity, Status, Transducer,
+};
 use nmr5_rtu_bitbyte_rust::{bitbyte, data, layout, search, theme};
 use std::collections::{HashMap, HashSet};
 
@@ -32,7 +33,19 @@ const ENG_TIP: &str = "Unidades de Engenharia";
 // row), Tab between the fields, Esc; Dismiss closes Sobre and the display warning (Enter and Esc).
 actions!(
     nmr5,
-    [AltAlone, OpenMenuBar, MenuUp, MenuDown, MenuLeft, MenuRight, Activate, CloseMenus, FocusNext, FocusPrev, Dismiss]
+    [
+        AltAlone,
+        OpenMenuBar,
+        MenuUp,
+        MenuDown,
+        MenuLeft,
+        MenuRight,
+        Activate,
+        CloseMenus,
+        FocusNext,
+        FocusPrev,
+        Dismiss
+    ]
 );
 
 /// A command of a menu entry or of its key: one action (Run) carries every command, so each key is bound once (KEYS).
@@ -63,7 +76,10 @@ type MenuItem = (&'static str, MenuAction);
 const MENUS: [(&str, &[MenuItem]); 5] = [
     (
         "Arquivo",
-        &[("Limpar filtros/cálculos", MenuAction::Clear), ("Sair", MenuAction::Quit)],
+        &[
+            ("Limpar filtros/cálculos", MenuAction::Clear),
+            ("Sair", MenuAction::Quit),
+        ],
     ),
     (
         "Editar",
@@ -119,7 +135,11 @@ fn shortcut(action: MenuAction) -> String {
     }
     let key = KEYS.iter().find(|k| k.1 == action).map_or("", |k| k.0);
     let capital = |part: &str| part[..1].to_uppercase() + &part[1..];
-    key.split('-').filter(|p| !p.is_empty()).map(capital).collect::<Vec<_>>().join("+")
+    key.split('-')
+        .filter(|p| !p.is_empty())
+        .map(capital)
+        .collect::<Vec<_>>()
+        .join("+")
 }
 
 fn bind_keys(cx: &mut App) {
@@ -325,8 +345,10 @@ impl MainView {
         .detach();
         let converters = [0, 1].map(|i| {
             let input = cx.new(|cx| TextInput::new("", cx));
-            cx.subscribe(&input, move |this: &mut MainView, _, _: &input::Submitted, cx| this.convert(i, cx))
-                .detach();
+            cx.subscribe(&input, move |this: &mut MainView, _, _: &input::Submitted, cx| {
+                this.convert(i, cx)
+            })
+            .detach();
             Converter {
                 input,
                 output: cx.new(|cx| TextInput::read_only("", cx)),
@@ -457,10 +479,9 @@ impl MainView {
                 }
             }
             Tab::Cables => {
-                let (groups, rows) =
-                    data::cable_shown(&self.cables, self.sorts.get(&tab).copied(), &self.open_groups)
-                        .into_iter()
-                        .unzip();
+                let (groups, rows) = data::cable_shown(&self.cables, self.sorts.get(&tab).copied(), &self.open_groups)
+                    .into_iter()
+                    .unzip();
                 Table {
                     groups,
                     ..Table::new(&data::CABLE_HEADERS, rows)
@@ -555,13 +576,11 @@ impl MainView {
         } else {
             None
         };
-        if let Some(text) = text {
-            cx.write_to_clipboard(ClipboardItem::new_string(text));
-        }
+        copy(text.unwrap_or_default(), cx);
     }
 
     fn copy_table(&mut self, cx: &mut Context<Self>) {
-        cx.write_to_clipboard(ClipboardItem::new_string(self.table(self.tab, cx).tsv()));
+        copy(self.table(self.tab, cx).tsv(), cx);
     }
 
     /// Editar > Selecionar tudo: the focused field's text, else the table of the tab.
@@ -794,13 +813,22 @@ impl MainView {
             .flex()
             .gap_3()
             .items_center()
-            .child(div().w(px(LABEL_W)).font_weight(FontWeight::SEMIBOLD).child(bitbyte::DIRECTIONS[i].0))
+            .child(
+                div()
+                    .w(px(LABEL_W))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(bitbyte::DIRECTIONS[i].0),
+            )
             .child(self.copyable(&c.input, cx).w(px(RESULT_W)))
             .child(
                 button(p(), ("convert", i).into(), bitbyte::CONVERT, true)
                     .on_click(cx.listener(move |this, _, _, cx| this.convert(i, cx))),
             )
-            .child(self.copyable(&c.output, cx).w(px(RESULT_W)).font_weight(FontWeight::BOLD))
+            .child(
+                self.copyable(&c.output, cx)
+                    .w(px(RESULT_W))
+                    .font_weight(FontWeight::BOLD),
+            )
             .child(
                 div()
                     .ml_3()
@@ -824,23 +852,28 @@ impl MainView {
 
     fn render_bitbyte(&self, width: f32, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let [d, div_mod] = bitbyte::RANGE_NOTE;
+        // Owner 19/11: the ranges sit halfway between the converter and the reference, which is at the bottom: the two
+        // blocks above it take equal parts of the free height.
+        let block = || div().flex().flex_col().flex_grow().gap_2();
         div()
             .flex()
             .flex_col()
             .flex_1()
-            .min_h_0()
             .max_h(px(MAX_TAB_H))
             .gap_2()
-            .child(section(bitbyte::TITLE))
-            .child(self.render_converter_line(0, width, cx))
-            .child(self.render_converter_line(1, width, cx))
-            // Owner 19/11: the ranges sit halfway between the converter and the reference, which is at the bottom.
-            .child(div().flex_1())
-            .child(section(bitbyte::RANGE_TITLE))
-            .child(self.table_view(Tab::BitByte, false, width, window, cx))
-            // Owner 20/11: legend in the note size, about 5 tabs between its two parts.
-            .child(legend(math(d, NOTE_PX), 5., div_mod))
-            .child(div().flex_1())
+            .child(
+                block()
+                    .child(section(bitbyte::TITLE))
+                    .child(self.render_converter_line(0, width, cx))
+                    .child(self.render_converter_line(1, width, cx)),
+            )
+            .child(
+                block()
+                    .child(section(bitbyte::RANGE_TITLE))
+                    .child(self.table_view(Tab::BitByte, false, width, window, cx))
+                    // Owner 20/11: legend in the note size, about 5 tabs between its two parts.
+                    .child(legend(math(d, NOTE_PX), 5., div_mod)),
+            )
             .child(section(bitbyte::REFERENCE_TITLE))
             .child(note_line(bitbyte::SCOPE_LINE, bitbyte::EXCEPTIONS))
     }
@@ -853,18 +886,24 @@ impl MainView {
                 entity.update(cx, |input, cx| input.set_text(&want, cx));
             }
         }
+        // The rows of the calculator table changed ("Atual" came, went or moved): a selected row index would now point
+        // to another point.
+        if self.selection.is_some_and(|s| s.tab == Tab::Analog && s.row.is_some()) {
+            self.selection = None;
+        }
         cx.notify();
     }
 
-    fn labeled(&self, f: Field, cx: &mut Context<Self>) -> gpui::Div {
+    fn labeled(&self, f: Field, width: f32, cx: &mut Context<Self>) -> gpui::Div {
         div()
             .flex()
             .flex_col()
             .gap_1()
-            .w(px(FIELD_W))
+            .w(px(width))
             .child(
                 eng_tip(div().id(f.label()), f.label())
                     .text_color(rgb(p().muted))
+                    .whitespace_nowrap()
                     .child(f.label()),
             )
             .child(self.copyable(&self.fields[f as usize], cx))
@@ -894,10 +933,19 @@ impl MainView {
             .map(|p| self.option(p.label(), c.polarity == p, move |calc| calc.set_polarity(p), cx));
         let status_color = if c.status == Status::InScale { p().ok } else { p().bad };
         let status = c.status.text();
-        let fields =
-            |list: [Field; 4], cx: &mut Context<Self>| div().flex().gap_3().children(list.map(|f| self.labeled(f, cx)));
+        // All equally wide: FIELD_W, or the longest label where the system font is wider (Linux, FreeBSD).
+        let field_w = FIELDS
+            .iter()
+            .map(|f| text_width(window, f.label(), FONT_PX).ceil())
+            .fold(FIELD_W, f32::max);
+        let fields = |list: [Field; 4], cx: &mut Context<Self>| {
+            div()
+                .flex()
+                .gap_3()
+                .children(list.map(|f| self.labeled(f, field_w, cx)))
+        };
         // Owner 19/11: narrower fields, and a small chart beside them that follows the calculation.
-        let left = 4. * FIELD_W + 3. * 12.;
+        let left = 4. * field_w + 3. * 12.;
         let width = content_width(window);
         let chart_w = (width - left - 24.).min(chart::W);
         // One block per section, with room between blocks; Escala and Valor closer to each other (16 px) than to the
@@ -964,7 +1012,7 @@ impl MainView {
                                 .flex()
                                 .flex_col()
                                 .child(chart::body(&self.calc, chart_w, SMALL_CHART_H, None, window))
-                                .children(chart::caption_line(&self.calc, chart_w)),
+                                .children(chart::caption_line(&self.calc, chart_w, window)),
                         )
                     }),
             )
@@ -1041,7 +1089,10 @@ impl MainView {
         // longest name of the column, left aligned inside and centered in the cell.
         let color_block = |c: usize| {
             (tab == Tab::Cables && data::CABLE_COLOR_COLUMNS.contains(&c)).then(|| {
-                let names = rows.iter().map(|r| &r[c]).filter(|name| data::color_swatch(name).is_some());
+                let names = rows
+                    .iter()
+                    .map(|r| &r[c])
+                    .filter(|name| data::color_swatch(name).is_some());
                 SWATCH + 8. + names.map(|name| text_width(window, name, FONT_PX)).fold(0., f32::max)
             })
         };
@@ -1089,8 +1140,7 @@ impl MainView {
                                 this.select_cell(tab, n, c, window, cx);
                                 // A double click copies the cell, as the Python app.
                                 if e.click_count >= 2 {
-                                    let text = this.cell_text(tab, n, c, cx);
-                                    cx.write_to_clipboard(ClipboardItem::new_string(text));
+                                    copy(this.cell_text(tab, n, c, cx), cx);
                                 }
                             }),
                         )
@@ -1353,17 +1403,31 @@ pub fn link(text: &'static str, url: &'static str) -> Stateful<gpui::Div> {
         .on_click(move |_, _, cx| cx.open_url(url))
 }
 
+/// `text` to the clipboard; an empty field or cell leaves there what was copied before.
+fn copy(text: String, cx: &App) {
+    if !text.is_empty() {
+        cx.write_to_clipboard(ClipboardItem::new_string(text));
+    }
+}
+
 /// Width of `text` in the app font at `size` px, measured as GPUI draws it.
 fn text_width(window: &Window, text: &str, size: f32) -> f32 {
+    font_width(window, text, size, gpui::font(FONT))
+}
+
+/// The same in another `font` (the app one in bold).
+fn font_width(window: &Window, text: &str, size: f32, font: gpui::Font) -> f32 {
     let run = TextRun {
         len: text.len(),
-        font: gpui::font(FONT),
+        font,
         color: rgb(0).into(),
         background_color: None,
         underline: None,
         strikethrough: None,
     };
-    let line = window.text_system().shape_line(text.to_string().into(), px(size), &[run], None);
+    let line = window
+        .text_system()
+        .shape_line(text.to_string().into(), px(size), &[run], None);
     f32::from(line.width)
 }
 
@@ -1372,7 +1436,10 @@ impl Render for MainView {
         let colors = p();
         let (hover, selected) = (colors.hover, colors.selected);
         // Each menu of the bar 80 px wide, or what a longer name needs with 12 px on each side (as the Python app).
-        let titles: Vec<f32> = MENUS.iter().map(|m| (text_width(window, m.0, FONT_PX) + 24.).max(80.)).collect();
+        let titles: Vec<f32> = MENUS
+            .iter()
+            .map(|m| (text_width(window, m.0, FONT_PX) + 24.).max(80.))
+            .collect();
         let menu_left = |i: usize| 8. + titles[..i].iter().sum::<f32>();
         // GPUI on Windows draws no native menu bar, so the menu is drawn here.
         let menu_bar = div()
@@ -1484,20 +1551,23 @@ impl Render for MainView {
         // At the mouse, moved inside the window near its right and bottom edges.
         let context = self.context.as_ref().map(|(at, items)| {
             deferred(
-                anchored().position(*at).snap_to_window_with_margin(px(4.)).child(
-                    panel()
-                        .w(px(200.))
-                        .children(items.iter().enumerate().map(|(n, (label, text))| {
-                            let text = text.clone();
-                            menu_row(("context", n).into(), false)
-                                .when(*label == data::COPY_ADDRESS, separated)
-                                .child(*label)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    cx.write_to_clipboard(ClipboardItem::new_string(text.clone()));
-                                    this.close_menus(cx);
-                                }))
-                        })),
-                ),
+                anchored()
+                    .position(*at)
+                    .snap_to_window_with_margin(px(4.))
+                    .child(
+                        panel()
+                            .w(px(200.))
+                            .children(items.iter().enumerate().map(|(n, (label, text))| {
+                                let text = text.clone();
+                                menu_row(("context", n).into(), false)
+                                    .when(*label == data::COPY_ADDRESS, separated)
+                                    .child(*label)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        copy(text.clone(), cx);
+                                        this.close_menus(cx);
+                                    }))
+                            })),
+                    ),
             )
         });
         // Any click outside an open menu list closes it (and does nothing else); a title highlighted alone (Alt, F10)
@@ -1566,9 +1636,14 @@ impl Render for MainView {
                     }),
             )
             .map(|d| match self.tab {
-                Tab::Analog => d.child(self.render_analog(window, cx).into_any_element()),
-                Tab::BitByte => d.child(self.render_bitbyte(width, window, cx).into_any_element()),
-                Tab::Rtu => d.child(self.render_plain(Tab::Rtu, None, &[], width, window, cx).into_any_element()),
+                Tab::Analog => d.child(tab_scroll("analog-scroll", self.render_analog(window, cx)).into_any_element()),
+                Tab::BitByte => {
+                    d.child(tab_scroll("bitbyte-scroll", self.render_bitbyte(width, window, cx)).into_any_element())
+                }
+                Tab::Rtu => d.child(
+                    self.render_plain(Tab::Rtu, None, &[], width, window, cx)
+                        .into_any_element(),
+                ),
                 Tab::Channels => d.child(
                     self.render_plain(Tab::Channels, None, &data::CHANNEL_NOTES, width, window, cx)
                         .into_any_element(),
@@ -1634,6 +1709,18 @@ impl Render for MainView {
             .children(context)
     }
 }
+/// The content of a tab without a scrolling table: it scrolls when the window is lower than it (a small screen).
+fn tab_scroll(id: &'static str, content: impl IntoElement) -> impl IntoElement {
+    div()
+        .id(id)
+        .flex()
+        .flex_col()
+        .flex_1()
+        .min_h_0()
+        .overflow_y_scroll()
+        .child(content)
+}
+
 /// Width of the content of a tab: the window less the 16 px padding on each side, up to MAX_W.
 fn content_width(window: &Window) -> f32 {
     f32::from(window.viewport_size().width).min(MAX_W) - 2. * 16.
@@ -1755,11 +1842,22 @@ fn flag(name: &str) -> bool {
     std::env::args().any(|a| a == name)
 }
 
+/// Bounds of a new window of `w` x `h`: centered on the main screen and inside it (layout::window_rect).
+fn window_bounds(w: f32, h: f32, cx: &App) -> WindowBounds {
+    let Some(screen) = cx.primary_display().map(|d| d.bounds()) else {
+        // Wayland names no main screen; the compositor places the window.
+        return WindowBounds::centered(size(px(w), px(h)), cx);
+    };
+    let screen = [screen.origin.x, screen.origin.y, screen.size.width, screen.size.height].map(f32::from);
+    let [x, y, w, h] = layout::window_rect(screen, w, h);
+    WindowBounds::Windowed(Bounds::new(gpui::point(px(x), px(y)), size(px(w), px(h))))
+}
+
 /// Options of a window other than the main one: centered, `w` x `h`, titled "<name> - NMR5 RTU BitByte";
 /// `fixed`: neither resized nor minimized; `app_id`: grouped with the main window, as each one was.
 pub fn window_options(name: &str, w: f32, h: f32, fixed: bool, app_id: bool, cx: &mut App) -> WindowOptions {
     WindowOptions {
-        window_bounds: Some(WindowBounds::Windowed(Bounds::centered(None, size(px(w), px(h)), cx))),
+        window_bounds: Some(window_bounds(w, h, cx)),
         titlebar: Some(gpui::TitlebarOptions {
             title: Some(nmr5_rtu_bitbyte_rust::sub_window_title(name).into()),
             ..Default::default()
@@ -1846,7 +1944,21 @@ fn choose_display() -> Option<nmr5_rtu_bitbyte_rust::display::Warning> {
     }
 }
 
+/// FreeBSD keeps the fontconfig file under /usr/local/etc and the font search of GPUI (fontdb) reads only /etc/fonts:
+/// without this no font is found and the app closes when it opens.
+#[cfg(target_os = "freebsd")]
+fn set_font_config() {
+    const FILE: &str = "/usr/local/etc/fonts/fonts.conf";
+    const VAR: &str = "FONTCONFIG_FILE";
+    if std::env::var_os(VAR).is_none() && std::path::Path::new(FILE).exists() {
+        // SAFETY: first thing in main, before gpui or any other thread starts.
+        unsafe { std::env::set_var(VAR, FILE) };
+    }
+}
+
 fn main() {
+    #[cfg(target_os = "freebsd")]
+    set_font_config();
     install_panic_log();
     // The theme of the last run; "--theme KEY" (capture scripts) shows another one for this run only.
     theme::set(theme::settings_dir().map_or(theme::DEFAULT, |dir| theme::load(&dir)));
@@ -1858,9 +1970,8 @@ fn main() {
     Application::new().run(move |cx: &mut App| {
         input::bind_keys(cx);
         bind_keys(cx);
-        let bounds = Bounds::centered(None, size(px(1060.), px(760.)), cx);
         let options = WindowOptions {
-            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_bounds: Some(window_bounds(1060., 760., cx)),
             titlebar: Some(TitlebarOptions {
                 title: Some(nmr5_rtu_bitbyte_rust::window_title().into()),
                 ..Default::default()
@@ -1883,7 +1994,9 @@ fn main() {
             // "--bitbyt N" / "--pntno N" fill the BITBYTE → PNTNO / PNTNO → BITBYTE field and convert (no typing).
             for (i, name) in ["--bitbyt", "--pntno"].into_iter().enumerate() {
                 if let Some(text) = arg(name) {
-                    view.converters[i].input.update(cx, |input, cx| input.set_text(&text, cx));
+                    view.converters[i]
+                        .input
+                        .update(cx, |input, cx| input.set_text(&text, cx));
                     view.convert(i, cx);
                 }
             }
@@ -1906,10 +2019,13 @@ fn main() {
                 }
             }
             // "--menu 3 --themes": Configurações with Tema open.
-            view.menu = arg("--menu").and_then(|m| m.parse().ok()).filter(|&m| m < MENUS.len()).map(|m| Menu {
-                themes: flag("--themes"),
-                ..Menu::new(m)
-            });
+            view.menu = arg("--menu")
+                .and_then(|m| m.parse().ok())
+                .filter(|&m| m < MENUS.len())
+                .map(|m| Menu {
+                    themes: flag("--themes"),
+                    ..Menu::new(m)
+                });
             if flag("--chart") {
                 view.open_chart(cx);
             }

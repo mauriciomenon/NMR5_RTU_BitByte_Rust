@@ -70,7 +70,7 @@ struct Geometry {
 }
 
 fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
-    let scaling = calc.scaling().ok()?;
+    let scaling = calc.scaling.ok()?;
     let (bias, scale) = scaling.bias_scale();
     let rows = analog::table(calc.transducer, calc.polarity, scaling.min, scaling.max);
     let range = (scaling.raw_low() as f64, analog::RAW_MAX as f64);
@@ -90,10 +90,6 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
         .chain(points.iter().map(|p| p.1))
         .chain(current.map(|c| c.1));
     let (lo, hi) = ys.fold((f64::MAX, f64::MIN), |(lo, hi), y| (lo.min(y), hi.max(y)));
-    // A value past the f64 range (a range field of 300 digits) has no place on the axis.
-    if !(hi - lo).is_finite() {
-        return None;
-    }
     let pad = (hi - lo).abs().max(1e-9) * 0.06;
     let plot = Plot {
         w,
@@ -116,15 +112,22 @@ fn geometry(calc: &Calc, w: f32, h: f32) -> Option<Geometry> {
     })
 }
 
-/// The caption right under a chart `w` px wide, bold, centered on the plot (not on the axis labels).
-pub fn caption_line(calc: &Calc, w: f32) -> Option<gpui::Div> {
+/// The caption right under a chart `w` px wide, bold, centered on the plot (not on the axis labels); a long one takes
+/// the whole width of the chart and is cut with "…" only past it.
+pub fn caption_line(calc: &Calc, w: f32, window: &Window) -> Option<gpui::Div> {
     analog::caption(calc).map(|text| {
+        let fits = crate::font_width(window, &text, crate::NOTE_PX, gpui::font(crate::FONT).bold()) <= w - LEFT - RIGHT;
         div()
             .w(px(w))
             // Owner 20/11: close to the mA row; the 11 px axis rows leave about 25 px of BOTTOM empty.
             .mt(px(-18.))
-            .pl(px(LEFT))
-            .pr(px(RIGHT))
+            .map(|d| {
+                if fits {
+                    d.pl(px(LEFT)).pr(px(RIGHT)).whitespace_nowrap()
+                } else {
+                    d.truncate()
+                }
+            })
             .text_center()
             .text_size(px(crate::NOTE_PX))
             .font_weight(FontWeight::BOLD)
@@ -402,8 +405,11 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
     // "INT16" and "mA" end just left of the first tick label (half its width and a 12 px gap), so they never reach
     // far into the fields beside the small chart nor overlap a long first number (-32768).
     let first_w = labeled.first().map_or(0., |l| {
-        crate::text_width(window, &(l.0 as i64).to_string(), axis_px)
-            .max(crate::text_width(window, &analog::fmt4(l.2), axis_px))
+        crate::text_width(window, &(l.0 as i64).to_string(), axis_px).max(crate::text_width(
+            window,
+            &analog::fmt_axis(l.2),
+            axis_px,
+        ))
     });
     let names_right = (LEFT - first_w / 2. - 12.).max(0.);
     // Vertical axis title (owner 20/11: "Valor no SCADA"); INT16 and mA rows left of the first tick label.
@@ -441,14 +447,18 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
                         .text_color(rgb(c.text)),
                 )
                 .child(
-                    label(plot.x(x) - 50., h - BOTTOM + 6. + row_gap, 100., analog::fmt4(ma))
+                    label(plot.x(x) - 50., h - BOTTOM + 6. + row_gap, 100., analog::fmt_axis(ma))
                         .text_size(px(axis_px))
                         .text_color(rgb(c.muted)),
                 );
         }
         if keep_y[i] {
+            let number = analog::fmt_axis(eng);
+            // One wider than its room (-1000000000) takes the gap on the right: its sign is never cut.
+            let room = crate::text_width(window, &number, axis_px).max(LEFT - 8.);
             plot_area = plot_area.child(
-                label(0., plot.y(y) - axis_px * 0.65, LEFT - 8., analog::fmt4(eng))
+                label(0., plot.y(y) - axis_px * 0.65, room, number)
+                    .whitespace_nowrap()
                     .text_right()
                     .text_size(px(axis_px)),
             );
@@ -479,7 +489,7 @@ pub fn body(calc: &Calc, w: f32, h: f32, area: Option<Rc<Cell<Option<Bounds<Pixe
             vec![pair("HEX16:", analog::hex16(x as i64), true)],
             vec![pair("SCADA:", analog::fmt4(y), true)],
         ]),
-        None => div().text_center().child(Status::Invalid(Field::Int16).text()),
+        None => div().text_center().child(calc.status.text()),
     };
     // A maximized window keeps the plot in the middle, under the centered title, as the Python app.
     root.child(div().flex().justify_center().child(plot_area)).child(

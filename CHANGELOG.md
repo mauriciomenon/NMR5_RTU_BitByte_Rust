@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.0.1 - 2026-12-25
+
+Correcoes de calculo da calculadora de Pontos Analogicos, as mesmas nas cinco versoes (Java, Python, C++, Rust e Web).
+
+- Corrigido: INT16 saia 1 a menos em alguns valores (0-20 mA, maximo 0,94, ENG 0,94: 32766 em vez de 32767).
+- Corrigido: o app recusava numero que ele mesmo escrevia com expoente (`8e-05`, `1e+06`, `-1.38778e-17`): os campos
+  saem com 10 algarismos, sem expoente, e a sobra de arredondamento vira 0. Tabela e grafico tambem sem expoente.
+- Corrigido: "Dentro da escala" aparecia com BIAS ou SCALE invalido na tela: o erro fica, sem tabela nem grafico, ate a
+  escala valer.
+- Corrigido: editar o BIAS mudava o Valor de ENG maximo digitado (123456,7 virava 123457).
+- Corrigido: valor invalido (ENG `abc`) deixava o ponto anterior no grafico e na legenda; a janela do grafico mostra
+  agora a mesma mensagem da aba.
+- Corrigido: INT16 6553 em 4-20 mA (a contagem de ENG no minimo) dizia "Fora da escala".
+- Corrigido: a celula selecionada na tabela da calculadora apontava para outro ponto quando a linha "Atual" entrava ou
+  saia.
+- Corrigido: copiar um campo ou uma celula vazia apagava a area de transferencia.
+- Corrigido: as janelas abriam maiores que uma tela pequena (1920x1080 com escala de 150%); agora cabem nela, e a aba
+  Pontos Analogicos rola quando nao cabe.
+- Linux e FreeBSD: os rotulos "Valor de ENG minimo" e "maximo" saiam em duas linhas com fontes mais largas.
+- FreeBSD: o app fechava ao abrir por nao achar as fontes sem a variavel `FONTCONFIG_FILE`.
+- Valores aceitos de -1000000000 a 1000000000; fora disso, "Valor de ENG máximo fora de -1000000000 a 1000000000.".
+- CI no GitHub: formato, clippy e testes no Linux, checagem de publicacao e de segredos.
+
 ## 2.0.0 - 2026-12-25
 
 - Teclado: Alt (apertado e solto sozinho) ou F10 destaca o menu Arquivo; setas, Enter ou Espaco e Esc andam, abrem e
